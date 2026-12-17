@@ -565,6 +565,7 @@ mod tests {
             consistency_mad_k: 4.0,
             consistency_min_neighbors: 3,
             dense_step_px: 0,
+            dense_for_boundaries: false,
             dense: DenseFlowConfig {
                 method: "horn_schunck".to_string(),
                 alpha: 12.0,

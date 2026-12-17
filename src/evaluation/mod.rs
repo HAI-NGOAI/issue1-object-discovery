@@ -6,6 +6,7 @@
 //! diagnostics rather than acceptance criteria.
 
 pub mod grouping;
+pub mod identity;
 pub mod metrics;
 pub mod report;
 pub mod scenarios;

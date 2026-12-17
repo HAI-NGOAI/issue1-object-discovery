@@ -49,6 +49,8 @@
 //! hypothesis is both the clear minimum and sufficiently evidenced, the result is
 //! `unresolved` with every competing hypothesis kept.
 
+pub mod merge;
+
 use crate::config::UnitsConfig;
 use crate::rng::Rng;
 use crate::tracking::track_state::TrackState;

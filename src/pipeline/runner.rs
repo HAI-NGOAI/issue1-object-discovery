@@ -357,6 +357,9 @@ pub fn run(
         let mut flow: Option<FlowField> = None;
         let mut ego: Option<crate::motion::ego_motion::EgoMotionEstimate> = None;
         let mut residual_field = None;
+        let mut dense_boundary_field: Option<
+            crate::motion::residual_flow::ResidualFlowField,
+        > = None;
         let mut residual_stats = None;
         let mut ego_ms = 0.0;
         let mut flow_ms = 0.0;
@@ -411,6 +414,18 @@ pub fn run(
             // inlier indices index the sparse field only and every dense point
             // would be discarded as an outlier.
             let rf = compute_residual(&combined, &model, model_rms, &cfg.residual_flow);
+            // Dense residual field for the boundary-normal statistic only. The
+            // sparse field still drives ego-motion, region residuals and the unit
+            // stage; dense evidence is used where it helps and nowhere else.
+            if cfg.flow.dense_for_boundaries {
+                let dense = dense_horn_schunck(&prev.gray, &wf.gray, &cfg.flow.dense);
+                dense_boundary_field = Some(compute_residual(
+                    &dense,
+                    &model,
+                    model_rms,
+                    &cfg.residual_flow,
+                ));
+            }
             residual_stats = Some(rf.stats.clone());
             residual_field = Some(rf);
             residual_ms = t.elapsed().as_secs_f64() * 1000.0;
@@ -663,7 +678,20 @@ pub fn run(
             parts.timings = timings.clone();
             stage_totals.accumulate(&timings);
 
+            let boundary_residuals = match dense_boundary_field
+                .as_ref()
+                .or(residual_field.as_ref())
+            {
+                Some(f) => crate::motion::residual_flow::boundary_residuals(
+                    f,
+                    &seg_res.segmentation,
+                    &cfg.residual_flow,
+                ),
+                None => Vec::new(),
+            };
             let snapshot = WindowSnapshot {
+                factor: None,
+                boundary_residuals,
                 schema_version: cfg.output.schema_version.clone(),
                 crate_version: crate::CRATE_VERSION.to_string(),
                 config_hash: config_hash.clone(),

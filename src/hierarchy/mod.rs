@@ -41,9 +41,40 @@ impl HierarchyHypothesis {
             merges: Vec::new(),
         }
     }
-    /// Representative of `unit`'s component, by union-find over the merges.
-    /// Walking the merge list edge by edge oscillates on a single edge, so the
-    /// component is resolved properly instead.
+    /// Component label per unit, computed once by union-find over the merges.
+    /// Every per-pair check uses this, so scoring a hypothesis is O(units+merges+
+    /// pairs) rather than rebuilding a map per pair.
+    pub fn labels(&self) -> Vec<u32> {
+        let n = self.units.len();
+        let mut parent: Vec<usize> = (0..n).collect();
+        fn find(parent: &mut [usize], mut x: usize) -> usize {
+            while parent[x] != x {
+                parent[x] = parent[parent[x]];
+                x = parent[x];
+            }
+            x
+        }
+        for m in &self.merges {
+            let (Some(ia), Some(ib)) = (
+                self.units.iter().position(|u| *u == m.a),
+                self.units.iter().position(|u| *u == m.b),
+            ) else {
+                continue;
+            };
+            let ra = find(&mut parent, ia);
+            let rb = find(&mut parent, ib);
+            if ra != rb {
+                parent[rb] = ra;
+            }
+        }
+        self.units
+            .iter()
+            .enumerate()
+            .map(|(i, u)| self.units[find(&mut parent, i)].min(*u))
+            .collect()
+    }
+
+    /// Representative of `unit`'s component.
     pub fn parent_of(&self, unit: u32) -> u32 {
         let mut label: std::collections::HashMap<u32, u32> =
             self.units.iter().map(|u| (*u, *u)).collect();
@@ -108,20 +139,53 @@ fn family_params(kind: RelationKind) -> f64 {
 }
 
 pub fn encode_hierarchy(h: &HierarchyHypothesis, cfg: &HierarchyConfig) -> CodeLength {
-    let n = h.units.len().max(1) as f64;
+    // A merged group is ONE unit: the code length must be charged per component,
+    // not per member. Charging per member made a merge strictly more expensive
+    // than leaving the members separate, so no merge could ever pay for itself.
+    let mut components: Vec<u32> = Vec::new();
+    for u in &h.units {
+        let p = h.parent_of(*u);
+        if !components.contains(&p) {
+            components.push(p);
+        }
+    }
+    let n = components.len().max(1) as f64;
     let k = h.merges.len() as f64;
     let structure_bits = cfg.structure_bits_per_unit * n + cfg.structure_bits_per_edge * k;
-    let parameter_bits: f64 = h
-        .merges
-        .iter()
-        .map(|m| family_params(m.kind) * cfg.bits_per_parameter)
-        .sum();
+    let parameter_bits = cfg.dynamics_params_per_unit * cfg.bits_per_parameter * n
+        + h.merges
+            .iter()
+            .map(|m| family_params(m.kind) * cfg.bits_per_parameter)
+            .sum::<f64>();
     let dynamics_bits = cfg.dynamics_bits_per_family * k;
     CodeLength {
         structure_bits,
         parameter_bits,
         dynamics_bits,
     }
+}
+
+/// Change in the objective when two distinct components are merged under
+/// `kind`. Positive means the merge costs more than it explains. `data_gain` is
+/// the improvement in the pair's held-out loss; `code_penalty` is what the merge
+/// pays in structure, edge, family-parameter and dynamics bits.
+pub fn merge_delta(
+    cfg: &HierarchyConfig,
+    kind: RelationKind,
+    coupling_loss: f64,
+    independent_loss: f64,
+) -> (f64, f64, f64) {
+    let code_penalty = -cfg.structure_bits_per_unit
+        - cfg.dynamics_params_per_unit * cfg.bits_per_parameter
+        + cfg.structure_bits_per_edge
+        + family_params(kind) * cfg.bits_per_parameter
+        + cfg.dynamics_bits_per_family;
+    let data_gain = independent_loss - coupling_loss;
+    // Objective change = code penalty paid - data gain obtained. Positive means
+    // the merge costs more than it explains. An earlier version wrote
+    // `data_gain - code_penalty`, which inverted both signs and made every
+    // improving merge look like a losing one.
+    (code_penalty - data_gain, data_gain, code_penalty)
 }
 
 fn pair_loss(pairs: &[PairComparison], a: u32, b: u32, kind: RelationKind) -> f64 {
@@ -149,9 +213,17 @@ pub fn score_hierarchy(
     cfg: &HierarchyConfig,
 ) -> HierarchyScore {
     let code = encode_hierarchy(h, cfg);
+    let labels = h.labels();
+    let label_of = |u: u32| -> Option<u32> {
+        h.units
+            .iter()
+            .position(|x| *x == u)
+            .map(|i| labels[i])
+    };
     let mut data_loss = 0.0;
     for p in pairs {
-        if h.merged(p.a, p.b) {
+        let same = matches!((label_of(p.a), label_of(p.b)), (Some(x), Some(y)) if x == y);
+        if same {
             let kind = h
                 .merges
                 .iter()
@@ -183,8 +255,13 @@ pub fn generate_search_moves(
     cfg: &HierarchyConfig,
 ) -> Vec<SearchMove> {
     let mut moves = Vec::new();
+    let labels = h.labels();
+    let label_of = |u: u32| -> Option<u32> {
+        h.units.iter().position(|x| *x == u).map(|i| labels[i])
+    };
     for p in pairs {
-        if !h.merged(p.a, p.b) {
+        let same = matches!((label_of(p.a), label_of(p.b)), (Some(x), Some(y)) if x == y);
+        if !same {
             if h.merges.len() >= cfg.max_merges as usize {
                 continue;
             }
@@ -244,8 +321,21 @@ pub struct SearchResult {
     /// measured quantities. Not a claim of optimality.
     pub complexity_estimate: f64,
     pub approximate: bool,
+    /// True when a hypothesis reached `max_merges`, i.e. the cap, not the
+    /// evidence, stopped the merges.
+    pub max_merges_cap_bound: bool,
 }
 
+/// Bounded beam-greedy search.
+///
+/// Each beam entry is improved by a **greedy multi-merge pass**: from that
+/// hypothesis the search repeatedly applies the single strictly improving move
+/// until none improves or `max_merges` is reached, then re-scores. Adding one
+/// merge per iteration bounds the reachable hypothesis by the iteration count,
+/// which cannot get from a region count to an object count; the pass has no such
+/// bound beyond `max_merges`, and the pass reports when that cap binds.
+///
+/// The search remains approximate and is never reported as optimal.
 pub fn beam_greedy_search(
     initial: &HierarchyHypothesis,
     pairs: &[PairComparison],
@@ -255,22 +345,97 @@ pub fn beam_greedy_search(
         vec![(initial.clone(), score_hierarchy(initial, pairs, cfg))];
     let mut moves_evaluated = 0u64;
     let mut iterations = 0u32;
+    let mut cap_bound = false;
     let edges = pairs.len().max(1) as f64;
     for _ in 0..cfg.beam_iterations {
         iterations += 1;
         // Incumbents stay in the pool: a beam of moves alone can walk the search
         // away from the best hypothesis it already has.
         let mut candidates: Vec<(HierarchyHypothesis, HierarchyScore)> = beam.clone();
-        for (h, _) in &beam {
-            for mv in generate_search_moves(h, pairs, cfg) {
-                moves_evaluated += 1;
-                let next = apply_move(h, &mv);
-                let score = score_hierarchy(&next, pairs, cfg);
-                candidates.push((next, score));
+        for (h, score) in &beam {
+            let mut current = h.clone();
+            let mut current_score = score.clone();
+            loop {
+                if current.merges.len() >= cfg.max_merges as usize {
+                    cap_bound = true;
+                    break;
+                }
+                // Incremental delta: a merge of two distinct components changes the
+                // code length by a fixed amount and the data term by one pair's
+                // loss difference, so the best move is found in one O(pairs) pass
+                // instead of re-scoring the whole hypothesis per candidate.
+                let labels = current.labels();
+                let label_of = |u: u32| -> Option<u32> {
+                    current.units.iter().position(|x| *x == u).map(|i| labels[i])
+                };
+                let mut best: Option<(u32, u32, RelationKind, f64)> = None;
+                for p in pairs {
+                    let same = matches!(
+                        (label_of(p.a), label_of(p.b)),
+                        (Some(x), Some(y)) if x == y
+                    );
+                    if same {
+                        continue;
+                    }
+                    let indep = p
+                        .ranked
+                        .iter()
+                        .find(|s| s.kind == RelationKind::IndependentDynamics)
+                        .map(|s| s.score)
+                        .unwrap_or(1.0);
+                    // The pair is already admitted by the merge evidence, so the
+                    // family used for the merge is the best-fitting coupling one.
+                    // Taking the first `max_family_candidates` of the ambiguity set
+                    // instead silently skipped pairs whose top families were
+                    // aggregate explanations, which is why almost nothing merged.
+                    let coupling_kinds: Vec<(RelationKind, f64)> = p
+                        .ranked
+                        .iter()
+                        .filter(|s| crate::units::merge::is_coupling_kind(s.kind))
+                        .map(|s| (s.kind, s.score))
+                        .collect();
+                    for (kind, coupling) in coupling_kinds.iter().take(1) {
+                        let kind = kind;
+                        let coupling = *coupling;
+                        let (delta, _, _) = merge_delta(cfg, *kind, coupling, indep);
+                        moves_evaluated += 1;
+                        if best.as_ref().map(|b| delta < b.3).unwrap_or(true) {
+                            best = Some((p.a, p.b, *kind, delta));
+                        }
+                    }
+                }
+                let trace = std::env::var("MERGE_TRACE").is_ok();
+                if trace {
+                    eprintln!(
+                        "[merge] pairs={} merges={} best={:?} score_before={:.3}",
+                        pairs.len(),
+                        current.merges.len(),
+                        best.as_ref().map(|b| (b.0, b.1, b.2, b.3)),
+                        current_score.total
+                    );
+                }
+                match best {
+                    Some((a, b, kind, delta)) if delta < -1e-12 => {
+                        current = apply_move(
+                            &current,
+                            &SearchMove::Merge { a, b, kind },
+                        );
+                        let after = score_hierarchy(&current, pairs, cfg);
+                        if trace {
+                            eprintln!(
+                                "[merge] applied ({a},{b}) -> merges={} score_after={:.3} data={:.3} code={:.3}",
+                                current.merges.len(),
+                                after.total,
+                                after.data_loss,
+                                after.code.total()
+                            );
+                        }
+                        current_score = after;
+                        candidates.push((current.clone(), current_score.clone()));
+                    }
+                    _ => break,
+                }
             }
-        }
-        if candidates.is_empty() {
-            break;
         }
         candidates.sort_by(|a, b| {
             a.1.total
@@ -279,6 +444,14 @@ pub fn beam_greedy_search(
         });
         candidates.dedup_by(|a, b| a.0 == b.0);
         candidates.truncate(cfg.beam_width as usize);
+        if std::env::var("MERGE_TRACE").is_ok() {
+            eprintln!(
+                "[beam] iter={} best={:?} incumbents={:?}",
+                iterations,
+                candidates.first().map(|c| (c.1.total, c.0.merges.len())),
+                beam.iter().map(|b| (b.1.total, b.0.merges.len())).collect::<Vec<_>>()
+            );
+        }
         let improved = candidates
             .first()
             .map(|c| beam.first().map(|b| c.1.total < b.1.total - 1e-12).unwrap_or(true))
@@ -298,6 +471,7 @@ pub fn beam_greedy_search(
         moves_evaluated,
         complexity_estimate,
         approximate: true,
+        max_merges_cap_bound: cap_bound,
     }
 }
 
@@ -407,6 +581,7 @@ mod tests {
             structure_bits_per_edge: 1.0,
             bits_per_parameter: 0.5,
             dynamics_bits_per_family: 1.0,
+            dynamics_params_per_unit: 4.0,
             ambiguity_margin: 0.05,
         }
     }
@@ -500,6 +675,7 @@ mod tests {
         let c = cfg();
         let report = analyse(&pairs, &c);
         assert!(report.search.approximate);
+        let _ = report.search.max_merges_cap_bound;
         assert!(report.search.complexity_estimate > 0.0);
         assert!(report.search.moves_evaluated > 0);
     }

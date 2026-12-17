@@ -54,10 +54,15 @@ consistency_min_neighbors = 4
 # evidence and returns "not_analysed" when every region carries a residual;
 # see HISTORY.txt. Set to 1 to enable.
 dense_step_px = 0
+dense_for_boundaries = true
 
 [flow.dense]
 method = "horn_schunck"
-alpha = 12.0
+# Horn-Schunck smoothness weight. Measured: at 12.0 the dense field collapses to
+# zero motion on these frames (intensities are in [0,1] and typical gradients are
+# 0.05-0.2, so the smoothness term dominates). The boundary-normal statistic went
+# from max 0.08 uncertainty units at 12.0 to 10.08 at 0.3 on the same frame.
+alpha = 0.3
 iterations = 40
 pyramid_levels = 3
 step_px = 2
@@ -80,6 +85,8 @@ pure_rotation_translation_px = 0.35
 min_valid_points = 2
 uncertainty_floor_px = 0.05
 coherent_magnitude_px = 0.35
+boundary_min_samples = 4
+boundary_offset_px = 3.0
 
 [tracking]
 max_tracks = 400
@@ -157,6 +164,9 @@ gap_px = [7.0, 11.0]
 noise_sigma = 0.01
 background_mode = "gradient_blobs"
 depth_mode = "none"
+differential_motion = false
+body_velocity_px_per_frame = [[0.6, 0.1], [-0.5, 0.3], [0.2, -0.5]]
+
 
 [scenario_s2]
 seed = 21
@@ -174,6 +184,9 @@ gap_px = 0.0
 noise_sigma = 0.01
 background_mode = "gradient_blobs"
 depth_mode = "none"
+differential_motion = false
+body_velocity_px_per_frame = [[0.6, 0.1], [-0.5, 0.3], [0.2, -0.5]]
+
 
 [scenario_s3]
 seed = 31
@@ -191,6 +204,9 @@ gap_px = 0.0
 noise_sigma = 0.01
 background_mode = "gradient_blobs"
 depth_mode = "none"
+differential_motion = false
+body_velocity_px_per_frame = [[0.6, 0.1], [-0.5, 0.3], [0.2, -0.5]]
+
 
 [relations]
 fit_fraction = 0.6
@@ -202,14 +218,17 @@ ambiguity_margin_relative = 0.10
 ambiguity_margin_absolute = 0.02
 structure_penalty_per_param = 0.01
 shape_weight = 0.5
+residual_agreement_z = 1.5
+merge_colour_max_distance = 0.25
 
 [hierarchy]
 beam_width = 4
 beam_iterations = 6
-max_merges = 4
+max_merges = 32
 max_family_candidates = 3
 structure_bits_per_unit = 2.0
 structure_bits_per_edge = 1.0
 bits_per_parameter = 0.5
 dynamics_bits_per_family = 1.0
+dynamics_params_per_unit = 4.0
 ambiguity_margin = 0.05

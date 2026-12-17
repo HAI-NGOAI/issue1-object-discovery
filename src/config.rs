@@ -62,6 +62,13 @@ pub struct ScenarioMultiConfig {
     pub noise_sigma: f32,
     pub background_mode: String,
     pub depth_mode: String,
+    /// Control variant: when true every body gets its own velocity relative to
+    /// the background and to the other bodies. The base condition keeps the
+    /// shared motion the scenario is built around, so the two conditions differ
+    /// only in the motion, not in the scene or the ground truth.
+    pub differential_motion: bool,
+    /// Per-body velocity for the differential condition, pixels per frame.
+    pub body_velocity_px_per_frame: [[f32; 2]; 3],
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -126,6 +133,10 @@ pub struct FlowConfig {
     /// 0 disables it. These points exist so that most regions carry motion
     /// evidence instead of only the few regions a corner detector likes.
     pub dense_step_px: u32,
+    /// Compute the dense field for the boundary-normal residual statistic only.
+    /// The sparse field still drives ego-motion, region residuals and the unit
+    /// stage; dense evidence is used where it helps and nowhere else.
+    pub dense_for_boundaries: bool,
     /// Dense regularised flow (V2 5.3). Supplements the sparse LK field so that
     /// flat regions still carry a motion measurement.
     pub dense: DenseFlowConfig,
@@ -169,6 +180,16 @@ pub struct RelationsConfig {
     pub structure_penalty_per_param: f64,
     /// Weight of member-shape stability in the contact and deformable families.
     pub shape_weight: f64,
+    /// Two adjacent regions share the same motion when the median difference of
+    /// their residual vectors, divided by their combined uncertainty, is at or
+    /// below this z. This is the merge evidence the pair-offset series cannot
+    /// supply, since independent constant-velocity dynamics predicts a constant
+    /// offset just as well as a coupling does.
+    pub residual_agreement_z: f32,
+    /// Appearance gate for a merge candidate: adjacent regions whose mean colours
+    /// differ by more than this in RGB distance are not merged even when the
+    /// motion evidence supports it. Colour can veto a merge, never create one.
+    pub merge_colour_max_distance: f32,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -182,6 +203,8 @@ pub struct HierarchyConfig {
     pub structure_bits_per_edge: f64,
     pub bits_per_parameter: f64,
     pub dynamics_bits_per_family: f64,
+    /// Parameters each unit needs for its own motion state, charged per component.
+    pub dynamics_params_per_unit: f64,
     pub ambiguity_margin: f64,
 }
 
@@ -205,6 +228,14 @@ pub struct ResidualFlowConfig {
     pub min_valid_points: u32,
     pub uncertainty_floor_px: f32,
     pub coherent_magnitude_px: f32,
+    /// Minimum boundary pixels on each side before a boundary-normal residual
+    /// difference is reported for an adjacent region pair.
+    pub boundary_min_samples: u32,
+    /// How far to either side of the boundary the two residual estimates are
+    /// sampled, in pixels. Sampling the boundary pixel itself resolves both sides
+    /// to nearly the same field point on a smoothed dense field, which reports a
+    /// difference of zero no matter how the two regions actually move.
+    pub boundary_offset_px: f32,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -318,6 +349,13 @@ pub struct ScenarioS1Config {
     pub noise_sigma: f32,
     pub background_mode: String,
     pub depth_mode: String,
+    /// Control variant: when true every body gets its own velocity relative to
+    /// the background and to the other bodies. The base condition keeps the
+    /// shared motion the scenario is built around, so the two conditions differ
+    /// only in the motion, not in the scene or the ground truth.
+    pub differential_motion: bool,
+    /// Per-body velocity for the differential condition, pixels per frame.
+    pub body_velocity_px_per_frame: [[f32; 2]; 3],
 }
 
 impl Config {

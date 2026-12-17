@@ -350,6 +350,33 @@ pub fn pair_series(a: &MotionGroup, b: &MotionGroup) -> PairSeries {
     }
 }
 
+/// Frame-aligned pair series built directly from two track series. Used by the
+/// region-merge stage, where each candidate unit is a single region track rather
+/// than a motion group.
+pub fn pair_series_from_tracks(a: &TrackSeries, b: &TrackSeries) -> PairSeries {
+    let mut frames = Vec::new();
+    for sa in &a.samples {
+        if let Some(sb) = b.samples.iter().find(|s| s.frame == sa.frame) {
+            let off = [
+                sb.centroid[0] - sa.centroid[0],
+                sb.centroid[1] - sa.centroid[1],
+            ];
+            frames.push(PairSample {
+                frame: sa.frame,
+                offset: off,
+                dist: (off[0] * off[0] + off[1] * off[1]).sqrt(),
+                area_a: sa.area,
+                area_b: sb.area,
+            });
+        }
+    }
+    PairSeries {
+        a: a.track_id as u32,
+        b: b.track_id as u32,
+        frames,
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct FittedRelationModel {
     pub kind: RelationKind,
@@ -859,6 +886,64 @@ pub fn check_s3(report: RelationReport, cfg: &RelationsConfig) -> RelationCheck 
     }
 }
 
+/// S4: a unit passes behind an occluder and reappears. The failure is losing the
+/// identity across the occlusion, or claiming a unique identity where the
+/// evidence cannot distinguish a reappearance from a replacement.
+pub fn check_s4(windows: &[WindowSnapshot], report: RelationReport) -> RelationCheck {
+    let mut failures = Vec::new();
+    let n = windows.len();
+    if n < 6 {
+        failures.push("too few windows to test occlusion continuity".to_string());
+    }
+    let third = (n / 3).max(1);
+    let mut early: Vec<u64> = Vec::new();
+    for w in windows.iter().take(third) {
+        for t in &w.tracks {
+            if !early.contains(&t.track_id) {
+                early.push(t.track_id);
+            }
+        }
+    }
+    let mut late: Vec<u64> = Vec::new();
+    for w in windows.iter().skip(n - third) {
+        for t in &w.tracks {
+            if !late.contains(&t.track_id) {
+                late.push(t.track_id);
+            }
+        }
+    }
+    let survivors: Vec<u64> = early.iter().filter(|t| late.contains(t)).copied().collect();
+    if survivors.is_empty() {
+        failures.push(
+            "no track survives from the first third to the last third of the sequence, so identity is not preserved across the occlusion"
+                .to_string(),
+        );
+    }
+    let occlusion_reported = windows
+        .iter()
+        .any(|w| !w.occluded_tracks.is_empty() || !w.reappeared_tracks.is_empty());
+    if !occlusion_reported {
+        failures.push(
+            "no window reported an occluded or reappeared track; the occlusion stage did not fire"
+                .to_string(),
+        );
+    }
+    RelationCheck {
+        scenario: "S4".to_string(),
+        passed: failures.is_empty(),
+        conclusion: if failures.is_empty() {
+            format!(
+                "identity preserved across the occlusion: {} track(s) survive from the first third to the last, and occlusion/reappearance was reported",
+                survivors.len()
+            )
+        } else {
+            "identity was not preserved across the occlusion, or the occlusion was not detected".to_string()
+        },
+        failures,
+        report,
+    }
+}
+
 /// S6: a shared external disturbance affects disjoint regions. Turning the
 /// synchronised change into a single object or a direct coupling, without keeping
 /// a common-factor explanation, is the failure.
@@ -911,7 +996,8 @@ mod tests {
             ambiguity_margin_absolute: 0.02,
             structure_penalty_per_param: 0.01,
             shape_weight: 0.5,
-
+            residual_agreement_z: 1.5,
+            merge_colour_max_distance: 0.25,
         }
     }
 

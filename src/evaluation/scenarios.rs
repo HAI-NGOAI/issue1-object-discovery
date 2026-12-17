@@ -486,6 +486,8 @@ mod tests {
             noise_sigma: 0.005,
             background_mode: "gradient_blobs".to_string(),
             depth_mode: "none".to_string(),
+            differential_motion: false,
+            body_velocity_px_per_frame: [[0.6, 0.1], [-0.5, 0.3], [0.2, -0.5]],
         }
     }
 
@@ -594,6 +596,16 @@ pub struct MultiBody {
     pub radii: [f32; 2],
 }
 
+/// Extra per-body displacement for the differential-motion control condition.
+/// Zero in the base condition, so the base scene is untouched.
+fn differential_offset(cfg: &ScenarioMultiConfig, body_index: usize, t: u32) -> [f32; 2] {
+    if !cfg.differential_motion {
+        return [0.0, 0.0];
+    }
+    let v = cfg.body_velocity_px_per_frame[body_index.min(2)];
+    [v[0] * t as f32, v[1] * t as f32]
+}
+
 /// Bodies of scenario S2 at frame `t`: a torso plus two limbs that rotate about
 /// pivots on the torso, so the limbs' motion differs from the torso's while they
 /// stay attached to it.
@@ -601,11 +613,12 @@ pub fn s2_bodies(cfg: &ScenarioMultiConfig, t: u32) -> Vec<MultiBody> {
     let ox = 70.0 + cfg.translation_px_per_frame[0] * t as f32;
     let oy = 62.0 + cfg.translation_px_per_frame[1] * t as f32;
     let mut out = Vec::new();
+    let torso_off = differential_offset(cfg, 0, t);
     out.push(MultiBody {
         id: 1,
         kind: "torso".to_string(),
         color: [70, 130, 210],
-        center: [ox, oy],
+        center: [ox + torso_off[0], oy + torso_off[1]],
         radii: cfg.body_radius_px,
     });
     for i in 0..2 {
@@ -616,9 +629,10 @@ pub fn s2_bodies(cfg: &ScenarioMultiConfig, t: u32) -> Vec<MultiBody> {
         ];
         let angle = cfg.limb_omega_rad_per_frame[i] * t as f32;
         let arm = cfg.limb_radius_px[0];
+        let limb_off = differential_offset(cfg, 1 + i as usize, t);
         let center = [
-            pivot[0] + angle.cos() * arm * sign,
-            pivot[1] + angle.sin() * arm,
+            pivot[0] + angle.cos() * arm * sign + limb_off[0] - torso_off[0],
+            pivot[1] + angle.sin() * arm + limb_off[1] - torso_off[1],
         ];
         out.push(MultiBody {
             id: 2 + i as u32,
@@ -641,19 +655,21 @@ pub fn s3_bodies(cfg: &ScenarioMultiConfig, t: u32) -> Vec<MultiBody> {
     let ox = 78.0 + cfg.translation_px_per_frame[0] * t as f32;
     let oy = 62.0 + cfg.translation_px_per_frame[1] * t as f32;
     let dx = cfg.body_radius_px[0] + cfg.gap_px * 0.5;
+    let off_a = differential_offset(cfg, 0, t);
+    let off_b = differential_offset(cfg, 1, t);
     vec![
         MultiBody {
             id: 1,
             kind: "unit".to_string(),
             color: [60, 180, 220],
-            center: [ox - dx, oy],
+            center: [ox - dx + off_a[0], oy + off_a[1]],
             radii: cfg.body_radius_px,
         },
         MultiBody {
             id: 2,
             kind: "unit".to_string(),
             color: [220, 90, 120],
-            center: [ox + dx, oy],
+            center: [ox + dx + off_b[0], oy + off_b[1]],
             radii: cfg.body_radius_px,
         },
     ]
@@ -698,14 +714,31 @@ fn render_multi_bodies(
                 let x = (bx as f32 + 0.5) / ss as f32;
                 let y = (by as f32 + 0.5) / ss as f32;
                 let mut c = background_color(&background, x, y, w as f32, h as f32);
+                // Background texture: one fixed pattern for the whole frame.
+                let bg_tex = 0.5 + 0.5 * ((x * 0.55).sin() * (y * 0.47).cos());
+                for k in 0..3 {
+                    c[k] = (c[k] * (0.85 + 0.30 * bg_tex)).clamp(0.0, 1.0);
+                }
                 for b in &bodies {
                     let dx = (x - b.center[0]) / b.radii[0].max(0.5);
                     let dy = (y - b.center[1]) / b.radii[1].max(0.5);
                     if dx * dx + dy * dy <= 1.0 {
+                        // Each body carries its own stripe pattern, with a
+                        // frequency and phase taken from its id. Inside one body
+                        // the pattern is self-similar, across a boundary it is
+                        // not, which is the appearance evidence a region merge can
+                        // use. Bodies stay flat in colour, so the pattern is the
+                        // only inside/outside cue added here.
+                        let id = b.id as f32;
+                        let freq = 0.9 + 0.35 * id;
+                        let phase = 1.7 * id;
+                        let tex = 0.5
+                            + 0.5 * ((x * freq + phase).sin() * (y * (freq * 0.8)).cos());
+                        let gain = 0.72 + 0.45 * tex;
                         c = [
-                            b.color[0] as f32 / 255.0,
-                            b.color[1] as f32 / 255.0,
-                            b.color[2] as f32 / 255.0,
+                            (b.color[0] as f32 / 255.0 * gain).clamp(0.0, 1.0),
+                            (b.color[1] as f32 / 255.0 * gain).clamp(0.0, 1.0),
+                            (b.color[2] as f32 / 255.0 * gain).clamp(0.0, 1.0),
                         ];
                     }
                 }
@@ -746,7 +779,12 @@ fn render_multi_bodies(
             timestamp_ns,
             RawImage::from_rgb8(cfg.width, cfg.height, data),
         ));
-        let mut objects = Vec::new();
+        // Ground-truth masks are built in draw order and each body's mask has the
+        // pixels of every body drawn after it removed, so the mask is what is
+        // actually visible. Without this an occluded body's mask would claim
+        // pixels the frame does not show, which overstates what the evaluator can
+        // fairly credit.
+        let mut masks: Vec<Vec<u8>> = Vec::new();
         for b in &bodies {
             let mut mask = vec![0u8; w * h];
             for y in 0..h {
@@ -758,7 +796,21 @@ fn render_multi_bodies(
                     }
                 }
             }
-            let (rle, area) = rle_from_mask(&mask);
+            masks.push(mask);
+        }
+        // Remove every pixel covered by a body drawn later.
+        for i in 0..masks.len() {
+            for j in (i + 1)..masks.len() {
+                for k in 0..masks[i].len() {
+                    if masks[j][k] != 0 {
+                        masks[i][k] = 0;
+                    }
+                }
+            }
+        }
+        let mut objects: Vec<ObjectGt> = Vec::new();
+        for (i, b) in bodies.iter().enumerate() {
+            let (rle, area) = rle_from_mask(&masks[i]);
             objects.push(ObjectGt {
                 id: b.id,
                 kind: b.kind.clone(),
@@ -797,11 +849,12 @@ pub fn s5_bodies(cfg: &ScenarioMultiConfig, t: u32) -> Vec<MultiBody> {
     let oy = 60.0 + cfg.translation_px_per_frame[1] * t as f32;
     let phase = cfg.limb_omega_rad_per_frame[0] * t as f32;
     let r = cfg.body_radius_px;
+    let off = differential_offset(cfg, 0, t);
     vec![MultiBody {
         id: 1,
         kind: "unit".to_string(),
         color: [180, 120, 60],
-        center: [ox, oy],
+        center: [ox + off[0], oy + off[1]],
         radii: [
             (r[0] * (1.0 + 0.35 * phase.sin())).max(3.0),
             (r[1] * (1.0 + 0.35 * (phase * 0.7).cos())).max(3.0),
@@ -817,29 +870,66 @@ pub fn s6_bodies(cfg: &ScenarioMultiConfig, t: u32) -> Vec<MultiBody> {
     let dx = cfg.translation_px_per_frame[0] * t as f32;
     let dy = cfg.translation_px_per_frame[1] * t as f32;
     let r = [cfg.body_radius_px[0] * 0.7, cfg.body_radius_px[1] * 0.7];
+    let o1 = differential_offset(cfg, 0, t);
+    let o2 = differential_offset(cfg, 1, t);
+    let o3 = differential_offset(cfg, 2, t);
     vec![
         MultiBody {
             id: 1,
             kind: "unit".to_string(),
             color: [90, 200, 120],
-            center: [40.0 + dx, 40.0 + dy],
+            center: [40.0 + dx + o1[0], 40.0 + dy + o1[1]],
             radii: r,
         },
         MultiBody {
             id: 2,
             kind: "unit".to_string(),
             color: [200, 180, 60],
-            center: [110.0 + dx, 46.0 + dy],
+            center: [110.0 + dx + o2[0], 46.0 + dy + o2[1]],
             radii: r,
         },
         MultiBody {
             id: 3,
             kind: "unit".to_string(),
             color: [140, 90, 220],
-            center: [76.0 + dx, 96.0 + dy],
+            center: [76.0 + dx + o3[0], 96.0 + dy + o3[1]],
             radii: r,
         },
     ]
+}
+
+
+/// Bodies of scenario S4 at frame `t`: one unit travelling left to right behind a
+/// static occluder, which is drawn last so it hides the unit while they overlap.
+/// The ground-truth masks are visibility-correct, so the unit's mask shrinks to
+/// the visible part while it is behind the occluder.
+pub fn s4_bodies(cfg: &ScenarioMultiConfig, t: u32) -> Vec<MultiBody> {
+    let w = cfg.width as f32;
+    let h = cfg.height as f32;
+    let span = w - 2.0 * cfg.body_radius_px[0] - 8.0;
+    let phase = (t as f32 + 1.0) / (cfg.frames.max(1) as f32 + 1.0);
+    let cx = 4.0 + cfg.body_radius_px[0] + span * phase;
+    let r = [cfg.body_radius_px[0] * 0.8, cfg.body_radius_px[1] * 0.8];
+    vec![
+        MultiBody {
+            id: 1,
+            kind: "unit".to_string(),
+            color: [70, 160, 220],
+            center: [cx, h * 0.5 + cfg.translation_px_per_frame[1] * t as f32],
+            radii: r,
+        },
+        MultiBody {
+            id: 2,
+            kind: "occluder".to_string(),
+            color: [200, 200, 190],
+            center: [w * 0.5, h * 0.5],
+            radii: [8.0, h * 0.4],
+        },
+    ]
+}
+
+pub fn render_s4(cfg: &ScenarioMultiConfig) -> (Vec<FramePacket>, Vec<FrameGt>) {
+    render_multi_bodies(cfg, "S4", s4_bodies)
 }
 
 pub fn render_s5(cfg: &ScenarioMultiConfig) -> (Vec<FramePacket>, Vec<FrameGt>) {
@@ -871,6 +961,7 @@ pub fn write_multi_dataset(
     ensure_dir(&gt_dir)?;
     let (frames, gts) = match scenario.to_ascii_lowercase().as_str() {
         "s3" => render_s3(cfg),
+        "s4" => render_s4(cfg),
         "s5" => render_s5(cfg),
         "s6" => render_s6(cfg),
         _ => render_s2(cfg),
@@ -937,6 +1028,8 @@ mod multi_tests {
             noise_sigma: 0.005,
             background_mode: "gradient_blobs".to_string(),
             depth_mode: "none".to_string(),
+            differential_motion: false,
+            body_velocity_px_per_frame: [[0.6, 0.1], [-0.5, 0.3], [0.2, -0.5]],
         }
     }
 

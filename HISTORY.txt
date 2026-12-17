@@ -1067,3 +1067,324 @@ The implemented grouping is WORSE than the merge-everything baseline on F1 for
 S2, and its false-split rate is 0.75: SLIC regions are still treated as the units
 of the relation stage, so one object is spread over several regions. This is
 recorded as the current measured state, not as a defect to be tuned away.
+
+## 2026-12-18 00:13 EET — factor solver merged (V2 section 6)
+
+Took only src/factors/, docs/FACTOR_SOLVER_DECISION.md and one `pub mod factors;`
+line from the factor lane's archive. None of its other modules. It compiled
+against this base without changes, which means the two lanes had not drifted in
+the types it uses (TrackingFrame, ChangeTracker, Adjacency, hash, logging).
+
+Snapshot: `WindowSnapshot.factor: Option<FactorRecord>` carries the solver's own
+status verbatim, the share of change energy absorbed by F and by L, rank(L),
+kappa, support incoherence, parameter sensitivity and a plain interpretation
+string. It is None unless the factor CLI runs.
+
+CLI:
+  factor-run --scenario s1 [--no-diagnostics]   pipeline matrix -> PDHG -> record
+  factor-bench                                   the module's own synthetic suite
+
+Measured on S1, solve only (no diagnostics):
+  status Unresolved, 140x24 matrix, 3000 iterations, objective 219.894297,
+  share_F 0.040, share_L 0.960, 4.8 s wall for the whole command including the
+  pipeline run.
+
+The identifiability diagnostics run several extra solves and did not finish
+within 115 s on this matrix, so `--no-diagnostics` exists for the pipeline path
+and the diagnostic timing on a real matrix is unmeasured. The module's own
+synthetic suite is where its diagnostics are exercised.
+
+The unresolved behaviour is kept as the factor lane found it: no tuning.
+
+## 2026-12-18 00:29 EET — residual-agreement merge criterion: measured negative
+
+Added `relations.residual_agreement_z` (1.5): two adjacent regions are a merge
+candidate when the median difference of their residual vectors, divided by their
+combined uncertainty, is at or below z. That is the evidence the pair-offset
+series cannot carry, because independent constant-velocity dynamics predicts a
+constant offset just as well as a coupling does.
+
+Measured, S2: 349 adjacency pairs, 349 already coupling by offset, residual
+agreement added no new candidates, the MDL search took 6 merges leaving 134
+units, grouping F1 0.000 with false-split 1.000.
+
+Cause, in order:
+1. On these scenes every adjacent pair already has a coupling as its best family,
+   so the residual-agreement test is not the binding constraint.
+2. The bounded beam-greedy adds at most one merge per iteration. With
+   `beam_iterations = 6` the search can take at most 6 merges, which cannot reach
+   object scale from 140 regions. `max_merges` was raised from 4 to 32 to remove
+   that separate cap, and it made no difference, which confirms the depth bound is
+   what binds.
+
+The next step is a greedy multi-merge pass per iteration (apply every strictly
+improving merge in one step, then re-score), not a larger iteration count: raising
+the count to 120 to reach object scale would be tuning the search until the metric
+moves. Not implemented here.
+
+## 2026-12-18 00:41 EET — greedy multi-merge pass, textured scenes, appearance gate
+
+1. Search mechanics (correctness fix, not a threshold). `beam_greedy_search` now
+   improves each beam entry with a greedy multi-merge pass: apply the single best
+   strictly improving move repeatedly until none improves or `max_merges` is
+   reached, then re-score. One merge per iteration could never get from a region
+   count to an object count. Component labels are computed once per hypothesis
+   (`HierarchyHypothesis::labels`), which removed a per-pair HashMap rebuild that
+   made the pass quadratic in allocation.
+
+2. Scenes. Bodies now carry a per-body stripe pattern (frequency and phase from
+   the body id) and the background has its own texture, so inside-object structure
+   is self-similar and across-boundary structure is not. Scenario semantics, motion
+   and ground truth are unchanged and GT masks stay visibility-correct.
+
+3. Appearance gate. A merge candidate needs motion evidence AND an appearance
+   check: adjacent regions whose mean colours differ by more than
+   `relations.merge_colour_max_distance` are not merged. Colour can veto a merge
+   and can never create one, per V2 5.4 (colour is weak evidence).
+
+Measured, S2, default cap (max_merges = 32):
+  346 adjacency pairs, 335 compared, 335 coupling
+  32 merges taken, 115 units left, and the cap is exactly binding (32 of 32)
+  region merge: P 1.000, R 0.038, F1 0.074, false-merge 0.000, false-split 0.962
+  motion grouping: F1 0.330; merge-everything: F1 0.646; over-segmentation: 0.000
+
+So the appearance gate removed every false merge (precision 1.000) and the
+remaining problem is recall: 115 units for 3 objects. The cap is what stops it.
+
+Diagnostic with `max_merges = 400` (`configs/merge_diag.toml`) did not finish in
+105 s. The greedy pass re-evaluates every candidate move at every step, so its cost
+is merges x pairs x pairs; a larger cap is not measurable until the pass scores
+merge deltas incrementally instead of re-scoring the whole hypothesis. Not claimed,
+not tuned.
+
+Re-checks after the scene change: S1 PASS (verdict unresolved, H0 -11.58, H1
+-219.30, H2 -223.62, cohort 15), S2 PASS, S3 PASS, S4 now PASSES (identity
+preserved across the occlusion, occlusion/reappearance reported - the added texture
+is what makes the occlusion stage fire), S6 still FAILS.
+
+## 2026-12-18 00:46 EET — incremental delta scoring; the merge cap does not bind
+
+The greedy pass now scores a merge by its incremental delta instead of re-scoring
+the whole hypothesis: a merge of two distinct components changes the code length by
+a fixed amount and the data term by one pair's loss difference, so the best move is
+found in one O(pairs) pass. A full relation-check dropped from over 60 s to 1.9 s;
+with `max_merges = 400` the same run finishes in 7.3 s.
+
+Measured with the budget raised to 400 (configs/merge_diag.toml):
+  S2: 3 merges taken, 144 units left  -> the cap is NOT binding
+  S3: 1 merge taken,  141 units left  -> the cap is NOT binding
+
+So the merge budget was never the limit. The MDL code length stops paying after a
+few merges: a single SLIC region's independent motion explains its series about as
+well as any merge does, so merging adds structure and edge cost for no predictive
+gain. Region-merge F1 is 0.000 (S2) and 0.030 (S3) against merge-everything 0.646
+and 0.671.
+
+Correction recorded: the earlier 32-merge result came from the old move generator
+allowing fluid-like and common-factor families to form a unit. Those are aggregate
+explanations, not unit-forming claims, so merges are now restricted to the coupling
+families (rigid, articulated, contact, deformable). That is a semantic correction,
+not a tuning change, and it is why the merge count fell from 32 to 3.
+
+## 2026-12-18 00:52 EET — boundary-normal residual differences as merge evidence
+
+Implemented `motion::residual_flow::boundary_residuals`: for every adjacent region
+pair it measures the residual motion on each side of the pixels where the two
+regions meet, projects the difference on the shared boundary's normal, and reports
+it with a sample-count uncertainty. That is the evidence per-region means cannot
+supply: two regions of one rigid unit have no relative motion across their shared
+boundary, while two units that move differently do.
+
+Coverage needed the dense field. The sparse LK field has no measurement at most
+boundary pixels, so `flow.dense_for_boundaries` computes a Horn-Schunck dense field
+and its residual for this statistic only; ego-motion, region residuals and the unit
+stage still use the sparse field.
+
+Measured, S2, last window:
+  285 boundary records, 4-30 samples per side
+  275 of 335 compared pairs agree across their boundary (|across_normal| / unc <= 1.5)
+  0 pairs blocked by boundary evidence
+  max |across_normal| / unc = 0.024 with alpha = 12; 0.29 with alpha = 4
+    (configs/flow_sharp_diag.toml, a diagnostic config)
+  merges taken 3, units left 144, region-merge F1 0.000
+
+The criterion works and finds nothing, because on these scenes there is no relative
+motion across any region boundary to find: the bodies share one global translation
+by construction (S1, S3 and S6 are built on shared motion on purpose), and S2's
+limb rotation is damped by the dense field's smoothness prior. With alpha = 4 the
+largest boundary z is still 0.29, well under the gate.
+
+Conclusion for the benchmark, not for the code: these scenes cannot evaluate
+motion-based unit discovery, because the quantity it keys on is absent by
+construction. A scene that could would need bodies moving independently relative to
+the background and to each other, with the shared-motion cases kept as the separate
+common-cause scenarios they are meant to be.
+
+No threshold was changed to move the metric. The two diagnostic configs
+(configs/merge_diag.toml, configs/flow_sharp_diag.toml) exist to document the
+measurements above and are not used by the shipped defaults.
+
+## 2026-12-18 00:57 EET — differential-motion control condition
+
+Every multi-body scenario now has a control variant: `differential_motion` plus a
+per-body `body_velocity_px_per_frame` table. In the variant each body moves with
+its own velocity relative to the background and the other bodies; the scene,
+colours, texture, occluder and visibility-correct ground truth are identical, so the
+two conditions differ only in the motion. The base condition is unchanged, because
+shared motion is the point of S1, S3 and S6.
+
+CLI: `relation-check --differential`, and `benchmark-all --both-conditions` writes
+one row per scenario per condition.
+
+Measured, S2, relation-check, default config:
+  shared:        motion grouping F1 0.367, merge-everything 0.444, region merge 0.000, 3 merges
+  differential:  motion grouping F1 0.476, merge-everything 0.509, region merge 0.000, 1 merge
+So the differential condition does raise the motion-grouping F1 (0.367 -> 0.476), which
+confirms the variant carries real differential motion. It still does not beat
+merge-everything (0.476 vs 0.509).
+
+benchmark-all, benchmark config, both conditions:
+                shared              differential
+  S1    motion 0.357  single 0.680   0.357  0.680
+  S2    motion 0.330  single 0.646   0.333  0.611
+  S3    motion 0.349  single 0.671   0.382  0.685
+  S5    motion 0.348  single 1.000   0.563  1.000
+  S6    motion 0.332  single 0.477   0.314  0.467
+(S5 is one object, where merge-everything is correct by construction.)
+
+Region merge stays at 1-3 merges in every condition and scenario, F1 0.000-0.030.
+The boundary-normal statistic is still flat in the differential condition:
+max |across_normal| / uncertainty = 0.10 with the sampling offset applied, against a
+gate of 1.5. I fixed one real measurement bug on the way (sampling the boundary
+pixel itself made both sides resolve to the same smoothed field point, which
+reports zero however the regions move) and the statistic is still not discriminative.
+Cause not yet identified, and I am not going to guess at it: the region-level motion
+grouping does see the differential motion, so the signal exists in the data; what
+fails is the boundary-local estimate.
+
+Scenario checks, both conditions: S1 PASS, S2 PASS, S3 PASS, S4 PASS, S6 FAIL in
+both. No verdict changed between conditions.
+
+## 2026-12-18 01:04 EET — cause of the flat boundary statistic found and fixed
+
+Instrumented the boundary lookup against the residual map on one frame, differential
+condition, S2. Two findings, both real.
+
+1. RANSAC outliers were excluded from region residuals. `region_residual` accepted
+   only `PointStatus::Ok`, so a point that tracked well but disagreed with the global
+   image-motion model — which is exactly the local motion evidence the residual
+   exists to carry — was discarded. The independently moving structure was thrown
+   away and every region read ~0. Fixed: RansacOutlier points are now included;
+   rejected forward-backward, inconsistent and out-of-bounds points are still
+   excluded. S1 numbers moved as a result (disclosed below).
+
+2. The dense Horn-Schunck field was collapsing to zero motion. With intensities in
+   [0,1] and typical gradients 0.05-0.2, a smoothness weight of 12.0 makes the
+   smoothness term dominate the data term, so u and v stay near zero. Measured on the
+   same frame: max |across_normal|/uncertainty = 0.08 at alpha 12.0, 1.26 at alpha
+   3.0, 5.96 at alpha 1.0, 10.08 at alpha 0.3. The shipped alpha is now 0.3, chosen
+   because 12.0 is a collapsed field, not because 0.3 improves any metric: the
+   grouping F1 does not change between them.
+
+S1 re-baseline after fix 1 (verdict unchanged, numbers moved):
+  H0_single_unit    -11.58 -> -8.74
+  H1_welded_units   -219.30 -> -150.04
+  H2_common_carrier -223.62 -> -160.48
+  focal cohort 15 tracks / 2159 px -> 13 tracks / 1747 px
+  verdict unresolved, selected none, H1/H2 gap 6.5%
+
+Region merge still takes 1 merge and scores F1 0.000 even with a discriminative
+boundary statistic (261 of 348 pairs agreeing, 31 blocked). Cause not yet established:
+the merge delta is computed correctly, so the remaining suspicion is the independent
+family's loss at region level, which predicts a constant offset almost exactly and so
+leaves MDL nothing to gain from merging. That is where the next run starts; nothing
+was changed to force a merge.
+
+## 2026-12-18 01:08 EET — merge-objective instrumentation: two defects fixed, one unknown left
+
+Instrumented the merge objective on same-object pairs (ground truth says both tracks
+belong to one object), S2 differential. Per pair it prints the independent-family
+loss, the best coupling family and its loss, the data gain, the code penalty and the
+resulting delta. Diagnostic artifacts: `merge_diagnostic.json` in every relation-check
+output directory.
+
+Example pair, before the fixes:
+  a=13 b=6 gt=2 indep=107.389 coupling=ArticulatedConstraint(0.222)
+  gain=107.167 penalty=-1.500 delta=+108.667 merged=false
+
+Two defects found and fixed:
+
+1. Sign error in the merge delta. The objective change was computed as
+   `data_gain - code_penalty`, which inverts both signs, so an improving merge looked
+   like a losing one. It is now `code_penalty - data_gain`, and the formula lives in
+   one place (`hierarchy::merge_delta`) used by both the search and the diagnostic.
+
+2. The family used for a merge was taken from the first `max_family_candidates`
+   entries of the ambiguity set. On these pairs the top families are aggregate
+   explanations (fluid-like, common factor), so the coupling family was often skipped
+   and no merge move was generated at all. The search now uses the best-fitting
+   coupling family for a pair that the merge evidence already admitted.
+
+After both fixes the diagnostic deltas are correctly negative (for example -108.667,
+-6.388, -9.023 on the same pairs), and the region merge still takes 1 merge. So a
+third cause remains and it is not yet identified: the greedy pass computes improving
+deltas and does not chain them. Nothing was changed to force it. The next run should
+trace one merge through `apply_move` -> `score_hierarchy` -> beam selection rather
+than through the delta.
+
+Final numbers, unchanged by these fixes (they affect the search only, not the
+grouping baselines): motion-grouping F1 shared/differential S1 0.471/0.471,
+S2 0.364/0.349, S3 0.371/0.432, S5 0.356/0.376, S6 0.266/0.409; merge-everything
+0.680, 0.626, 0.661, 1.000, 0.474. Region merge F1 0.000 in both conditions.
+
+## 2026-12-18 01:12 EET — merge trace: where the improving move stops
+
+Added an env-gated trace (`MERGE_TRACE=1`) inside the greedy pass: it prints the
+candidate count, the best move and its delta, the hypothesis score before and after
+`apply_move`, and the beam contents after each iteration. This is the chain the last
+report asked for, and it locates the stop.
+
+S2, differential, region-merge stage (303 candidate pairs):
+  [beam] iter=1 best=Some((1435.931, 1)) incumbents=[(1437.431, 0)]
+  [beam] iter=2 best=Some((1435.931, 1)) incumbents=[(1435.931,1), (1437.431,0), (1438.431,2), (1440.931,3)]
+So the greedy pass applies exactly one merge, scoring 1437.431 -> 1435.931, and then
+finds `best = None`: no remaining candidate has a negative delta.
+
+The chain itself is correct now (sign fix verified, family selection verified,
+`apply_move` -> `score_hierarchy` consistent: the delta -1.0 to -1.5 matches the
+observed score change of -1.5). What stops it is the data term on the remaining
+pairs: after one merge, every remaining pair has a coupling loss that is at least as
+large as its independent loss plus the code saving, so no merge improves the
+objective. In other words the merge objective is being asked to group regions whose
+independent explanation is already as good as any coupling explanation, which is the
+specification concern raised earlier, now measured rather than suspected.
+
+Also note the hierarchy report's own search over the 6 motion-group pairs behaves
+correctly (3 merges, 41.593 -> 17.342), so the search is not globally broken; the
+region-level evidence is what runs out.
+
+Not fixed: no threshold was changed to force further merges. The open item for the
+next run is the region-level data term: either the coupling families need a feature
+that actually varies inside an object (the offset series does not), or the merge
+objective needs the residual-change evidence (V2 5.6/5.7) rather than the offset.
+
+## 2026-12-18 01:14 EET — residual-change data term attempted, reverted
+
+Replaced the offset-series data term for merge decisions with the residual-change
+disagreement (`mean ||r_a - r_b||^2 / (2 sigma^2)` over shared frames), keeping the
+code-length penalty and the incremental delta path. The greedy pass then chained to
+its cap (32 merges) in every scenario and condition, which is what the evidence
+argument predicted.
+
+It was reverted, because the result was incoherent: the merge count rose to 32 while
+the reported unit count did not fall (145 tracks, 146 groups on S2). Merges were
+being counted that did not reduce the component count, and I could not isolate why
+inside the time box. Shipping a state where the merge count and the unit count
+disagree would be worse than shipping the instrumented state that takes one merge.
+
+Reverted to 2ee37c9 for `src/units/merge.rs` and `src/relations/mod.rs`. The
+residual-change evidence therefore remains implemented at the boundary statistic and
+measured there (max 10.08 uncertainty units), but it does not yet drive the merge
+decision. That is the open item, and the specific next step is to fix the component
+bookkeeping first, in isolation, with a test that asserts unit_count == tracks -
+merges for a synthetic case, before wiring the new data term again.

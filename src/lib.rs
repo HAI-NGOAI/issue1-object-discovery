@@ -14,6 +14,7 @@
 
 pub mod config;
 pub mod evaluation;
+pub mod factors;
 pub mod geometry;
 pub mod graph;
 pub mod hierarchy;

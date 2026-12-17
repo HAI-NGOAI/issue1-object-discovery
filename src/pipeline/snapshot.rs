@@ -98,6 +98,32 @@ pub struct RegionRecord {
     pub visible_fraction: f32,
 }
 
+/// Compact, snapshot-sized view of a factor-solve result. The full matrices and
+/// the whole diagnostics record are written next to the run by the factor CLI;
+/// this is what belongs in the per-window snapshot.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct FactorRecord {
+    pub factor_status: String,
+    pub status_reasons: Vec<String>,
+    pub solver_status: String,
+    pub rows: usize,
+    pub columns: usize,
+    pub iterations: u32,
+    pub objective: f64,
+    /// Share of the total change energy the shared component `F` absorbed:
+    /// `||F||_F^2 / ||E||_F^2`. Not the synthetic-suite faF, which needs a known
+    /// ground-truth local component that the pipeline does not have.
+    pub share_absorbed_by_f: f64,
+    /// The same share for the local component `L`.
+    pub share_absorbed_by_l: f64,
+    pub effective_rank_l: f64,
+    pub kappa: f64,
+    pub support_incoherence: f64,
+    pub parameter_sensitivity: f64,
+    /// Plain statement of what the numbers mean for this window.
+    pub interpretation: String,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct TrackRecord {
     pub track_id: u64,
@@ -162,6 +188,10 @@ pub struct WindowSnapshot {
     pub ego_motion: Option<EgoMotionEstimate>,
     pub residual: Option<ResidualStats>,
     pub regions: Vec<RegionRecord>,
+    /// Residual motion either side of every shared region boundary, normal to it.
+    /// This is the evidence that can tell inside-object from across-boundary.
+    #[serde(default)]
+    pub boundary_residuals: Vec<crate::motion::residual_flow::BoundaryResidual>,
     pub tracks: Vec<TrackRecord>,
     pub splits: Vec<SplitEvent>,
     pub merges: Vec<MergeEvent>,
@@ -177,6 +207,12 @@ pub struct WindowSnapshot {
     /// Candidate unit hypotheses and the verdict for this window. Absent when
     /// the analysis could not run at all.
     pub units: Option<crate::units::UnitAnalysis>,
+    /// Common-factor separation (V2 6). `None` when the factor solver was not
+    /// run for this window. When present, the record carries the solver's own
+    /// status verbatim, including `unresolved`, plus the diagnostics that made
+    /// it unresolved. The factor estimate is a decomposition, not an object.
+    #[serde(default)]
+    pub factor: Option<FactorRecord>,
     pub timings_ms: Timings,
     /// Hash of the snapshot content with measured timings and this field
     /// itself zeroed. Two runs on the same input and configuration must produce

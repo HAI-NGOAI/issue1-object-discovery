@@ -68,8 +68,43 @@ enum Command {
     RelationCheck {
         #[arg(long, default_value = "s2")]
         scenario: String,
+        /// Control variant: every body gets its own velocity relative to the
+        /// background and the other bodies. Same scene and ground truth.
+        #[arg(long, default_value_t = false)]
+        differential: bool,
         #[arg(long, default_value = "configs/default.toml")]
         config: PathBuf,
+        #[arg(long)]
+        output: PathBuf,
+    },
+    /// Run the factor solver over a scenario's change-energy matrix and write
+    /// the result, the diagnostics, and the factor record into the snapshot.
+    FactorRun {
+        #[arg(long, default_value = "s1")]
+        scenario: String,
+        /// Skip the identifiability diagnostics (they run several extra solves and
+        /// dominate wall time on a full pipeline matrix).
+        #[arg(long, default_value_t = false)]
+        no_diagnostics: bool,
+        #[arg(long, default_value = "configs/default.toml")]
+        config: PathBuf,
+        #[arg(long)]
+        output: PathBuf,
+    },
+    /// One run across S1-S6: pipeline, relation families, hierarchy, region
+    /// merge, grouping baselines and per-stage timings, plus a manifest.
+    BenchmarkAll {
+        #[arg(long, default_value = "configs/benchmark.toml")]
+        config: PathBuf,
+        /// Also run the differential-motion control condition for every scenario
+        /// and report both side by side.
+        #[arg(long, default_value_t = false)]
+        both_conditions: bool,
+        #[arg(long)]
+        output: PathBuf,
+    },
+    /// Run the factor solver's own synthetic identifiability suite.
+    FactorBench {
         #[arg(long)]
         output: PathBuf,
     },
@@ -117,10 +152,15 @@ fn main() -> Result<()> {
         }
         Command::RelationCheck {
             scenario,
+            differential,
             config,
             output,
         } => {
-            let cfg = Config::load(&config)?;
+            let mut cfg = Config::load(&config)?;
+            if differential {
+                cfg.scenario_s2.differential_motion = true;
+                cfg.scenario_s3.differential_motion = true;
+            }
             ensure_dir(&output)?;
             let dataset_dir = output.join("dataset");
             ensure_dir(&dataset_dir)?;
@@ -141,6 +181,8 @@ fn main() -> Result<()> {
             let hierarchy = issue1::hierarchy::analyse(&report.pairs, &cfg.hierarchy);
             let mut check = if scenario.eq_ignore_ascii_case("s3") {
                 issue1::relations::check_s3(report, &cfg.relations)
+            } else if scenario.eq_ignore_ascii_case("s4") {
+                issue1::relations::check_s4(&artifacts.snapshots, report)
             } else if scenario.eq_ignore_ascii_case("s6") {
                 issue1::relations::check_s6(report, &hierarchy)
             } else {
@@ -168,7 +210,168 @@ fn main() -> Result<()> {
                 manifest.width as usize,
                 manifest.height as usize,
             );
-            let scores = issue1::evaluation::grouping::baselines(&check.report.groups, &labels);
+            // Region merging across proposal boundaries, driven by the relation
+            // and hierarchy evidence (V2 5.2). Adjacency comes from the last
+            // window's segmentation; merges are decided by the MDL search.
+            let track_series = issue1::relations::build_track_series(&artifacts.snapshots);
+            let mut region_to_track: std::collections::HashMap<u32, u64> =
+                std::collections::HashMap::new();
+            if let Some(w) = artifacts.snapshots.last() {
+                for t in &w.tracks {
+                    if let Some(rid) = t.region_id {
+                        region_to_track.insert(rid, t.track_id);
+                    }
+                }
+            }
+            let mut adj_pairs: Vec<(u64, u64)> = Vec::new();
+            if let Some(v) = artifacts.frame_views.last() {
+                let adj = issue1::regions::adjacency::build(&v.segmentation);
+                for rid in 0..v.segmentation.region_count as u32 {
+                    for (other, _w) in adj.neighbours(rid) {
+                        if rid < other {
+                            if let (Some(a), Some(b)) =
+                                (region_to_track.get(&rid), region_to_track.get(&other))
+                            {
+                                adj_pairs.push((*a, *b));
+                            }
+                        }
+                    }
+                }
+            }
+            let mut colours: std::collections::HashMap<u64, [f32; 3]> =
+                std::collections::HashMap::new();
+            if let Some(w) = artifacts.snapshots.last() {
+                for t in &w.tracks {
+                    if let (Some(rid), _) = (t.region_id, ()) {
+                        if let Some(r) = w.regions.iter().find(|r| r.region_id == rid) {
+                            colours.insert(t.track_id, r.mean_rgb);
+                        }
+                    }
+                }
+            }
+            let mut boundary: std::collections::HashMap<(u64, u64), (f32, f32)> =
+                std::collections::HashMap::new();
+            if let Some(w) = artifacts.snapshots.last() {
+                for b in &w.boundary_residuals {
+                    let (ta, tb) = (
+                        region_to_track.get(&b.a).copied(),
+                        region_to_track.get(&b.b).copied(),
+                    );
+                    if let (Some(ta), Some(tb)) = (ta, tb) {
+                        let key = if ta < tb { (ta, tb) } else { (tb, ta) };
+                        let across = if ta < tb { b.across_normal } else { -b.across_normal };
+                        boundary.insert(key, (across, b.uncertainty_px));
+                    }
+                }
+            }
+            let merged = issue1::units::merge::merge_by_relations(
+                &track_series,
+                &adj_pairs,
+                &colours,
+                &boundary,
+                &cfg.relations,
+                &cfg.hierarchy,
+            );
+            println!(
+                "region merge: {} adjacency pairs, {} compared, {} coupling, {} merges -> {} units",
+                merged.stats.adjacency_pairs,
+                merged.stats.compared_pairs,
+                merged.stats.coupling_pairs,
+                merged.stats.merges_taken,
+                merged.stats.groups
+            );
+            // Diagnostic: for pairs whose two tracks carry the same ground-truth
+            // object label, print what the merge objective sees. This is
+            // evaluator-side only, printed after the learner has written its
+            // predictions.
+            let label_of = |t: u64| {
+                labels
+                    .iter()
+                    .find(|(id, _)| *id == t)
+                    .map(|(_, l)| *l)
+                    .unwrap_or(0)
+            };
+            let mut diag: Vec<serde_json::Value> = Vec::new();
+            for p in merged.pairs.iter() {
+                let (la, lb) = (label_of(p.a as u64), label_of(p.b as u64));
+                if la == 0 || la != lb {
+                    continue;
+                }
+                let indep = p
+                    .ranked
+                    .iter()
+                    .find(|s| s.kind == issue1::relations::RelationKind::IndependentDynamics)
+                    .map(|s| s.score)
+                    .unwrap_or(f64::NAN);
+                let best_coupling = p
+                    .ranked
+                    .iter()
+                    .filter(|s| {
+                        issue1::units::merge::is_coupling_kind(s.kind)
+                    })
+                    .min_by(|x, y| {
+                        x.score.partial_cmp(&y.score).unwrap_or(std::cmp::Ordering::Equal)
+                    });
+                if let Some(bc) = best_coupling {
+                    let (delta, gain, penalty) = issue1::hierarchy::merge_delta(
+                        &cfg.hierarchy,
+                        bc.kind,
+                        bc.score,
+                        indep,
+                    );
+                    diag.push(serde_json::json!({
+                        "a": p.a,
+                        "b": p.b,
+                        "gt_object": la,
+                        "independent_loss": indep,
+                        "coupling_family": format!("{:?}", bc.kind),
+                        "coupling_loss": bc.score,
+                        "data_gain": gain,
+                        "code_penalty": penalty,
+                        "delta": delta,
+                        "merged": merged.hypothesis.merges.iter().any(|m| {
+                            (m.a == p.a && m.b == p.b) || (m.a == p.b && m.b == p.a)
+                        }),
+                    }));
+                }
+                if diag.len() >= 12 {
+                    break;
+                }
+            }
+            if !diag.is_empty() {
+                println!("same-object merge diagnostic ({} pairs shown):", diag.len());
+                for d in &diag {
+                    println!(
+                        "  a={} b={} gt={} indep={:.3} coupling={}({:.3}) gain={:.3} penalty={:.3} delta={:.3} merged={}",
+                        d["a"], d["b"], d["gt_object"],
+                        d["independent_loss"].as_f64().unwrap_or(f64::NAN),
+                        d["coupling_family"].as_str().unwrap_or(""),
+                        d["coupling_loss"].as_f64().unwrap_or(f64::NAN),
+                        d["data_gain"].as_f64().unwrap_or(f64::NAN),
+                        d["code_penalty"].as_f64().unwrap_or(f64::NAN),
+                        d["delta"].as_f64().unwrap_or(f64::NAN),
+                        d["merged"]
+                    );
+                }
+            }
+            let dpath = output.join("merge_diagnostic.json");
+            issue1::logging::artifacts::write_json(&dpath, &diag)?;
+            let mpath = output.join("region_merge.json");
+            issue1::logging::artifacts::write_json(&mpath, &merged)?;
+            let mut scores = issue1::evaluation::grouping::baselines(&check.report.groups, &labels);
+            let mut merged_score = issue1::evaluation::grouping::score_partition(
+                "region_merge_with_relations",
+                &labels,
+                &|t| {
+                    merged
+                        .assignment
+                        .iter()
+                        .find(|(id, _)| *id == t)
+                        .map(|(_, g)| *g)
+                },
+            );
+            merged_score.groups = merged.stats.groups;
+            scores.push(merged_score);
             let gpath = output.join("grouping_metrics.json");
             issue1::logging::artifacts::write_json(&gpath, &scores)?;
             for sc in &scores {
@@ -188,6 +391,311 @@ fn main() -> Result<()> {
                 println!("{} RELATION CHECK FAILED", check.scenario);
                 std::process::exit(2);
             }
+        }
+        Command::BenchmarkAll {
+            both_conditions,
+            config,
+            output,
+        } => {
+            let cfg = Config::load(&config)?;
+            ensure_dir(&output)?;
+            let mut rows: Vec<serde_json::Value> = Vec::new();
+            let mut all_passed = true;
+            let conditions: Vec<(&str, bool)> = if both_conditions {
+                vec![("shared", false), ("differential", true)]
+            } else {
+                vec![("shared", false)]
+            };
+            for (condition, differential) in conditions {
+            let mut cfg = cfg.clone();
+            cfg.scenario_s2.differential_motion = differential;
+            cfg.scenario_s3.differential_motion = differential;
+            for scenario in ["s1", "s2", "s3", "s5", "s6"] {
+                let dir = output.join(format!("{scenario}_{condition}"));
+                ensure_dir(&dir)?;
+                let dataset_dir = dir.join("dataset");
+                ensure_dir(&dataset_dir)?;
+                let manifest = if scenario == "s1" {
+                    write_s1_dataset(&dataset_dir, &cfg.scenario_s1)?
+                } else {
+                    let multi = match scenario {
+                        "s3" => &cfg.scenario_s3,
+                        "s5" => &cfg.scenario_s2,
+                        "s6" => &cfg.scenario_s2,
+                        _ => &cfg.scenario_s2,
+                    };
+                    issue1::evaluation::scenarios::write_multi_dataset(&dataset_dir, scenario, multi)?
+                };
+                let frames_dir = PathBuf::from(&manifest.frames_dir);
+                let packets = load_stream(&frames_dir)?;
+                let run_dir = dir.join("run");
+                ensure_dir(&run_dir)?;
+                let (summary, artifacts) = run(&packets, &cfg, &config, &frames_dir, &run_dir)?;
+                let gt = load_gt(&dataset_dir)?;
+                let labels = issue1::evaluation::grouping::track_labels(
+                    &artifacts.frame_views,
+                    &gt,
+                    manifest.width as usize,
+                    manifest.height as usize,
+                );
+                let track_series = issue1::relations::build_track_series(&artifacts.snapshots);
+                let report = issue1::relations::analyse(&artifacts.snapshots, &cfg.relations);
+                let hierarchy = issue1::hierarchy::analyse(&report.pairs, &cfg.hierarchy);
+                let scores = issue1::evaluation::grouping::baselines(&report.groups, &labels);
+                let identity = issue1::evaluation::identity::score_identity(
+                    &artifacts.frame_views,
+                    &gt,
+                    manifest.width as usize,
+                    manifest.height as usize,
+                );
+                let mut frame_ms: Vec<f64> = artifacts
+                    .snapshots
+                    .iter()
+                    .map(|w| w.timings_ms.total_ms)
+                    .collect();
+                frame_ms.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+                let pct = |p: f64| -> f64 {
+                    if frame_ms.is_empty() {
+                        0.0
+                    } else {
+                        frame_ms[((frame_ms.len() as f64 - 1.0) * p).round() as usize]
+                    }
+                };
+                let check = match scenario {
+                    "s1" => {
+                        let units = artifacts
+                            .snapshots
+                            .last()
+                            .and_then(|w| w.units.clone());
+                        let verdict = units
+                            .as_ref()
+                            .map(|u| format!("{:?}", u.verdict))
+                            .unwrap_or_else(|| "not_analysed".to_string());
+                        let passed = units
+                            .as_ref()
+                            .map(|u| u.verdict != issue1::units::Verdict::NotAnalysed)
+                            .unwrap_or(false);
+                        serde_json::json!({"verdict": verdict, "passed": passed})
+                    }
+                    "s3" => {
+                        let c = issue1::relations::check_s3(report.clone(), &cfg.relations);
+                        all_passed &= c.passed;
+                        serde_json::json!({"verdict": c.conclusion, "passed": c.passed, "failures": c.failures})
+                    }
+                    "s6" => {
+                        let c = issue1::relations::check_s6(report.clone(), &hierarchy);
+                        all_passed &= c.passed;
+                        serde_json::json!({"verdict": c.conclusion, "passed": c.passed, "failures": c.failures})
+                    }
+                    _ => {
+                        let c = issue1::relations::check_s2(report.clone(), &cfg.relations);
+                        all_passed &= c.passed;
+                        serde_json::json!({"verdict": c.conclusion, "passed": c.passed, "failures": c.failures})
+                    }
+                };
+                let timings = artifacts
+                    .snapshots
+                    .last()
+                    .map(|w| serde_json::to_value(&w.timings_ms).unwrap_or_default())
+                    .unwrap_or_default();
+                rows.push(serde_json::json!({
+                    "scenario": scenario.to_uppercase(),
+                    "condition": condition,
+                    "frames": summary.frames,
+                    "windows": summary.windows,
+                    "total_ms": summary.total_ms,
+                    "peak_rss_mb": summary.peak_rss_kb.map(|k| k as f64 / 1024.0),
+                    "input_hash": summary.input_hash,
+                    "config_hash": summary.config_hash,
+                    "track_series": track_series.len(),
+                    "relation_pairs": report.pairs.len(),
+                    "hierarchy_total": hierarchy.best_score.total,
+                    "hierarchy_merges": hierarchy.best.merges.len(),
+                    "ambiguity_sets": hierarchy.ambiguity_sets.len(),
+                    "grouping": scores,
+                    "identity": identity,
+                    "frame_ms_p50": pct(0.50),
+                    "frame_ms_p95": pct(0.95),
+                    "check": check,
+                    "timings_ms": timings,
+                }));
+            }
+            }
+            let manifest = serde_json::json!({
+                "schema": "issue1.benchmark.v1",
+                "config_hash": cfg.hash(),
+                "crate_version": env!("CARGO_PKG_VERSION"),
+                "scenarios": rows,
+                "all_relation_checks_passed": all_passed,
+                "note": "one run per scenario with the frozen config; no threshold was adjusted between scenarios",
+            });
+            let path = output.join("benchmark.json");
+            issue1::logging::artifacts::write_json(&path, &manifest)?;
+            println!("{}", serde_json::to_string_pretty(&manifest)?);
+            println!("benchmark: {}", path.display());
+        }
+        Command::FactorBench { output } => {
+            ensure_dir(&output)?;
+            let fcfg = issue1::factors::FactorConfig::default();
+            let report = issue1::factors::run_suite(&fcfg);
+            let path = output.join("factor_suite.json");
+            issue1::logging::artifacts::write_json(&path, &report)?;
+            let unresolved = report
+                .cases
+                .iter()
+                .filter(|c| c.verdict.to_lowercase().contains("unresolved"))
+                .count();
+            println!(
+                "factor suite: {} cases, {} unresolved",
+                report.cases.len(),
+                unresolved
+            );
+            println!("report: {}", path.display());
+        }
+        Command::FactorRun {
+            scenario,
+            no_diagnostics,
+            config,
+            output,
+        } => {
+            let cfg = Config::load(&config)?;
+            ensure_dir(&output)?;
+            let dataset_dir = output.join("dataset");
+            ensure_dir(&dataset_dir)?;
+            let manifest = if scenario.eq_ignore_ascii_case("s1") {
+                write_s1_dataset(&dataset_dir, &cfg.scenario_s1)?
+            } else {
+                let multi = if scenario.eq_ignore_ascii_case("s3") {
+                    &cfg.scenario_s3
+                } else {
+                    &cfg.scenario_s2
+                };
+                issue1::evaluation::scenarios::write_multi_dataset(
+                    &dataset_dir,
+                    &scenario,
+                    multi,
+                )?
+            };
+            let frames_dir = PathBuf::from(&manifest.frames_dir);
+            let packets = load_stream(&frames_dir)?;
+            let run_dir = output.join("run");
+            ensure_dir(&run_dir)?;
+            let (_summary, artifacts) = run(&packets, &cfg, &config, &frames_dir, &run_dir)?;
+            let windows = &artifacts.snapshots;
+            // Rows are tracks, columns are windows; the entry is the normalised
+            // change energy of that track in that window, with weight 0 where the
+            // track had no change record. No interpolation and no smoothing.
+            let mut track_ids: Vec<u64> = Vec::new();
+            for w in windows {
+                for t in &w.tracks {
+                    if !track_ids.contains(&t.track_id) {
+                        track_ids.push(t.track_id);
+                    }
+                }
+            }
+            let rows = track_ids.len();
+            let cols = windows.len();
+            let mut e = nalgebra::DMatrix::<f64>::zeros(rows, cols);
+            let mut wt = nalgebra::DMatrix::<f64>::zeros(rows, cols);
+            let mut region_ids: Vec<Option<u32>> = vec![None; rows];
+            for (j, w) in windows.iter().enumerate() {
+                for t in &w.tracks {
+                    let Some(i) = track_ids.iter().position(|id| *id == t.track_id) else {
+                        continue;
+                    };
+                    region_ids[i] = t.region_id.or(region_ids[i]);
+                    if let Some(c) = &t.change {
+                        if !c.missing {
+                            e[(i, j)] = c.normalized as f64;
+                            wt[(i, j)] = 1.0;
+                        }
+                    }
+                }
+            }
+            let input = issue1::factors::FactorInput::from_dense(
+                e,
+                wt,
+                track_ids.clone(),
+                region_ids,
+                windows.iter().map(|w| w.window_index).collect(),
+            )?;
+            let groups = issue1::factors::SpatialGroups::singleton(input.rows());
+            let fcfg = issue1::factors::FactorConfig::default();
+            let result = issue1::factors::solve_common_factors_pdhg(&input, &groups, &fcfg);
+            let diagnostics = if no_diagnostics {
+                None
+            } else {
+                Some(issue1::factors::diagnose_factor_identifiability(&input, &result, &fcfg))
+            };
+            let energy_f: f64 = result.f.iter().map(|v| v * v).sum();
+            let energy_l: f64 = result.l.iter().map(|v| v * v).sum();
+            let energy_total = (energy_f + energy_l).max(1e-12);
+            let (d_status, d_reasons, d_rank, d_kappa, d_incoh, d_sens) = match &diagnostics {
+                Some(d) => (
+                    format!("{:?}", d.factor_status),
+                    d.status_reasons.iter().map(|r| format!("{:?}", r)).collect(),
+                    d.effective_rank as f64,
+                    d.kappa,
+                    d.support_incoherence,
+                    d.parameter_sensitivity,
+                ),
+                None => (
+                    format!("{:?}", result.factor_status),
+                    result.status_reasons.iter().map(|r| format!("{:?}", r)).collect(),
+                    0.0,
+                    f64::NAN,
+                    f64::NAN,
+                    f64::NAN,
+                ),
+            };
+            let record = issue1::pipeline::snapshot::FactorRecord {
+                factor_status: d_status,
+                status_reasons: d_reasons,
+                solver_status: format!("{:?}", result.solver_status),
+                rows: input.rows(),
+                columns: input.cols(),
+                iterations: result.iterations,
+                objective: result.objective,
+                share_absorbed_by_f: energy_f / energy_total,
+                share_absorbed_by_l: energy_l / energy_total,
+                effective_rank_l: d_rank,
+                kappa: d_kappa,
+                support_incoherence: d_incoh,
+                parameter_sensitivity: d_sens,
+                interpretation: "the shared/local split is a decomposition, not an object; when the status is unresolved the snapshot keeps both explanations rather than asserting one".to_string(),
+            };
+            // Attach the record to the last snapshot so the per-window output
+            // carries the factor fields V2 section 4 asks for.
+            if let Some(last) = artifacts.snapshots.last() {
+                let path = run_dir
+                    .join("snapshots")
+                    .join(format!("window_{:04}.json", last.window_index));
+                let mut updated = last.clone();
+                updated.factor = Some(record.clone());
+                updated.content_hash = updated.content_hash_value();
+                issue1::logging::artifacts::write_json(&path, &updated)?;
+            }
+            let payload = serde_json::json!({
+                "scenario": scenario.to_uppercase(),
+                "input": input,
+                "result": result,
+                "diagnostics": diagnostics,
+                "record": record,
+            });
+            let path = output.join("factor.json");
+            issue1::logging::artifacts::write_json(&path, &payload)?;
+            println!(
+                "factor {}: status {}, {}x{} matrix, share_F={:.3} share_L={:.3}, {} iters, objective {:.6}",
+                scenario.to_uppercase(),
+                payload["record"]["factor_status"],
+                rows,
+                cols,
+                energy_f / energy_total,
+                energy_l / energy_total,
+                result.iterations,
+                result.objective
+            );
+            println!("factor report: {}", path.display());
         }
         Command::ScenarioCheck { config, output } => {
             let cfg = Config::load(&config)?;

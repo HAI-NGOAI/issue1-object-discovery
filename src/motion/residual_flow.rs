@@ -170,7 +170,12 @@ pub fn region_residual(
     let mut mags = Vec::new();
     let mut unc_sum = 0.0f64;
     for p in &rf.points {
-        if p.status != PointStatus::Ok || !p.magnitude.is_finite() {
+        // RansacOutlier points are *included*: a point that tracks well but
+        // disagrees with the global image-motion model is exactly the local motion
+        // evidence a region residual exists to carry. Excluding them discarded the
+        // independently moving structure and left every region reading ~0.
+        let usable = matches!(p.status, PointStatus::Ok | PointStatus::RansacOutlier);
+        if !usable || !p.magnitude.is_finite() {
             continue;
         }
         let x = p.x as usize;
@@ -231,6 +236,8 @@ mod tests {
 
     fn cfg() -> ResidualFlowConfig {
         ResidualFlowConfig {
+            boundary_min_samples: 4,
+            boundary_offset_px: 3.0,
             min_valid_points: 2,
             uncertainty_floor_px: 0.05,
             coherent_magnitude_px: 0.3,
@@ -336,5 +343,262 @@ mod tests {
         assert!(!rr.insufficient);
         let rr2 = region_residual(&rf, &seg, 5, &cfg());
         assert!(rr2.insufficient);
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Boundary-normal residual differences (merge evidence)
+// ---------------------------------------------------------------------------
+
+/// Residual motion either side of the boundary two adjacent regions share, and
+/// the component of their difference normal to that boundary.
+///
+/// Comparing per-region mean residuals cannot tell "same unit" from "different
+/// units": inside a rigid unit every region has the same mean, and two units
+/// moving together also have nearly the same mean. What separates them is the
+/// motion difference *across the boundary they share*, projected on that
+/// boundary's normal: no relative motion across the boundary is evidence for one
+/// unit, relative motion across it is evidence for a unit boundary.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
+pub struct BoundaryResidual {
+    pub a: u32,
+    pub b: u32,
+    /// Unit normal of the shared boundary, pointing from `a` towards `b`.
+    pub normal: [f32; 2],
+    pub mean_a: [f32; 2],
+    pub mean_b: [f32; 2],
+    /// `(mean_b - mean_a) . normal`, positive when `b` moves towards `a`.
+    pub across_normal: f32,
+    /// Combined uncertainty of the two side estimates, in pixels.
+    pub uncertainty_px: f32,
+    pub samples_a: usize,
+    pub samples_b: usize,
+}
+
+/// Dense residual lookup: nearest measured point within `radius` pixels.
+struct ResidualMap<'a> {
+    width: usize,
+    height: usize,
+    field: &'a ResidualFlowField,
+    grid: Vec<Vec<usize>>,
+    cell: f32,
+}
+
+impl<'a> ResidualMap<'a> {
+    fn build(field: &'a ResidualFlowField, width: usize, height: usize, cell: f32) -> Self {
+        let cols = ((width as f32 / cell).ceil() as usize).max(1);
+        let rows = ((height as f32 / cell).ceil() as usize).max(1);
+        let mut grid = vec![Vec::new(); cols * rows];
+        for (i, p) in field.points.iter().enumerate() {
+            if p.status != PointStatus::Ok || !p.magnitude.is_finite() {
+                continue;
+            }
+            let cx = ((p.x as f32 / cell).floor() as isize).clamp(0, cols as isize - 1) as usize;
+            let cy = ((p.y as f32 / cell).floor() as isize).clamp(0, rows as isize - 1) as usize;
+            grid[cy * cols + cx].push(i);
+        }
+        Self {
+            width,
+            height,
+            field,
+            grid,
+            cell,
+        }
+    }
+
+    fn at(&self, x: usize, y: usize, radius: f32) -> Option<(&'a PointResidual, f32)> {
+        let cols = ((self.width as f32 / self.cell).ceil() as usize).max(1);
+        let rows = ((self.height as f32 / self.cell).ceil() as usize).max(1);
+        let cx = ((x as f32 / self.cell).floor() as isize).clamp(0, cols as isize - 1) as usize;
+        let cy = ((y as f32 / self.cell).floor() as isize).clamp(0, rows as isize - 1) as usize;
+        let mut best: Option<(&PointResidual, f32)> = None;
+        let span = (radius / self.cell).ceil() as isize + 1;
+        for gy in (cy as isize - span).max(0)..=(cy as isize + span).min(rows as isize - 1) {
+            for gx in (cx as isize - span).max(0)..=(cx as isize + span).min(cols as isize - 1) {
+                for idx in &self.grid[gy as usize * cols + gx as usize] {
+                    let p = &self.field.points[*idx];
+                    let dx = p.x - x as f32;
+                    let dy = p.y - y as f32;
+                    let d = (dx * dx + dy * dy).sqrt();
+                    if d <= radius && best.as_ref().map(|b| d < b.1).unwrap_or(true) {
+                        best = Some((p, d));
+                    }
+                }
+            }
+        }
+        best
+    }
+}
+
+/// Residual difference across every shared boundary, normal to it.
+pub fn boundary_residuals(
+    field: &ResidualFlowField,
+    seg: &Segmentation,
+    cfg: &ResidualFlowConfig,
+) -> Vec<BoundaryResidual> {
+    let (w, h) = (seg.width, seg.height);
+    let map = ResidualMap::build(field, w, h, 2.0);
+    // Accumulate per unordered region pair.
+    let mut acc: std::collections::HashMap<(u32, u32), (f32, f32, f32, f32, f32, f32, usize, usize)> =
+        std::collections::HashMap::new();
+    for y in 0..h {
+        for x in 0..w {
+            let a = seg.label_at(x, y);
+            // Right and down neighbours only, so each boundary is visited once.
+            for (nx, ny) in [(x + 1, y), (x, y + 1)] {
+                if nx >= w || ny >= h {
+                    continue;
+                }
+                let b = seg.label_at(nx, ny);
+                if a == b {
+                    continue;
+                }
+                // Boundary normal from the pixel step that crossed the boundary.
+                let mut n = [nx as f32 - x as f32, ny as f32 - y as f32];
+                let len = (n[0] * n[0] + n[1] * n[1]).sqrt().max(1e-6);
+                n = [n[0] / len, n[1] / len];
+                // Sample each side `boundary_offset_px` away from the boundary,
+                // inside its own region. Sampling the boundary pixel itself makes
+                // both sides resolve to the same smoothed field point and reports
+                // a difference of zero however the regions move.
+                let off = cfg.boundary_offset_px;
+                let sx = (x as f32 - n[0] * off).round();
+                let sy = (y as f32 - n[1] * off).round();
+                let tx = (nx as f32 + n[0] * off).round();
+                let ty = (ny as f32 + n[1] * off).round();
+                if sx < 0.0 || sy < 0.0 || tx < 0.0 || ty < 0.0 {
+                    continue;
+                }
+                let (sx, sy, tx, ty) = (sx as usize, sy as usize, tx as usize, ty as usize);
+                if sx >= w || sy >= h || tx >= w || ty >= h {
+                    continue;
+                }
+                let (ra, rb) = match (map.at(sx, sy, 2.0), map.at(tx, ty, 2.0)) {
+                    (Some((pa, _)), Some((pb, _))) => (pa, pb),
+                    _ => continue,
+                };
+                let key = if a < b { (a, b) } else { (b, a) };
+                let sign = if a < b { 1.0 } else { -1.0 };
+                let entry = acc.entry(key).or_insert((0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0, 0));
+                // (sum_nx, sum_ny, sum_a_x, sum_a_y, sum_b_x, sum_b_y, n_a, n_b)
+                entry.0 += n[0] * sign;
+                entry.1 += n[1] * sign;
+                let (first, second) = if a < b { (ra, rb) } else { (rb, ra) };
+                entry.2 += first.residual[0];
+                entry.3 += first.residual[1];
+                entry.4 += second.residual[0];
+                entry.5 += second.residual[1];
+                entry.6 += 1;
+                entry.7 += 1;
+            }
+        }
+    }
+    let mut out = Vec::new();
+    for ((a, b), (snx, sny, sax, say, sbx, sby, na, nb)) in acc {
+        if na < cfg.boundary_min_samples as usize || nb < cfg.boundary_min_samples as usize {
+            continue;
+        }
+        let na_f = na as f32;
+        let nb_f = nb as f32;
+        let normal = {
+            let len = (snx * snx + sny * sny).sqrt().max(1e-6);
+            [snx / len, sny / len]
+        };
+        let mean_a = [sax / na_f, say / na_f];
+        let mean_b = [sbx / nb_f, sby / nb_f];
+        let across = (mean_b[0] - mean_a[0]) * normal[0] + (mean_b[1] - mean_a[1]) * normal[1];
+        // Uncertainty of the difference of two means, floored so a zero-variance
+        // boundary is not treated as infinitely certain.
+        let unc_a = cfg.uncertainty_floor_px / na_f.sqrt();
+        let unc_b = cfg.uncertainty_floor_px / nb_f.sqrt();
+        out.push(BoundaryResidual {
+            a,
+            b,
+            normal,
+            mean_a,
+            mean_b,
+            across_normal: across,
+            uncertainty_px: (unc_a * unc_a + unc_b * unc_b).sqrt(),
+            samples_a: na,
+            samples_b: nb,
+        });
+    }
+    out.sort_by(|x, y| (x.a, x.b).cmp(&(y.a, y.b)));
+    out
+}
+
+#[cfg(test)]
+mod boundary_tests {
+    use super::*;
+    use crate::vision::oversegmentation::Segmentation;
+
+    fn cfg() -> ResidualFlowConfig {
+        ResidualFlowConfig {
+            min_valid_points: 2,
+            uncertainty_floor_px: 0.05,
+            coherent_magnitude_px: 0.35,
+            boundary_min_samples: 4,
+            boundary_offset_px: 3.0,
+        }
+    }
+
+    /// Two regions side by side, region 0 moving +1 px and region 1 moving 0 px.
+    /// The statistic must report the step across the boundary, normal to it.
+    #[test]
+    fn a_motion_step_across_a_boundary_is_measured() {
+        let (w, h) = (40usize, 20usize);
+        let mut seg = Segmentation {
+            width: w,
+            height: h,
+            labels: vec![0u32; w * h],
+            region_count: 2,
+        };
+        for y in 0..h {
+            for x in 0..w {
+                seg.labels[y * w + x] = if x < w / 2 { 0 } else { 1 };
+            }
+        }
+        let mut field = ResidualFlowField {
+            points: Vec::new(),
+            stats: ResidualStats {
+                model_kind: "test".to_string(),
+                model_rms_px: 0.0,
+                count: 0,
+                mean_magnitude: 0.0,
+                p95_magnitude: 0.0,
+                max_magnitude: 0.0,
+                coherent_points: 0,
+                coherent_fraction: 0.0,
+                mean_uncertainty_px: 0.05,
+                retained_points: 0,
+            },
+            raw_flow_retained: true,
+        };
+        for y in 0..h {
+            for x in 0..w {
+                let vx = if x < w / 2 { 1.0f32 } else { 0.0 };
+                field.points.push(PointResidual {
+                    x: x as f32,
+                    y: y as f32,
+                    observed: [vx, 0.0],
+                    predicted: [0.0, 0.0],
+                    residual: [vx, 0.0],
+                    magnitude: vx.abs(),
+                    uncertainty_px: 0.05,
+                    status: PointStatus::Ok,
+                });
+            }
+        }
+        let out = boundary_residuals(&field, &seg, &cfg());
+        assert_eq!(out.len(), 1, "one boundary expected, got {}", out.len());
+        let b = out[0];
+        assert_eq!((b.a, b.b), (0, 1));
+        // Region 0 moves +1 px, region 1 is static, so the difference across the
+        // boundary is about 1 px whatever the normal's sign.
+        assert!(
+            b.across_normal.abs() > 0.5,
+            "expected a measured step, got {}",
+            b.across_normal
+        );
     }
 }
