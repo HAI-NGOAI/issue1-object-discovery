@@ -1,0 +1,1069 @@
+5ecbb59 config: keep min_valid_points at 2 (lowering it to 1 fragments the partition)
+ artifacts/s1_check/run/logs/events.jsonl          | 48 ++++++-------
+ artifacts/s1_check/run/run_manifest.json          | 84 +++++++++++------------
+ artifacts/s1_check/run/snapshots.jsonl            | 48 ++++++-------
+ artifacts/s1_check/run/snapshots/window_0000.json | 22 +++---
+ artifacts/s1_check/run/snapshots/window_0001.json | 28 ++++----
+ artifacts/s1_check/run/snapshots/window_0002.json | 28 ++++----
+ artifacts/s1_check/run/snapshots/window_0003.json | 28 ++++----
+ artifacts/s1_check/run/snapshots/window_0004.json | 28 ++++----
+ artifacts/s1_check/run/snapshots/window_0005.json | 28 ++++----
+ artifacts/s1_check/run/snapshots/window_0006.json | 28 ++++----
+ artifacts/s1_check/run/snapshots/window_0007.json | 28 ++++----
+ artifacts/s1_check/run/snapshots/window_0008.json | 28 ++++----
+ artifacts/s1_check/run/snapshots/window_0009.json | 28 ++++----
+ artifacts/s1_check/run/snapshots/window_0010.json | 28 ++++----
+ artifacts/s1_check/run/snapshots/window_0011.json | 28 ++++----
+ artifacts/s1_check/run/snapshots/window_0012.json | 28 ++++----
+ artifacts/s1_check/run/snapshots/window_0013.json | 28 ++++----
+ artifacts/s1_check/run/snapshots/window_0014.json | 28 ++++----
+ artifacts/s1_check/run/snapshots/window_0015.json | 28 ++++----
+ artifacts/s1_check/run/snapshots/window_0016.json | 28 ++++----
+ artifacts/s1_check/run/snapshots/window_0017.json | 28 ++++----
+ artifacts/s1_check/run/snapshots/window_0018.json | 28 ++++----
+ artifacts/s1_check/run/snapshots/window_0019.json | 28 ++++----
+ artifacts/s1_check/run/snapshots/window_0020.json | 28 ++++----
+ artifacts/s1_check/run/snapshots/window_0021.json | 28 ++++----
+ artifacts/s1_check/run/snapshots/window_0022.json | 28 ++++----
+ artifacts/s1_check/run/snapshots/window_0023.json | 28 ++++----
+ artifacts/s1_check/s1_check.json                  | 28 ++++----
+ artifacts/s1_demo/run/logs/events.jsonl           | 48 ++++++-------
+ artifacts/s1_demo/run/run_manifest.json           | 84 +++++++++++------------
+ artifacts/s1_demo/run/snapshots.jsonl             | 48 ++++++-------
+ artifacts/s1_demo/run/snapshots/window_0000.json  | 22 +++---
+ artifacts/s1_demo/run/snapshots/window_0001.json  | 28 ++++----
+ artifacts/s1_demo/run/snapshots/window_0002.json  | 28 ++++----
+ artifacts/s1_demo/run/snapshots/window_0003.json  | 28 ++++----
+ artifacts/s1_demo/run/snapshots/window_0004.json  | 28 ++++----
+ artifacts/s1_demo/run/snapshots/window_0005.json  | 28 ++++----
+ artifacts/s1_demo/run/snapshots/window_0006.json  | 28 ++++----
+ artifacts/s1_demo/run/snapshots/window_0007.json  | 28 ++++----
+ artifacts/s1_demo/run/snapshots/window_0008.json  | 28 ++++----
+ artifacts/s1_demo/run/snapshots/window_0009.json  | 28 ++++----
+ artifacts/s1_demo/run/snapshots/window_0010.json  | 28 ++++----
+ artifacts/s1_demo/run/snapshots/window_0011.json  | 28 ++++----
+ artifacts/s1_demo/run/snapshots/window_0012.json  | 28 ++++----
+ artifacts/s1_demo/run/snapshots/window_0013.json  | 28 ++++----
+ artifacts/s1_demo/run/snapshots/window_0014.json  | 28 ++++----
+ artifacts/s1_demo/run/snapshots/window_0015.json  | 28 ++++----
+ artifacts/s1_demo/run/snapshots/window_0016.json  | 28 ++++----
+ artifacts/s1_demo/run/snapshots/window_0017.json  | 28 ++++----
+ artifacts/s1_demo/run/snapshots/window_0018.json  | 28 ++++----
+ artifacts/s1_demo/run/snapshots/window_0019.json  | 28 ++++----
+ artifacts/s1_demo/run/snapshots/window_0020.json  | 28 ++++----
+ artifacts/s1_demo/run/snapshots/window_0021.json  | 28 ++++----
+ artifacts/s1_demo/run/snapshots/window_0022.json  | 28 ++++----
+ artifacts/s1_demo/run/snapshots/window_0023.json  | 28 ++++----
+ 55 files changed, 860 insertions(+), 860 deletions(-)
+e09bcf9 config: drop the unused colour-growth field; keep grow_passes
+ artifacts/s1_check/run/logs/events.jsonl          | 48 ++++++-------
+ artifacts/s1_check/run/run_manifest.json          | 86 +++++++++++-----------
+ artifacts/s1_check/run/snapshots.jsonl            | 48 ++++++-------
+ artifacts/s1_check/run/snapshots/window_0000.json | 26 +++----
+ artifacts/s1_check/run/snapshots/window_0001.json | 32 ++++-----
+ artifacts/s1_check/run/snapshots/window_0002.json | 32 ++++-----
+ artifacts/s1_check/run/snapshots/window_0003.json | 32 ++++-----
+ artifacts/s1_check/run/snapshots/window_0004.json | 32 ++++-----
+ artifacts/s1_check/run/snapshots/window_0005.json | 32 ++++-----
+ artifacts/s1_check/run/snapshots/window_0006.json | 32 ++++-----
+ artifacts/s1_check/run/snapshots/window_0007.json | 32 ++++-----
+ artifacts/s1_check/run/snapshots/window_0008.json | 32 ++++-----
+ artifacts/s1_check/run/snapshots/window_0009.json | 32 ++++-----
+ artifacts/s1_check/run/snapshots/window_0010.json | 32 ++++-----
+ artifacts/s1_check/run/snapshots/window_0011.json | 32 ++++-----
+ artifacts/s1_check/run/snapshots/window_0012.json | 32 ++++-----
+ artifacts/s1_check/run/snapshots/window_0013.json | 32 ++++-----
+ artifacts/s1_check/run/snapshots/window_0014.json | 32 ++++-----
+ artifacts/s1_check/run/snapshots/window_0015.json | 32 ++++-----
+ artifacts/s1_check/run/snapshots/window_0016.json | 32 ++++-----
+ artifacts/s1_check/run/snapshots/window_0017.json | 32 ++++-----
+ artifacts/s1_check/run/snapshots/window_0018.json | 32 ++++-----
+ artifacts/s1_check/run/snapshots/window_0019.json | 32 ++++-----
+ artifacts/s1_check/run/snapshots/window_0020.json | 32 ++++-----
+ artifacts/s1_check/run/snapshots/window_0021.json | 32 ++++-----
+ artifacts/s1_check/run/snapshots/window_0022.json | 32 ++++-----
+ artifacts/s1_check/run/snapshots/window_0023.json | 32 ++++-----
+ artifacts/s1_check/s1_check.json                  | 32 ++++-----
+ artifacts/s1_demo/run/logs/events.jsonl           | 48 ++++++-------
+ artifacts/s1_demo/run/run_manifest.json           | 88 +++++++++++------------
+ artifacts/s1_demo/run/snapshots.jsonl             | 48 ++++++-------
+ artifacts/s1_demo/run/snapshots/window_0000.json  | 26 +++----
+ artifacts/s1_demo/run/snapshots/window_0001.json  | 32 ++++-----
+ artifacts/s1_demo/run/snapshots/window_0002.json  | 32 ++++-----
+ artifacts/s1_demo/run/snapshots/window_0003.json  | 32 ++++-----
+ artifacts/s1_demo/run/snapshots/window_0004.json  | 32 ++++-----
+ artifacts/s1_demo/run/snapshots/window_0005.json  | 32 ++++-----
+ artifacts/s1_demo/run/snapshots/window_0006.json  | 32 ++++-----
+ artifacts/s1_demo/run/snapshots/window_0007.json  | 32 ++++-----
+ artifacts/s1_demo/run/snapshots/window_0008.json  | 32 ++++-----
+ artifacts/s1_demo/run/snapshots/window_0009.json  | 32 ++++-----
+ artifacts/s1_demo/run/snapshots/window_0010.json  | 32 ++++-----
+ artifacts/s1_demo/run/snapshots/window_0011.json  | 32 ++++-----
+ artifacts/s1_demo/run/snapshots/window_0012.json  | 32 ++++-----
+ artifacts/s1_demo/run/snapshots/window_0013.json  | 32 ++++-----
+ artifacts/s1_demo/run/snapshots/window_0014.json  | 32 ++++-----
+ artifacts/s1_demo/run/snapshots/window_0015.json  | 32 ++++-----
+ artifacts/s1_demo/run/snapshots/window_0016.json  | 32 ++++-----
+ artifacts/s1_demo/run/snapshots/window_0017.json  | 32 ++++-----
+ artifacts/s1_demo/run/snapshots/window_0018.json  | 32 ++++-----
+ artifacts/s1_demo/run/snapshots/window_0019.json  | 32 ++++-----
+ artifacts/s1_demo/run/snapshots/window_0020.json  | 32 ++++-----
+ artifacts/s1_demo/run/snapshots/window_0021.json  | 32 ++++-----
+ artifacts/s1_demo/run/snapshots/window_0022.json  | 32 ++++-----
+ artifacts/s1_demo/run/snapshots/window_0023.json  | 32 ++++-----
+ configs/benchmark.toml                            |  1 -
+ configs/default.toml                              |  1 -
+ configs/dev.toml                                  |  1 -
+ src/config.rs                                     |  7 --
+ 59 files changed, 961 insertions(+), 971 deletions(-)
+f3e6ebf units: fix the test config for the new smoothing fields
+ src/units/mod.rs | 3 ++-
+ 1 file changed, 2 insertions(+), 1 deletion(-)
+754f73b Unit overlay: one closed contour per unit via convex outline; spatial smoothing of the colour partition
+ artifacts/s1_check/run/logs/events.jsonl           |  48 +++----
+ .../s1_check/run/overlays/units_window_0001.png    | Bin 57486 -> 56921 bytes
+ .../s1_check/run/overlays/units_window_0002.png    | Bin 57298 -> 56916 bytes
+ .../s1_check/run/overlays/units_window_0003.png    | Bin 57669 -> 57250 bytes
+ .../s1_check/run/overlays/units_window_0004.png    | Bin 57922 -> 57512 bytes
+ .../s1_check/run/overlays/units_window_0005.png    | Bin 57765 -> 57390 bytes
+ .../s1_check/run/overlays/units_window_0006.png    | Bin 57552 -> 57269 bytes
+ .../s1_check/run/overlays/units_window_0007.png    | Bin 59654 -> 59086 bytes
+ .../s1_check/run/overlays/units_window_0008.png    | Bin 57373 -> 56882 bytes
+ .../s1_check/run/overlays/units_window_0009.png    | Bin 57712 -> 57306 bytes
+ .../s1_check/run/overlays/units_window_0010.png    | Bin 57596 -> 56985 bytes
+ .../s1_check/run/overlays/units_window_0011.png    | Bin 57836 -> 57486 bytes
+ .../s1_check/run/overlays/units_window_0012.png    | Bin 57819 -> 57175 bytes
+ .../s1_check/run/overlays/units_window_0013.png    | Bin 57696 -> 57313 bytes
+ .../s1_check/run/overlays/units_window_0014.png    | Bin 57414 -> 56875 bytes
+ .../s1_check/run/overlays/units_window_0015.png    | Bin 57153 -> 56642 bytes
+ .../s1_check/run/overlays/units_window_0016.png    | Bin 57430 -> 56923 bytes
+ .../s1_check/run/overlays/units_window_0017.png    | Bin 57819 -> 57325 bytes
+ .../s1_check/run/overlays/units_window_0018.png    | Bin 57456 -> 57071 bytes
+ .../s1_check/run/overlays/units_window_0019.png    | Bin 57307 -> 56827 bytes
+ .../s1_check/run/overlays/units_window_0020.png    | Bin 57692 -> 57410 bytes
+ .../s1_check/run/overlays/units_window_0021.png    | Bin 57522 -> 57142 bytes
+ .../s1_check/run/overlays/units_window_0022.png    | Bin 57620 -> 57314 bytes
+ .../s1_check/run/overlays/units_window_0023.png    | Bin 57606 -> 57042 bytes
+ artifacts/s1_check/run/run_manifest.json           |  90 ++++++------
+ artifacts/s1_check/run/snapshots.jsonl             |  48 +++----
+ artifacts/s1_check/run/snapshots/window_0000.json  |  26 ++--
+ artifacts/s1_check/run/snapshots/window_0001.json  |  32 ++---
+ artifacts/s1_check/run/snapshots/window_0002.json  |  32 ++---
+ artifacts/s1_check/run/snapshots/window_0003.json  |  32 ++---
+ artifacts/s1_check/run/snapshots/window_0004.json  |  32 ++---
+ artifacts/s1_check/run/snapshots/window_0005.json  |  32 ++---
+ artifacts/s1_check/run/snapshots/window_0006.json  |  32 ++---
+ artifacts/s1_check/run/snapshots/window_0007.json  |  32 ++---
+ artifacts/s1_check/run/snapshots/window_0008.json  |  32 ++---
+ artifacts/s1_check/run/snapshots/window_0009.json  |  32 ++---
+ artifacts/s1_check/run/snapshots/window_0010.json  |  32 ++---
+ artifacts/s1_check/run/snapshots/window_0011.json  |  32 ++---
+ artifacts/s1_check/run/snapshots/window_0012.json  |  32 ++---
+ artifacts/s1_check/run/snapshots/window_0013.json  |  32 ++---
+ artifacts/s1_check/run/snapshots/window_0014.json  |  32 ++---
+ artifacts/s1_check/run/snapshots/window_0015.json  |  32 ++---
+ artifacts/s1_check/run/snapshots/window_0016.json  |  32 ++---
+ artifacts/s1_check/run/snapshots/window_0017.json  |  32 ++---
+ artifacts/s1_check/run/snapshots/window_0018.json  |  32 ++---
+ artifacts/s1_check/run/snapshots/window_0019.json  |  32 ++---
+ artifacts/s1_check/run/snapshots/window_0020.json  |  32 ++---
+ artifacts/s1_check/run/snapshots/window_0021.json  |  32 ++---
+ artifacts/s1_check/run/snapshots/window_0022.json  |  32 ++---
+ artifacts/s1_check/run/snapshots/window_0023.json  |  32 ++---
+ artifacts/s1_check/s1_check.json                   |  32 ++---
+ artifacts/s1_demo/run/logs/events.jsonl            |  48 +++----
+ .../s1_demo/run/overlays/units_window_0001.png     | Bin 57486 -> 56921 bytes
+ .../s1_demo/run/overlays/units_window_0002.png     | Bin 57298 -> 56916 bytes
+ .../s1_demo/run/overlays/units_window_0003.png     | Bin 57669 -> 57250 bytes
+ .../s1_demo/run/overlays/units_window_0004.png     | Bin 57922 -> 57512 bytes
+ .../s1_demo/run/overlays/units_window_0005.png     | Bin 57765 -> 57390 bytes
+ .../s1_demo/run/overlays/units_window_0006.png     | Bin 57552 -> 57269 bytes
+ .../s1_demo/run/overlays/units_window_0007.png     | Bin 59654 -> 59086 bytes
+ .../s1_demo/run/overlays/units_window_0008.png     | Bin 57373 -> 56882 bytes
+ .../s1_demo/run/overlays/units_window_0009.png     | Bin 57712 -> 57306 bytes
+ .../s1_demo/run/overlays/units_window_0010.png     | Bin 57596 -> 56985 bytes
+ .../s1_demo/run/overlays/units_window_0011.png     | Bin 57836 -> 57486 bytes
+ .../s1_demo/run/overlays/units_window_0012.png     | Bin 57819 -> 57175 bytes
+ .../s1_demo/run/overlays/units_window_0013.png     | Bin 57696 -> 57313 bytes
+ .../s1_demo/run/overlays/units_window_0014.png     | Bin 57414 -> 56875 bytes
+ .../s1_demo/run/overlays/units_window_0015.png     | Bin 57153 -> 56642 bytes
+ .../s1_demo/run/overlays/units_window_0016.png     | Bin 57430 -> 56923 bytes
+ .../s1_demo/run/overlays/units_window_0017.png     | Bin 57819 -> 57325 bytes
+ .../s1_demo/run/overlays/units_window_0018.png     | Bin 57456 -> 57071 bytes
+ .../s1_demo/run/overlays/units_window_0019.png     | Bin 57307 -> 56827 bytes
+ .../s1_demo/run/overlays/units_window_0020.png     | Bin 57692 -> 57410 bytes
+ .../s1_demo/run/overlays/units_window_0021.png     | Bin 57522 -> 57142 bytes
+ .../s1_demo/run/overlays/units_window_0022.png     | Bin 57620 -> 57314 bytes
+ .../s1_demo/run/overlays/units_window_0023.png     | Bin 57606 -> 57042 bytes
+ artifacts/s1_demo/run/run_manifest.json            |  90 ++++++------
+ artifacts/s1_demo/run/snapshots.jsonl              |  48 +++----
+ artifacts/s1_demo/run/snapshots/window_0000.json   |  26 ++--
+ artifacts/s1_demo/run/snapshots/window_0001.json   |  32 ++---
+ artifacts/s1_demo/run/snapshots/window_0002.json   |  32 ++---
+ artifacts/s1_demo/run/snapshots/window_0003.json   |  32 ++---
+ artifacts/s1_demo/run/snapshots/window_0004.json   |  32 ++---
+ artifacts/s1_demo/run/snapshots/window_0005.json   |  32 ++---
+ artifacts/s1_demo/run/snapshots/window_0006.json   |  32 ++---
+ artifacts/s1_demo/run/snapshots/window_0007.json   |  32 ++---
+ artifacts/s1_demo/run/snapshots/window_0008.json   |  32 ++---
+ artifacts/s1_demo/run/snapshots/window_0009.json   |  32 ++---
+ artifacts/s1_demo/run/snapshots/window_0010.json   |  32 ++---
+ artifacts/s1_demo/run/snapshots/window_0011.json   |  32 ++---
+ artifacts/s1_demo/run/snapshots/window_0012.json   |  32 ++---
+ artifacts/s1_demo/run/snapshots/window_0013.json   |  32 ++---
+ artifacts/s1_demo/run/snapshots/window_0014.json   |  32 ++---
+ artifacts/s1_demo/run/snapshots/window_0015.json   |  32 ++---
+ artifacts/s1_demo/run/snapshots/window_0016.json   |  32 ++---
+ artifacts/s1_demo/run/snapshots/window_0017.json   |  32 ++---
+ artifacts/s1_demo/run/snapshots/window_0018.json   |  32 ++---
+ artifacts/s1_demo/run/snapshots/window_0019.json   |  32 ++---
+ artifacts/s1_demo/run/snapshots/window_0020.json   |  32 ++---
+ artifacts/s1_demo/run/snapshots/window_0021.json   |  32 ++---
+ artifacts/s1_demo/run/snapshots/window_0022.json   |  32 ++---
+ artifacts/s1_demo/run/snapshots/window_0023.json   |  32 ++---
+ configs/benchmark.toml                             |   3 +
+ configs/default.toml                               |   3 +
+ configs/dev.toml                                   |   3 +
+ src/config.rs                                      |  19 +++
+ src/pipeline/overlay.rs                            | 153 ++++++++++++++-------
+ src/pipeline/runner.rs                             |   1 +
+ src/units/mod.rs                                   | 102 ++++++++++++++
+ 108 files changed, 1196 insertions(+), 1016 deletions(-)
+27a7a3b Unit overlay: wrap panel text and size the panel to fit, below the frame
+ artifacts/s1_check/run/logs/events.jsonl           |  48 ++++++------
+ .../s1_check/run/overlays/units_window_0000.png    | Bin 37641 -> 40144 bytes
+ .../s1_check/run/overlays/units_window_0001.png    | Bin 47473 -> 57486 bytes
+ .../s1_check/run/overlays/units_window_0002.png    | Bin 47165 -> 57298 bytes
+ .../s1_check/run/overlays/units_window_0003.png    | Bin 47727 -> 57669 bytes
+ .../s1_check/run/overlays/units_window_0004.png    | Bin 47759 -> 57922 bytes
+ .../s1_check/run/overlays/units_window_0005.png    | Bin 47860 -> 57765 bytes
+ .../s1_check/run/overlays/units_window_0006.png    | Bin 47448 -> 57552 bytes
+ .../s1_check/run/overlays/units_window_0007.png    | Bin 49143 -> 59654 bytes
+ .../s1_check/run/overlays/units_window_0008.png    | Bin 47415 -> 57373 bytes
+ .../s1_check/run/overlays/units_window_0009.png    | Bin 47591 -> 57712 bytes
+ .../s1_check/run/overlays/units_window_0010.png    | Bin 47453 -> 57596 bytes
+ .../s1_check/run/overlays/units_window_0011.png    | Bin 47881 -> 57836 bytes
+ .../s1_check/run/overlays/units_window_0012.png    | Bin 47715 -> 57819 bytes
+ .../s1_check/run/overlays/units_window_0013.png    | Bin 47812 -> 57696 bytes
+ .../s1_check/run/overlays/units_window_0014.png    | Bin 47405 -> 57414 bytes
+ .../s1_check/run/overlays/units_window_0015.png    | Bin 47324 -> 57153 bytes
+ .../s1_check/run/overlays/units_window_0016.png    | Bin 47371 -> 57430 bytes
+ .../s1_check/run/overlays/units_window_0017.png    | Bin 47572 -> 57819 bytes
+ .../s1_check/run/overlays/units_window_0018.png    | Bin 47371 -> 57456 bytes
+ .../s1_check/run/overlays/units_window_0019.png    | Bin 47305 -> 57307 bytes
+ .../s1_check/run/overlays/units_window_0020.png    | Bin 47684 -> 57692 bytes
+ .../s1_check/run/overlays/units_window_0021.png    | Bin 47322 -> 57522 bytes
+ .../s1_check/run/overlays/units_window_0022.png    | Bin 47538 -> 57620 bytes
+ .../s1_check/run/overlays/units_window_0023.png    | Bin 47595 -> 57606 bytes
+ artifacts/s1_check/run/run_manifest.json           |  86 ++++++++++-----------
+ artifacts/s1_check/run/snapshots.jsonl             |  48 ++++++------
+ artifacts/s1_check/run/snapshots/window_0000.json  |  22 +++---
+ artifacts/s1_check/run/snapshots/window_0001.json  |  28 +++----
+ artifacts/s1_check/run/snapshots/window_0002.json  |  28 +++----
+ artifacts/s1_check/run/snapshots/window_0003.json  |  28 +++----
+ artifacts/s1_check/run/snapshots/window_0004.json  |  28 +++----
+ artifacts/s1_check/run/snapshots/window_0005.json  |  28 +++----
+ artifacts/s1_check/run/snapshots/window_0006.json  |  28 +++----
+ artifacts/s1_check/run/snapshots/window_0007.json  |  28 +++----
+ artifacts/s1_check/run/snapshots/window_0008.json  |  28 +++----
+ artifacts/s1_check/run/snapshots/window_0009.json  |  28 +++----
+ artifacts/s1_check/run/snapshots/window_0010.json  |  28 +++----
+ artifacts/s1_check/run/snapshots/window_0011.json  |  28 +++----
+ artifacts/s1_check/run/snapshots/window_0012.json  |  28 +++----
+ artifacts/s1_check/run/snapshots/window_0013.json  |  28 +++----
+ artifacts/s1_check/run/snapshots/window_0014.json  |  28 +++----
+ artifacts/s1_check/run/snapshots/window_0015.json  |  28 +++----
+ artifacts/s1_check/run/snapshots/window_0016.json  |  28 +++----
+ artifacts/s1_check/run/snapshots/window_0017.json  |  28 +++----
+ artifacts/s1_check/run/snapshots/window_0018.json  |  28 +++----
+ artifacts/s1_check/run/snapshots/window_0019.json  |  28 +++----
+ artifacts/s1_check/run/snapshots/window_0020.json  |  28 +++----
+ artifacts/s1_check/run/snapshots/window_0021.json  |  28 +++----
+ artifacts/s1_check/run/snapshots/window_0022.json  |  28 +++----
+ artifacts/s1_check/run/snapshots/window_0023.json  |  28 +++----
+ artifacts/s1_check/s1_check.json                   |  28 +++----
+ artifacts/s1_demo/run/logs/events.jsonl            |  48 ++++++------
+ .../s1_demo/run/overlays/units_window_0000.png     | Bin 37641 -> 40144 bytes
+ .../s1_demo/run/overlays/units_window_0001.png     | Bin 47473 -> 57486 bytes
+ .../s1_demo/run/overlays/units_window_0002.png     | Bin 47165 -> 57298 bytes
+ .../s1_demo/run/overlays/units_window_0003.png     | Bin 47727 -> 57669 bytes
+ .../s1_demo/run/overlays/units_window_0004.png     | Bin 47759 -> 57922 bytes
+ .../s1_demo/run/overlays/units_window_0005.png     | Bin 47860 -> 57765 bytes
+ .../s1_demo/run/overlays/units_window_0006.png     | Bin 47448 -> 57552 bytes
+ .../s1_demo/run/overlays/units_window_0007.png     | Bin 49143 -> 59654 bytes
+ .../s1_demo/run/overlays/units_window_0008.png     | Bin 47415 -> 57373 bytes
+ .../s1_demo/run/overlays/units_window_0009.png     | Bin 47591 -> 57712 bytes
+ .../s1_demo/run/overlays/units_window_0010.png     | Bin 47453 -> 57596 bytes
+ .../s1_demo/run/overlays/units_window_0011.png     | Bin 47881 -> 57836 bytes
+ .../s1_demo/run/overlays/units_window_0012.png     | Bin 47715 -> 57819 bytes
+ .../s1_demo/run/overlays/units_window_0013.png     | Bin 47812 -> 57696 bytes
+ .../s1_demo/run/overlays/units_window_0014.png     | Bin 47405 -> 57414 bytes
+ .../s1_demo/run/overlays/units_window_0015.png     | Bin 47324 -> 57153 bytes
+ .../s1_demo/run/overlays/units_window_0016.png     | Bin 47371 -> 57430 bytes
+ .../s1_demo/run/overlays/units_window_0017.png     | Bin 47572 -> 57819 bytes
+ .../s1_demo/run/overlays/units_window_0018.png     | Bin 47371 -> 57456 bytes
+ .../s1_demo/run/overlays/units_window_0019.png     | Bin 47305 -> 57307 bytes
+ .../s1_demo/run/overlays/units_window_0020.png     | Bin 47684 -> 57692 bytes
+ .../s1_demo/run/overlays/units_window_0021.png     | Bin 47322 -> 57522 bytes
+ .../s1_demo/run/overlays/units_window_0022.png     | Bin 47538 -> 57620 bytes
+ .../s1_demo/run/overlays/units_window_0023.png     | Bin 47595 -> 57606 bytes
+ artifacts/s1_demo/run/run_manifest.json            |  86 ++++++++++-----------
+ artifacts/s1_demo/run/snapshots.jsonl              |  48 ++++++------
+ artifacts/s1_demo/run/snapshots/window_0000.json   |  22 +++---
+ artifacts/s1_demo/run/snapshots/window_0001.json   |  28 +++----
+ artifacts/s1_demo/run/snapshots/window_0002.json   |  28 +++----
+ artifacts/s1_demo/run/snapshots/window_0003.json   |  28 +++----
+ artifacts/s1_demo/run/snapshots/window_0004.json   |  28 +++----
+ artifacts/s1_demo/run/snapshots/window_0005.json   |  28 +++----
+ artifacts/s1_demo/run/snapshots/window_0006.json   |  28 +++----
+ artifacts/s1_demo/run/snapshots/window_0007.json   |  28 +++----
+ artifacts/s1_demo/run/snapshots/window_0008.json   |  28 +++----
+ artifacts/s1_demo/run/snapshots/window_0009.json   |  28 +++----
+ artifacts/s1_demo/run/snapshots/window_0010.json   |  28 +++----
+ artifacts/s1_demo/run/snapshots/window_0011.json   |  28 +++----
+ artifacts/s1_demo/run/snapshots/window_0012.json   |  28 +++----
+ artifacts/s1_demo/run/snapshots/window_0013.json   |  28 +++----
+ artifacts/s1_demo/run/snapshots/window_0014.json   |  28 +++----
+ artifacts/s1_demo/run/snapshots/window_0015.json   |  28 +++----
+ artifacts/s1_demo/run/snapshots/window_0016.json   |  28 +++----
+ artifacts/s1_demo/run/snapshots/window_0017.json   |  28 +++----
+ artifacts/s1_demo/run/snapshots/window_0018.json   |  28 +++----
+ artifacts/s1_demo/run/snapshots/window_0019.json   |  28 +++----
+ artifacts/s1_demo/run/snapshots/window_0020.json   |  28 +++----
+ artifacts/s1_demo/run/snapshots/window_0021.json   |  28 +++----
+ artifacts/s1_demo/run/snapshots/window_0022.json   |  28 +++----
+ artifacts/s1_demo/run/snapshots/window_0023.json   |  28 +++----
+ src/pipeline/font.rs                               |  40 ++++++++++
+ src/pipeline/overlay.rs                            |  45 ++++++-----
+ 105 files changed, 924 insertions(+), 885 deletions(-)
+300349f S1 verdict presentation: reject H0 on score, legend instead of on-image labels, closed outlines
+ artifacts/s1_check/run/logs/events.jsonl           |  48 +++---
+ .../s1_check/run/overlays/units_window_0000.png    | Bin 38007 -> 37641 bytes
+ .../s1_check/run/overlays/units_window_0001.png    | Bin 47670 -> 47473 bytes
+ .../s1_check/run/overlays/units_window_0002.png    | Bin 47210 -> 47165 bytes
+ .../s1_check/run/overlays/units_window_0003.png    | Bin 47447 -> 47727 bytes
+ .../s1_check/run/overlays/units_window_0004.png    | Bin 47917 -> 47759 bytes
+ .../s1_check/run/overlays/units_window_0005.png    | Bin 47711 -> 47860 bytes
+ .../s1_check/run/overlays/units_window_0006.png    | Bin 47583 -> 47448 bytes
+ .../s1_check/run/overlays/units_window_0007.png    | Bin 48615 -> 49143 bytes
+ .../s1_check/run/overlays/units_window_0008.png    | Bin 47273 -> 47415 bytes
+ .../s1_check/run/overlays/units_window_0009.png    | Bin 47681 -> 47591 bytes
+ .../s1_check/run/overlays/units_window_0010.png    | Bin 47777 -> 47453 bytes
+ .../s1_check/run/overlays/units_window_0011.png    | Bin 47789 -> 47881 bytes
+ .../s1_check/run/overlays/units_window_0012.png    | Bin 47532 -> 47715 bytes
+ .../s1_check/run/overlays/units_window_0013.png    | Bin 47612 -> 47812 bytes
+ .../s1_check/run/overlays/units_window_0014.png    | Bin 47370 -> 47405 bytes
+ .../s1_check/run/overlays/units_window_0015.png    | Bin 47380 -> 47324 bytes
+ .../s1_check/run/overlays/units_window_0016.png    | Bin 47368 -> 47371 bytes
+ .../s1_check/run/overlays/units_window_0017.png    | Bin 47825 -> 47572 bytes
+ .../s1_check/run/overlays/units_window_0018.png    | Bin 47164 -> 47371 bytes
+ .../s1_check/run/overlays/units_window_0019.png    | Bin 47359 -> 47305 bytes
+ .../s1_check/run/overlays/units_window_0020.png    | Bin 47813 -> 47684 bytes
+ .../s1_check/run/overlays/units_window_0021.png    | Bin 47513 -> 47322 bytes
+ .../s1_check/run/overlays/units_window_0022.png    | Bin 48024 -> 47538 bytes
+ .../s1_check/run/overlays/units_window_0023.png    | Bin 47461 -> 47595 bytes
+ artifacts/s1_check/run/run_manifest.json           |  90 +++++-----
+ artifacts/s1_check/run/snapshots.jsonl             |  48 +++---
+ artifacts/s1_check/run/snapshots/window_0000.json  |  26 +--
+ artifacts/s1_check/run/snapshots/window_0001.json  |  51 +++---
+ artifacts/s1_check/run/snapshots/window_0002.json  |  51 +++---
+ artifacts/s1_check/run/snapshots/window_0003.json  |  51 +++---
+ artifacts/s1_check/run/snapshots/window_0004.json  |  51 +++---
+ artifacts/s1_check/run/snapshots/window_0005.json  |  51 +++---
+ artifacts/s1_check/run/snapshots/window_0006.json  |  51 +++---
+ artifacts/s1_check/run/snapshots/window_0007.json  |  54 +++---
+ artifacts/s1_check/run/snapshots/window_0008.json  |  51 +++---
+ artifacts/s1_check/run/snapshots/window_0009.json  |  51 +++---
+ artifacts/s1_check/run/snapshots/window_0010.json  |  51 +++---
+ artifacts/s1_check/run/snapshots/window_0011.json  |  51 +++---
+ artifacts/s1_check/run/snapshots/window_0012.json  |  51 +++---
+ artifacts/s1_check/run/snapshots/window_0013.json  |  51 +++---
+ artifacts/s1_check/run/snapshots/window_0014.json  |  51 +++---
+ artifacts/s1_check/run/snapshots/window_0015.json  |  51 +++---
+ artifacts/s1_check/run/snapshots/window_0016.json  |  51 +++---
+ artifacts/s1_check/run/snapshots/window_0017.json  |  51 +++---
+ artifacts/s1_check/run/snapshots/window_0018.json  |  51 +++---
+ artifacts/s1_check/run/snapshots/window_0019.json  |  51 +++---
+ artifacts/s1_check/run/snapshots/window_0020.json  |  51 +++---
+ artifacts/s1_check/run/snapshots/window_0021.json  |  51 +++---
+ artifacts/s1_check/run/snapshots/window_0022.json  |  51 +++---
+ artifacts/s1_check/run/snapshots/window_0023.json  |  51 +++---
+ artifacts/s1_check/s1_check.json                   |  70 ++++----
+ artifacts/s1_demo/run/logs/events.jsonl            |  48 +++---
+ .../s1_demo/run/overlays/units_window_0000.png     | Bin 38007 -> 37641 bytes
+ .../s1_demo/run/overlays/units_window_0001.png     | Bin 47670 -> 47473 bytes
+ .../s1_demo/run/overlays/units_window_0002.png     | Bin 47210 -> 47165 bytes
+ .../s1_demo/run/overlays/units_window_0003.png     | Bin 47447 -> 47727 bytes
+ .../s1_demo/run/overlays/units_window_0004.png     | Bin 47917 -> 47759 bytes
+ .../s1_demo/run/overlays/units_window_0005.png     | Bin 47711 -> 47860 bytes
+ .../s1_demo/run/overlays/units_window_0006.png     | Bin 47583 -> 47448 bytes
+ .../s1_demo/run/overlays/units_window_0007.png     | Bin 48615 -> 49143 bytes
+ .../s1_demo/run/overlays/units_window_0008.png     | Bin 47273 -> 47415 bytes
+ .../s1_demo/run/overlays/units_window_0009.png     | Bin 47681 -> 47591 bytes
+ .../s1_demo/run/overlays/units_window_0010.png     | Bin 47777 -> 47453 bytes
+ .../s1_demo/run/overlays/units_window_0011.png     | Bin 47789 -> 47881 bytes
+ .../s1_demo/run/overlays/units_window_0012.png     | Bin 47532 -> 47715 bytes
+ .../s1_demo/run/overlays/units_window_0013.png     | Bin 47612 -> 47812 bytes
+ .../s1_demo/run/overlays/units_window_0014.png     | Bin 47370 -> 47405 bytes
+ .../s1_demo/run/overlays/units_window_0015.png     | Bin 47380 -> 47324 bytes
+ .../s1_demo/run/overlays/units_window_0016.png     | Bin 47368 -> 47371 bytes
+ .../s1_demo/run/overlays/units_window_0017.png     | Bin 47825 -> 47572 bytes
+ .../s1_demo/run/overlays/units_window_0018.png     | Bin 47164 -> 47371 bytes
+ .../s1_demo/run/overlays/units_window_0019.png     | Bin 47359 -> 47305 bytes
+ .../s1_demo/run/overlays/units_window_0020.png     | Bin 47813 -> 47684 bytes
+ .../s1_demo/run/overlays/units_window_0021.png     | Bin 47513 -> 47322 bytes
+ .../s1_demo/run/overlays/units_window_0022.png     | Bin 48024 -> 47538 bytes
+ .../s1_demo/run/overlays/units_window_0023.png     | Bin 47461 -> 47595 bytes
+ artifacts/s1_demo/run/run_manifest.json            |  90 +++++-----
+ artifacts/s1_demo/run/snapshots.jsonl              |  48 +++---
+ artifacts/s1_demo/run/snapshots/window_0000.json   |  26 +--
+ artifacts/s1_demo/run/snapshots/window_0001.json   |  51 +++---
+ artifacts/s1_demo/run/snapshots/window_0002.json   |  51 +++---
+ artifacts/s1_demo/run/snapshots/window_0003.json   |  51 +++---
+ artifacts/s1_demo/run/snapshots/window_0004.json   |  51 +++---
+ artifacts/s1_demo/run/snapshots/window_0005.json   |  51 +++---
+ artifacts/s1_demo/run/snapshots/window_0006.json   |  51 +++---
+ artifacts/s1_demo/run/snapshots/window_0007.json   |  54 +++---
+ artifacts/s1_demo/run/snapshots/window_0008.json   |  51 +++---
+ artifacts/s1_demo/run/snapshots/window_0009.json   |  51 +++---
+ artifacts/s1_demo/run/snapshots/window_0010.json   |  51 +++---
+ artifacts/s1_demo/run/snapshots/window_0011.json   |  51 +++---
+ artifacts/s1_demo/run/snapshots/window_0012.json   |  51 +++---
+ artifacts/s1_demo/run/snapshots/window_0013.json   |  51 +++---
+ artifacts/s1_demo/run/snapshots/window_0014.json   |  51 +++---
+ artifacts/s1_demo/run/snapshots/window_0015.json   |  51 +++---
+ artifacts/s1_demo/run/snapshots/window_0016.json   |  51 +++---
+ artifacts/s1_demo/run/snapshots/window_0017.json   |  51 +++---
+ artifacts/s1_demo/run/snapshots/window_0018.json   |  51 +++---
+ artifacts/s1_demo/run/snapshots/window_0019.json   |  51 +++---
+ artifacts/s1_demo/run/snapshots/window_0020.json   |  51 +++---
+ artifacts/s1_demo/run/snapshots/window_0021.json   |  51 +++---
+ artifacts/s1_demo/run/snapshots/window_0022.json   |  51 +++---
+ artifacts/s1_demo/run/snapshots/window_0023.json   |  51 +++---
+ configs/benchmark.toml                             |   2 +-
+ configs/default.toml                               |   2 +-
+ configs/dev.toml                                   |   2 +-
+ src/pipeline/overlay.rs                            | 190 ++++++++++++++-------
+ src/units/mod.rs                                   | 146 ++++++++++------
+ 108 files changed, 1627 insertions(+), 1561 deletions(-)
+52f00d1 Unit overlay: smaller panel glyphs so the verdict text fits, staggered labels
+ artifacts/s1_check/run/logs/events.jsonl           |  48 ++++++------
+ .../s1_check/run/overlays/units_window_0000.png    | Bin 33466 -> 38007 bytes
+ .../s1_check/run/overlays/units_window_0001.png    | Bin 35123 -> 47670 bytes
+ .../s1_check/run/overlays/units_window_0002.png    | Bin 34784 -> 47210 bytes
+ .../s1_check/run/overlays/units_window_0003.png    | Bin 34864 -> 47447 bytes
+ .../s1_check/run/overlays/units_window_0004.png    | Bin 35152 -> 47917 bytes
+ .../s1_check/run/overlays/units_window_0005.png    | Bin 34677 -> 47711 bytes
+ .../s1_check/run/overlays/units_window_0006.png    | Bin 34757 -> 47583 bytes
+ .../s1_check/run/overlays/units_window_0007.png    | Bin 35806 -> 48615 bytes
+ .../s1_check/run/overlays/units_window_0008.png    | Bin 34825 -> 47273 bytes
+ .../s1_check/run/overlays/units_window_0009.png    | Bin 34917 -> 47681 bytes
+ .../s1_check/run/overlays/units_window_0010.png    | Bin 34790 -> 47777 bytes
+ .../s1_check/run/overlays/units_window_0011.png    | Bin 35012 -> 47789 bytes
+ .../s1_check/run/overlays/units_window_0012.png    | Bin 34799 -> 47532 bytes
+ .../s1_check/run/overlays/units_window_0013.png    | Bin 34901 -> 47612 bytes
+ .../s1_check/run/overlays/units_window_0014.png    | Bin 34640 -> 47370 bytes
+ .../s1_check/run/overlays/units_window_0015.png    | Bin 35109 -> 47380 bytes
+ .../s1_check/run/overlays/units_window_0016.png    | Bin 34925 -> 47368 bytes
+ .../s1_check/run/overlays/units_window_0017.png    | Bin 35392 -> 47825 bytes
+ .../s1_check/run/overlays/units_window_0018.png    | Bin 34485 -> 47164 bytes
+ .../s1_check/run/overlays/units_window_0019.png    | Bin 34816 -> 47359 bytes
+ .../s1_check/run/overlays/units_window_0020.png    | Bin 35309 -> 47813 bytes
+ .../s1_check/run/overlays/units_window_0021.png    | Bin 34916 -> 47513 bytes
+ .../s1_check/run/overlays/units_window_0022.png    | Bin 35065 -> 48024 bytes
+ .../s1_check/run/overlays/units_window_0023.png    | Bin 34825 -> 47461 bytes
+ artifacts/s1_check/run/run_manifest.json           |  86 ++++++++++-----------
+ artifacts/s1_check/run/snapshots.jsonl             |  48 ++++++------
+ artifacts/s1_check/run/snapshots/window_0000.json  |  22 +++---
+ artifacts/s1_check/run/snapshots/window_0001.json  |  28 +++----
+ artifacts/s1_check/run/snapshots/window_0002.json  |  28 +++----
+ artifacts/s1_check/run/snapshots/window_0003.json  |  28 +++----
+ artifacts/s1_check/run/snapshots/window_0004.json  |  28 +++----
+ artifacts/s1_check/run/snapshots/window_0005.json  |  28 +++----
+ artifacts/s1_check/run/snapshots/window_0006.json  |  28 +++----
+ artifacts/s1_check/run/snapshots/window_0007.json  |  28 +++----
+ artifacts/s1_check/run/snapshots/window_0008.json  |  28 +++----
+ artifacts/s1_check/run/snapshots/window_0009.json  |  28 +++----
+ artifacts/s1_check/run/snapshots/window_0010.json  |  28 +++----
+ artifacts/s1_check/run/snapshots/window_0011.json  |  28 +++----
+ artifacts/s1_check/run/snapshots/window_0012.json  |  28 +++----
+ artifacts/s1_check/run/snapshots/window_0013.json  |  28 +++----
+ artifacts/s1_check/run/snapshots/window_0014.json  |  28 +++----
+ artifacts/s1_check/run/snapshots/window_0015.json  |  28 +++----
+ artifacts/s1_check/run/snapshots/window_0016.json  |  28 +++----
+ artifacts/s1_check/run/snapshots/window_0017.json  |  28 +++----
+ artifacts/s1_check/run/snapshots/window_0018.json  |  28 +++----
+ artifacts/s1_check/run/snapshots/window_0019.json  |  28 +++----
+ artifacts/s1_check/run/snapshots/window_0020.json  |  28 +++----
+ artifacts/s1_check/run/snapshots/window_0021.json  |  28 +++----
+ artifacts/s1_check/run/snapshots/window_0022.json  |  28 +++----
+ artifacts/s1_check/run/snapshots/window_0023.json  |  28 +++----
+ artifacts/s1_check/s1_check.json                   |  28 +++----
+ artifacts/s1_demo/run/logs/events.jsonl            |  48 ++++++------
+ .../s1_demo/run/overlays/units_window_0000.png     | Bin 33466 -> 38007 bytes
+ .../s1_demo/run/overlays/units_window_0001.png     | Bin 35123 -> 47670 bytes
+ .../s1_demo/run/overlays/units_window_0002.png     | Bin 34784 -> 47210 bytes
+ .../s1_demo/run/overlays/units_window_0003.png     | Bin 34864 -> 47447 bytes
+ .../s1_demo/run/overlays/units_window_0004.png     | Bin 35152 -> 47917 bytes
+ .../s1_demo/run/overlays/units_window_0005.png     | Bin 34677 -> 47711 bytes
+ .../s1_demo/run/overlays/units_window_0006.png     | Bin 34757 -> 47583 bytes
+ .../s1_demo/run/overlays/units_window_0007.png     | Bin 35806 -> 48615 bytes
+ .../s1_demo/run/overlays/units_window_0008.png     | Bin 34825 -> 47273 bytes
+ .../s1_demo/run/overlays/units_window_0009.png     | Bin 34917 -> 47681 bytes
+ .../s1_demo/run/overlays/units_window_0010.png     | Bin 34790 -> 47777 bytes
+ .../s1_demo/run/overlays/units_window_0011.png     | Bin 35012 -> 47789 bytes
+ .../s1_demo/run/overlays/units_window_0012.png     | Bin 34799 -> 47532 bytes
+ .../s1_demo/run/overlays/units_window_0013.png     | Bin 34901 -> 47612 bytes
+ .../s1_demo/run/overlays/units_window_0014.png     | Bin 34640 -> 47370 bytes
+ .../s1_demo/run/overlays/units_window_0015.png     | Bin 35109 -> 47380 bytes
+ .../s1_demo/run/overlays/units_window_0016.png     | Bin 34925 -> 47368 bytes
+ .../s1_demo/run/overlays/units_window_0017.png     | Bin 35392 -> 47825 bytes
+ .../s1_demo/run/overlays/units_window_0018.png     | Bin 34485 -> 47164 bytes
+ .../s1_demo/run/overlays/units_window_0019.png     | Bin 34816 -> 47359 bytes
+ .../s1_demo/run/overlays/units_window_0020.png     | Bin 35309 -> 47813 bytes
+ .../s1_demo/run/overlays/units_window_0021.png     | Bin 34916 -> 47513 bytes
+ .../s1_demo/run/overlays/units_window_0022.png     | Bin 35065 -> 48024 bytes
+ .../s1_demo/run/overlays/units_window_0023.png     | Bin 34825 -> 47461 bytes
+ artifacts/s1_demo/run/run_manifest.json            |  84 ++++++++++----------
+ artifacts/s1_demo/run/snapshots.jsonl              |  48 ++++++------
+ artifacts/s1_demo/run/snapshots/window_0000.json   |  22 +++---
+ artifacts/s1_demo/run/snapshots/window_0001.json   |  28 +++----
+ artifacts/s1_demo/run/snapshots/window_0002.json   |  28 +++----
+ artifacts/s1_demo/run/snapshots/window_0003.json   |  28 +++----
+ artifacts/s1_demo/run/snapshots/window_0004.json   |  28 +++----
+ artifacts/s1_demo/run/snapshots/window_0005.json   |  28 +++----
+ artifacts/s1_demo/run/snapshots/window_0006.json   |  28 +++----
+ artifacts/s1_demo/run/snapshots/window_0007.json   |  28 +++----
+ artifacts/s1_demo/run/snapshots/window_0008.json   |  28 +++----
+ artifacts/s1_demo/run/snapshots/window_0009.json   |  28 +++----
+ artifacts/s1_demo/run/snapshots/window_0010.json   |  28 +++----
+ artifacts/s1_demo/run/snapshots/window_0011.json   |  28 +++----
+ artifacts/s1_demo/run/snapshots/window_0012.json   |  28 +++----
+ artifacts/s1_demo/run/snapshots/window_0013.json   |  28 +++----
+ artifacts/s1_demo/run/snapshots/window_0014.json   |  28 +++----
+ artifacts/s1_demo/run/snapshots/window_0015.json   |  28 +++----
+ artifacts/s1_demo/run/snapshots/window_0016.json   |  28 +++----
+ artifacts/s1_demo/run/snapshots/window_0017.json   |  28 +++----
+ artifacts/s1_demo/run/snapshots/window_0018.json   |  28 +++----
+ artifacts/s1_demo/run/snapshots/window_0019.json   |  28 +++----
+ artifacts/s1_demo/run/snapshots/window_0020.json   |  28 +++----
+ artifacts/s1_demo/run/snapshots/window_0021.json   |  28 +++----
+ artifacts/s1_demo/run/snapshots/window_0022.json   |  28 +++----
+ artifacts/s1_demo/run/snapshots/window_0023.json   |  28 +++----
+ src/pipeline/overlay.rs                            |   6 +-
+ 104 files changed, 865 insertions(+), 863 deletions(-)
+2597200 tests: cover the unit overlays and the S1 verdict block
+ tests/gate1_pipeline.rs | 10 +++++++++-
+ 1 file changed, 9 insertions(+), 1 deletion(-)
+dce491b units: correct the independent-motion test to assert cohort separation
+ src/units/mod.rs | 16 ++++++++++------
+ 1 file changed, 10 insertions(+), 6 deletions(-)
+00e162d Add candidate unit hypotheses and the S1 verdict
+ artifacts/s1_check/dataset/frames/frame_0000.i1f   |   Bin 0 -> 57641 bytes
+ artifacts/s1_check/dataset/frames/frame_0001.i1f   |   Bin 0 -> 57641 bytes
+ artifacts/s1_check/dataset/frames/frame_0002.i1f   |   Bin 0 -> 57641 bytes
+ artifacts/s1_check/dataset/frames/frame_0003.i1f   |   Bin 0 -> 57641 bytes
+ artifacts/s1_check/dataset/frames/frame_0004.i1f   |   Bin 0 -> 57641 bytes
+ artifacts/s1_check/dataset/frames/frame_0005.i1f   |   Bin 0 -> 57641 bytes
+ artifacts/s1_check/dataset/frames/frame_0006.i1f   |   Bin 0 -> 57641 bytes
+ artifacts/s1_check/dataset/frames/frame_0007.i1f   |   Bin 0 -> 57641 bytes
+ artifacts/s1_check/dataset/frames/frame_0008.i1f   |   Bin 0 -> 57641 bytes
+ artifacts/s1_check/dataset/frames/frame_0009.i1f   |   Bin 0 -> 57641 bytes
+ artifacts/s1_check/dataset/frames/frame_0010.i1f   |   Bin 0 -> 57641 bytes
+ artifacts/s1_check/dataset/frames/frame_0011.i1f   |   Bin 0 -> 57641 bytes
+ artifacts/s1_check/dataset/frames/frame_0012.i1f   |   Bin 0 -> 57641 bytes
+ artifacts/s1_check/dataset/frames/frame_0013.i1f   |   Bin 0 -> 57641 bytes
+ artifacts/s1_check/dataset/frames/frame_0014.i1f   |   Bin 0 -> 57641 bytes
+ artifacts/s1_check/dataset/frames/frame_0015.i1f   |   Bin 0 -> 57641 bytes
+ artifacts/s1_check/dataset/frames/frame_0016.i1f   |   Bin 0 -> 57641 bytes
+ artifacts/s1_check/dataset/frames/frame_0017.i1f   |   Bin 0 -> 57641 bytes
+ artifacts/s1_check/dataset/frames/frame_0018.i1f   |   Bin 0 -> 57641 bytes
+ artifacts/s1_check/dataset/frames/frame_0019.i1f   |   Bin 0 -> 57641 bytes
+ artifacts/s1_check/dataset/frames/frame_0020.i1f   |   Bin 0 -> 57641 bytes
+ artifacts/s1_check/dataset/frames/frame_0021.i1f   |   Bin 0 -> 57641 bytes
+ artifacts/s1_check/dataset/frames/frame_0022.i1f   |   Bin 0 -> 57641 bytes
+ artifacts/s1_check/dataset/frames/frame_0023.i1f   |   Bin 0 -> 57641 bytes
+ artifacts/s1_check/dataset/ground_truth/gt.json    | 11378 +++++++++++
+ artifacts/s1_check/dataset/manifest.json           |   156 +
+ artifacts/s1_check/run/logs/events.jsonl           |    24 +
+ .../s1_check/run/overlays/units_window_0000.png    |   Bin 0 -> 33466 bytes
+ .../s1_check/run/overlays/units_window_0001.png    |   Bin 0 -> 35123 bytes
+ .../s1_check/run/overlays/units_window_0002.png    |   Bin 0 -> 34784 bytes
+ .../s1_check/run/overlays/units_window_0003.png    |   Bin 0 -> 34864 bytes
+ .../s1_check/run/overlays/units_window_0004.png    |   Bin 0 -> 35152 bytes
+ .../s1_check/run/overlays/units_window_0005.png    |   Bin 0 -> 34677 bytes
+ .../s1_check/run/overlays/units_window_0006.png    |   Bin 0 -> 34757 bytes
+ .../s1_check/run/overlays/units_window_0007.png    |   Bin 0 -> 35806 bytes
+ .../s1_check/run/overlays/units_window_0008.png    |   Bin 0 -> 34825 bytes
+ .../s1_check/run/overlays/units_window_0009.png    |   Bin 0 -> 34917 bytes
+ .../s1_check/run/overlays/units_window_0010.png    |   Bin 0 -> 34790 bytes
+ .../s1_check/run/overlays/units_window_0011.png    |   Bin 0 -> 35012 bytes
+ .../s1_check/run/overlays/units_window_0012.png    |   Bin 0 -> 34799 bytes
+ .../s1_check/run/overlays/units_window_0013.png    |   Bin 0 -> 34901 bytes
+ .../s1_check/run/overlays/units_window_0014.png    |   Bin 0 -> 34640 bytes
+ .../s1_check/run/overlays/units_window_0015.png    |   Bin 0 -> 35109 bytes
+ .../s1_check/run/overlays/units_window_0016.png    |   Bin 0 -> 34925 bytes
+ .../s1_check/run/overlays/units_window_0017.png    |   Bin 0 -> 35392 bytes
+ .../s1_check/run/overlays/units_window_0018.png    |   Bin 0 -> 34485 bytes
+ .../s1_check/run/overlays/units_window_0019.png    |   Bin 0 -> 34816 bytes
+ .../s1_check/run/overlays/units_window_0020.png    |   Bin 0 -> 35309 bytes
+ .../s1_check/run/overlays/units_window_0021.png    |   Bin 0 -> 34916 bytes
+ .../s1_check/run/overlays/units_window_0022.png    |   Bin 0 -> 35065 bytes
+ .../s1_check/run/overlays/units_window_0023.png    |   Bin 0 -> 34825 bytes
+ artifacts/s1_check/run/overlays/window_0000.png    |   Bin 0 -> 64974 bytes
+ artifacts/s1_check/run/overlays/window_0001.png    |   Bin 0 -> 65427 bytes
+ artifacts/s1_check/run/overlays/window_0002.png    |   Bin 0 -> 64810 bytes
+ artifacts/s1_check/run/overlays/window_0003.png    |   Bin 0 -> 65247 bytes
+ artifacts/s1_check/run/overlays/window_0004.png    |   Bin 0 -> 65195 bytes
+ artifacts/s1_check/run/overlays/window_0005.png    |   Bin 0 -> 65480 bytes
+ artifacts/s1_check/run/overlays/window_0006.png    |   Bin 0 -> 65349 bytes
+ artifacts/s1_check/run/overlays/window_0007.png    |   Bin 0 -> 66149 bytes
+ artifacts/s1_check/run/overlays/window_0008.png    |   Bin 0 -> 65449 bytes
+ artifacts/s1_check/run/overlays/window_0009.png    |   Bin 0 -> 65481 bytes
+ artifacts/s1_check/run/overlays/window_0010.png    |   Bin 0 -> 64915 bytes
+ artifacts/s1_check/run/overlays/window_0011.png    |   Bin 0 -> 65471 bytes
+ artifacts/s1_check/run/overlays/window_0012.png    |   Bin 0 -> 64803 bytes
+ artifacts/s1_check/run/overlays/window_0013.png    |   Bin 0 -> 65527 bytes
+ artifacts/s1_check/run/overlays/window_0014.png    |   Bin 0 -> 65188 bytes
+ artifacts/s1_check/run/overlays/window_0015.png    |   Bin 0 -> 65303 bytes
+ artifacts/s1_check/run/overlays/window_0016.png    |   Bin 0 -> 64824 bytes
+ artifacts/s1_check/run/overlays/window_0017.png    |   Bin 0 -> 65173 bytes
+ artifacts/s1_check/run/overlays/window_0018.png    |   Bin 0 -> 65421 bytes
+ artifacts/s1_check/run/overlays/window_0019.png    |   Bin 0 -> 65378 bytes
+ artifacts/s1_check/run/overlays/window_0020.png    |   Bin 0 -> 65193 bytes
+ artifacts/s1_check/run/overlays/window_0021.png    |   Bin 0 -> 64758 bytes
+ artifacts/s1_check/run/overlays/window_0022.png    |   Bin 0 -> 65002 bytes
+ artifacts/s1_check/run/overlays/window_0023.png    |   Bin 0 -> 65556 bytes
+ artifacts/s1_check/run/run_manifest.json           |   315 +
+ artifacts/s1_check/run/snapshots.jsonl             |    24 +
+ artifacts/s1_check/run/snapshots/window_0000.json  | 15969 +++++++++++++++
+ artifacts/s1_check/run/snapshots/window_0001.json  | 17500 ++++++++++++++++
+ artifacts/s1_check/run/snapshots/window_0002.json  | 19671 ++++++++++++++++++
+ artifacts/s1_check/run/snapshots/window_0003.json  | 19698 ++++++++++++++++++
+ artifacts/s1_check/run/snapshots/window_0004.json  | 19592 ++++++++++++++++++
+ artifacts/s1_check/run/snapshots/window_0005.json  | 19568 ++++++++++++++++++
+ artifacts/s1_check/run/snapshots/window_0006.json  | 19552 ++++++++++++++++++
+ artifacts/s1_check/run/snapshots/window_0007.json  | 19860 +++++++++++++++++++
+ artifacts/s1_check/run/snapshots/window_0008.json  | 19675 ++++++++++++++++++
+ artifacts/s1_check/run/snapshots/window_0009.json  | 19481 ++++++++++++++++++
+ artifacts/s1_check/run/snapshots/window_0010.json  | 19693 ++++++++++++++++++
+ artifacts/s1_check/run/snapshots/window_0011.json  | 19702 ++++++++++++++++++
+ artifacts/s1_check/run/snapshots/window_0012.json  | 19551 ++++++++++++++++++
+ artifacts/s1_check/run/snapshots/window_0013.json  | 19734 ++++++++++++++++++
+ artifacts/s1_check/run/snapshots/window_0014.json  | 19739 ++++++++++++++++++
+ artifacts/s1_check/run/snapshots/window_0015.json  | 19858 ++++++++++++++++++
+ artifacts/s1_check/run/snapshots/window_0016.json  | 19552 ++++++++++++++++++
+ artifacts/s1_check/run/snapshots/window_0017.json  | 19595 ++++++++++++++++++
+ artifacts/s1_check/run/snapshots/window_0018.json  | 19561 ++++++++++++++++++
+ artifacts/s1_check/run/snapshots/window_0019.json  | 19577 ++++++++++++++++++
+ artifacts/s1_check/run/snapshots/window_0020.json  | 19814 ++++++++++++++++++
+ artifacts/s1_check/run/snapshots/window_0021.json  | 19707 ++++++++++++++++++
+ artifacts/s1_check/run/snapshots/window_0022.json  | 19716 ++++++++++++++++++
+ artifacts/s1_check/run/snapshots/window_0023.json  | 19679 ++++++++++++++++++
+ artifacts/s1_check/s1_check.json                   | 19785 ++++++++++++++++++
+ artifacts/s1_demo/run/logs/events.jsonl            |    48 +-
+ .../s1_demo/run/overlays/units_window_0000.png     |   Bin 0 -> 33466 bytes
+ .../s1_demo/run/overlays/units_window_0001.png     |   Bin 0 -> 35123 bytes
+ .../s1_demo/run/overlays/units_window_0002.png     |   Bin 0 -> 34784 bytes
+ .../s1_demo/run/overlays/units_window_0003.png     |   Bin 0 -> 34864 bytes
+ .../s1_demo/run/overlays/units_window_0004.png     |   Bin 0 -> 35152 bytes
+ .../s1_demo/run/overlays/units_window_0005.png     |   Bin 0 -> 34677 bytes
+ .../s1_demo/run/overlays/units_window_0006.png     |   Bin 0 -> 34757 bytes
+ .../s1_demo/run/overlays/units_window_0007.png     |   Bin 0 -> 35806 bytes
+ .../s1_demo/run/overlays/units_window_0008.png     |   Bin 0 -> 34825 bytes
+ .../s1_demo/run/overlays/units_window_0009.png     |   Bin 0 -> 34917 bytes
+ .../s1_demo/run/overlays/units_window_0010.png     |   Bin 0 -> 34790 bytes
+ .../s1_demo/run/overlays/units_window_0011.png     |   Bin 0 -> 35012 bytes
+ .../s1_demo/run/overlays/units_window_0012.png     |   Bin 0 -> 34799 bytes
+ .../s1_demo/run/overlays/units_window_0013.png     |   Bin 0 -> 34901 bytes
+ .../s1_demo/run/overlays/units_window_0014.png     |   Bin 0 -> 34640 bytes
+ .../s1_demo/run/overlays/units_window_0015.png     |   Bin 0 -> 35109 bytes
+ .../s1_demo/run/overlays/units_window_0016.png     |   Bin 0 -> 34925 bytes
+ .../s1_demo/run/overlays/units_window_0017.png     |   Bin 0 -> 35392 bytes
+ .../s1_demo/run/overlays/units_window_0018.png     |   Bin 0 -> 34485 bytes
+ .../s1_demo/run/overlays/units_window_0019.png     |   Bin 0 -> 34816 bytes
+ .../s1_demo/run/overlays/units_window_0020.png     |   Bin 0 -> 35309 bytes
+ .../s1_demo/run/overlays/units_window_0021.png     |   Bin 0 -> 34916 bytes
+ .../s1_demo/run/overlays/units_window_0022.png     |   Bin 0 -> 35065 bytes
+ .../s1_demo/run/overlays/units_window_0023.png     |   Bin 0 -> 34825 bytes
+ artifacts/s1_demo/run/overlays/window_0001.png     |   Bin 65364 -> 65427 bytes
+ artifacts/s1_demo/run/overlays/window_0002.png     |   Bin 64635 -> 64810 bytes
+ artifacts/s1_demo/run/overlays/window_0003.png     |   Bin 65165 -> 65247 bytes
+ artifacts/s1_demo/run/overlays/window_0004.png     |   Bin 65042 -> 65195 bytes
+ artifacts/s1_demo/run/overlays/window_0005.png     |   Bin 65347 -> 65480 bytes
+ artifacts/s1_demo/run/overlays/window_0006.png     |   Bin 65212 -> 65349 bytes
+ artifacts/s1_demo/run/overlays/window_0007.png     |   Bin 66028 -> 66149 bytes
+ artifacts/s1_demo/run/overlays/window_0008.png     |   Bin 65350 -> 65449 bytes
+ artifacts/s1_demo/run/overlays/window_0009.png     |   Bin 65455 -> 65481 bytes
+ artifacts/s1_demo/run/overlays/window_0010.png     |   Bin 64741 -> 64915 bytes
+ artifacts/s1_demo/run/overlays/window_0011.png     |   Bin 65379 -> 65471 bytes
+ artifacts/s1_demo/run/overlays/window_0012.png     |   Bin 64690 -> 64803 bytes
+ artifacts/s1_demo/run/overlays/window_0013.png     |   Bin 65317 -> 65527 bytes
+ artifacts/s1_demo/run/overlays/window_0014.png     |   Bin 65030 -> 65188 bytes
+ artifacts/s1_demo/run/overlays/window_0015.png     |   Bin 65089 -> 65303 bytes
+ artifacts/s1_demo/run/overlays/window_0016.png     |   Bin 64708 -> 64824 bytes
+ artifacts/s1_demo/run/overlays/window_0017.png     |   Bin 65141 -> 65173 bytes
+ artifacts/s1_demo/run/overlays/window_0018.png     |   Bin 65305 -> 65421 bytes
+ artifacts/s1_demo/run/overlays/window_0019.png     |   Bin 65293 -> 65378 bytes
+ artifacts/s1_demo/run/overlays/window_0020.png     |   Bin 65170 -> 65193 bytes
+ artifacts/s1_demo/run/overlays/window_0021.png     |   Bin 64579 -> 64758 bytes
+ artifacts/s1_demo/run/overlays/window_0022.png     |   Bin 65052 -> 65002 bytes
+ artifacts/s1_demo/run/overlays/window_0023.png     |   Bin 65487 -> 65556 bytes
+ artifacts/s1_demo/run/run_manifest.json            |   135 +-
+ artifacts/s1_demo/run/snapshots.jsonl              |    48 +-
+ artifacts/s1_demo/run/snapshots/window_0000.json   |   314 +-
+ artifacts/s1_demo/run/snapshots/window_0001.json   |  1385 +-
+ artifacts/s1_demo/run/snapshots/window_0002.json   |  2813 ++-
+ artifacts/s1_demo/run/snapshots/window_0003.json   |  2970 ++-
+ artifacts/s1_demo/run/snapshots/window_0004.json   |  3073 ++-
+ artifacts/s1_demo/run/snapshots/window_0005.json   |  2786 ++-
+ artifacts/s1_demo/run/snapshots/window_0006.json   |  3335 ++--
+ artifacts/s1_demo/run/snapshots/window_0007.json   |  3854 ++--
+ artifacts/s1_demo/run/snapshots/window_0008.json   |  3614 ++--
+ artifacts/s1_demo/run/snapshots/window_0009.json   |  3222 +--
+ artifacts/s1_demo/run/snapshots/window_0010.json   |  3733 ++--
+ artifacts/s1_demo/run/snapshots/window_0011.json   |  3884 ++--
+ artifacts/s1_demo/run/snapshots/window_0012.json   |  3570 ++--
+ artifacts/s1_demo/run/snapshots/window_0013.json   |  3880 ++--
+ artifacts/s1_demo/run/snapshots/window_0014.json   |  4030 ++--
+ artifacts/s1_demo/run/snapshots/window_0015.json   |  4044 ++--
+ artifacts/s1_demo/run/snapshots/window_0016.json   |  3831 ++--
+ artifacts/s1_demo/run/snapshots/window_0017.json   |  3939 ++--
+ artifacts/s1_demo/run/snapshots/window_0018.json   |  3809 ++--
+ artifacts/s1_demo/run/snapshots/window_0019.json   |  3814 ++--
+ artifacts/s1_demo/run/snapshots/window_0020.json   |  4043 ++--
+ artifacts/s1_demo/run/snapshots/window_0021.json   |  4217 ++--
+ artifacts/s1_demo/run/snapshots/window_0022.json   |  4014 ++--
+ artifacts/s1_demo/run/snapshots/window_0023.json   |  4559 +++--
+ configs/benchmark.toml                             |    16 +-
+ configs/default.toml                               |    16 +-
+ configs/dev.toml                                   |    16 +-
+ src/config.rs                                      |    58 +
+ src/lib.rs                                         |     1 +
+ src/main.rs                                        |   104 +
+ src/pipeline/font.rs                               |   133 +
+ src/pipeline/mod.rs                                |     1 +
+ src/pipeline/overlay.rs                            |   154 +
+ src/pipeline/runner.rs                             |    28 +
+ src/pipeline/snapshot.rs                           |     6 +
+ src/units/mod.rs                                   |   985 +
+ 188 files changed, 550885 insertions(+), 31323 deletions(-)
+cc83adf README: record the timings of the committed S1 run
+ README.md | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+ebb8ff1 Add S1 demo artifacts: dataset, 24 window snapshots, overlays, run manifest
+ artifacts/s1_demo/run/logs/events.jsonl          | 48 +++++++-------
+ artifacts/s1_demo/run/run_manifest.json          | 84 ++++++++++++------------
+ artifacts/s1_demo/run/snapshots.jsonl            | 48 +++++++-------
+ artifacts/s1_demo/run/snapshots/window_0000.json | 20 +++---
+ artifacts/s1_demo/run/snapshots/window_0001.json | 26 ++++----
+ artifacts/s1_demo/run/snapshots/window_0002.json | 26 ++++----
+ artifacts/s1_demo/run/snapshots/window_0003.json | 26 ++++----
+ artifacts/s1_demo/run/snapshots/window_0004.json | 26 ++++----
+ artifacts/s1_demo/run/snapshots/window_0005.json | 26 ++++----
+ artifacts/s1_demo/run/snapshots/window_0006.json | 26 ++++----
+ artifacts/s1_demo/run/snapshots/window_0007.json | 26 ++++----
+ artifacts/s1_demo/run/snapshots/window_0008.json | 26 ++++----
+ artifacts/s1_demo/run/snapshots/window_0009.json | 26 ++++----
+ artifacts/s1_demo/run/snapshots/window_0010.json | 26 ++++----
+ artifacts/s1_demo/run/snapshots/window_0011.json | 26 ++++----
+ artifacts/s1_demo/run/snapshots/window_0012.json | 26 ++++----
+ artifacts/s1_demo/run/snapshots/window_0013.json | 26 ++++----
+ artifacts/s1_demo/run/snapshots/window_0014.json | 26 ++++----
+ artifacts/s1_demo/run/snapshots/window_0015.json | 26 ++++----
+ artifacts/s1_demo/run/snapshots/window_0016.json | 26 ++++----
+ artifacts/s1_demo/run/snapshots/window_0017.json | 26 ++++----
+ artifacts/s1_demo/run/snapshots/window_0018.json | 26 ++++----
+ artifacts/s1_demo/run/snapshots/window_0019.json | 26 ++++----
+ artifacts/s1_demo/run/snapshots/window_0020.json | 26 ++++----
+ artifacts/s1_demo/run/snapshots/window_0021.json | 26 ++++----
+ artifacts/s1_demo/run/snapshots/window_0022.json | 26 ++++----
+ artifacts/s1_demo/run/snapshots/window_0023.json | 26 ++++----
+ 27 files changed, 399 insertions(+), 399 deletions(-)
+2e5938b Issue 1 Gate 1 + Gate 2 core: pure-Rust perception pipeline with S1 renderer
+ .gitignore                                       |     1 +
+ Cargo.lock                                       |   690 +
+ Cargo.toml                                       |    30 +
+ README.md                                        |   228 +
+ artifacts/s1_demo/dataset/frames/frame_0000.i1f  |   Bin 0 -> 57641 bytes
+ artifacts/s1_demo/dataset/frames/frame_0001.i1f  |   Bin 0 -> 57641 bytes
+ artifacts/s1_demo/dataset/frames/frame_0002.i1f  |   Bin 0 -> 57641 bytes
+ artifacts/s1_demo/dataset/frames/frame_0003.i1f  |   Bin 0 -> 57641 bytes
+ artifacts/s1_demo/dataset/frames/frame_0004.i1f  |   Bin 0 -> 57641 bytes
+ artifacts/s1_demo/dataset/frames/frame_0005.i1f  |   Bin 0 -> 57641 bytes
+ artifacts/s1_demo/dataset/frames/frame_0006.i1f  |   Bin 0 -> 57641 bytes
+ artifacts/s1_demo/dataset/frames/frame_0007.i1f  |   Bin 0 -> 57641 bytes
+ artifacts/s1_demo/dataset/frames/frame_0008.i1f  |   Bin 0 -> 57641 bytes
+ artifacts/s1_demo/dataset/frames/frame_0009.i1f  |   Bin 0 -> 57641 bytes
+ artifacts/s1_demo/dataset/frames/frame_0010.i1f  |   Bin 0 -> 57641 bytes
+ artifacts/s1_demo/dataset/frames/frame_0011.i1f  |   Bin 0 -> 57641 bytes
+ artifacts/s1_demo/dataset/frames/frame_0012.i1f  |   Bin 0 -> 57641 bytes
+ artifacts/s1_demo/dataset/frames/frame_0013.i1f  |   Bin 0 -> 57641 bytes
+ artifacts/s1_demo/dataset/frames/frame_0014.i1f  |   Bin 0 -> 57641 bytes
+ artifacts/s1_demo/dataset/frames/frame_0015.i1f  |   Bin 0 -> 57641 bytes
+ artifacts/s1_demo/dataset/frames/frame_0016.i1f  |   Bin 0 -> 57641 bytes
+ artifacts/s1_demo/dataset/frames/frame_0017.i1f  |   Bin 0 -> 57641 bytes
+ artifacts/s1_demo/dataset/frames/frame_0018.i1f  |   Bin 0 -> 57641 bytes
+ artifacts/s1_demo/dataset/frames/frame_0019.i1f  |   Bin 0 -> 57641 bytes
+ artifacts/s1_demo/dataset/frames/frame_0020.i1f  |   Bin 0 -> 57641 bytes
+ artifacts/s1_demo/dataset/frames/frame_0021.i1f  |   Bin 0 -> 57641 bytes
+ artifacts/s1_demo/dataset/frames/frame_0022.i1f  |   Bin 0 -> 57641 bytes
+ artifacts/s1_demo/dataset/frames/frame_0023.i1f  |   Bin 0 -> 57641 bytes
+ artifacts/s1_demo/dataset/ground_truth/gt.json   | 11378 +++++++++++++
+ artifacts/s1_demo/dataset/manifest.json          |   156 +
+ artifacts/s1_demo/run/logs/events.jsonl          |    24 +
+ artifacts/s1_demo/run/overlays/window_0000.png   |   Bin 0 -> 64974 bytes
+ artifacts/s1_demo/run/overlays/window_0001.png   |   Bin 0 -> 65364 bytes
+ artifacts/s1_demo/run/overlays/window_0002.png   |   Bin 0 -> 64635 bytes
+ artifacts/s1_demo/run/overlays/window_0003.png   |   Bin 0 -> 65165 bytes
+ artifacts/s1_demo/run/overlays/window_0004.png   |   Bin 0 -> 65042 bytes
+ artifacts/s1_demo/run/overlays/window_0005.png   |   Bin 0 -> 65347 bytes
+ artifacts/s1_demo/run/overlays/window_0006.png   |   Bin 0 -> 65212 bytes
+ artifacts/s1_demo/run/overlays/window_0007.png   |   Bin 0 -> 66028 bytes
+ artifacts/s1_demo/run/overlays/window_0008.png   |   Bin 0 -> 65350 bytes
+ artifacts/s1_demo/run/overlays/window_0009.png   |   Bin 0 -> 65455 bytes
+ artifacts/s1_demo/run/overlays/window_0010.png   |   Bin 0 -> 64741 bytes
+ artifacts/s1_demo/run/overlays/window_0011.png   |   Bin 0 -> 65379 bytes
+ artifacts/s1_demo/run/overlays/window_0012.png   |   Bin 0 -> 64690 bytes
+ artifacts/s1_demo/run/overlays/window_0013.png   |   Bin 0 -> 65317 bytes
+ artifacts/s1_demo/run/overlays/window_0014.png   |   Bin 0 -> 65030 bytes
+ artifacts/s1_demo/run/overlays/window_0015.png   |   Bin 0 -> 65089 bytes
+ artifacts/s1_demo/run/overlays/window_0016.png   |   Bin 0 -> 64708 bytes
+ artifacts/s1_demo/run/overlays/window_0017.png   |   Bin 0 -> 65141 bytes
+ artifacts/s1_demo/run/overlays/window_0018.png   |   Bin 0 -> 65305 bytes
+ artifacts/s1_demo/run/overlays/window_0019.png   |   Bin 0 -> 65293 bytes
+ artifacts/s1_demo/run/overlays/window_0020.png   |   Bin 0 -> 65170 bytes
+ artifacts/s1_demo/run/overlays/window_0021.png   |   Bin 0 -> 64579 bytes
+ artifacts/s1_demo/run/overlays/window_0022.png   |   Bin 0 -> 65052 bytes
+ artifacts/s1_demo/run/overlays/window_0023.png   |   Bin 0 -> 65487 bytes
+ artifacts/s1_demo/run/run_manifest.json          |   314 +
+ artifacts/s1_demo/run/snapshots.jsonl            |    24 +
+ artifacts/s1_demo/run/snapshots/window_0000.json | 15683 +++++++++++++++++
+ artifacts/s1_demo/run/snapshots/window_0001.json | 16733 ++++++++++++++++++
+ artifacts/s1_demo/run/snapshots/window_0002.json | 18734 ++++++++++++++++++++
+ artifacts/s1_demo/run/snapshots/window_0003.json | 18804 ++++++++++++++++++++
+ artifacts/s1_demo/run/snapshots/window_0004.json | 18675 ++++++++++++++++++++
+ artifacts/s1_demo/run/snapshots/window_0005.json | 18826 ++++++++++++++++++++
+ artifacts/s1_demo/run/snapshots/window_0006.json | 18687 ++++++++++++++++++++
+ artifacts/s1_demo/run/snapshots/window_0007.json | 18920 ++++++++++++++++++++
+ artifacts/s1_demo/run/snapshots/window_0008.json | 18827 ++++++++++++++++++++
+ artifacts/s1_demo/run/snapshots/window_0009.json | 18649 ++++++++++++++++++++
+ artifacts/s1_demo/run/snapshots/window_0010.json | 18886 ++++++++++++++++++++
+ artifacts/s1_demo/run/snapshots/window_0011.json | 18778 ++++++++++++++++++++
+ artifacts/s1_demo/run/snapshots/window_0012.json | 18747 ++++++++++++++++++++
+ artifacts/s1_demo/run/snapshots/window_0013.json | 18788 ++++++++++++++++++++
+ artifacts/s1_demo/run/snapshots/window_0014.json | 18881 ++++++++++++++++++++
+ artifacts/s1_demo/run/snapshots/window_0015.json | 18790 ++++++++++++++++++++
+ artifacts/s1_demo/run/snapshots/window_0016.json | 18677 ++++++++++++++++++++
+ artifacts/s1_demo/run/snapshots/window_0017.json | 18768 ++++++++++++++++++++
+ artifacts/s1_demo/run/snapshots/window_0018.json | 18704 ++++++++++++++++++++
+ artifacts/s1_demo/run/snapshots/window_0019.json | 18775 ++++++++++++++++++++
+ artifacts/s1_demo/run/snapshots/window_0020.json | 18953 +++++++++++++++++++++
+ artifacts/s1_demo/run/snapshots/window_0021.json | 18802 ++++++++++++++++++++
+ artifacts/s1_demo/run/snapshots/window_0022.json | 18844 ++++++++++++++++++++
+ artifacts/s1_demo/run/snapshots/window_0023.json | 18784 ++++++++++++++++++++
+ configs/benchmark.toml                           |   129 +
+ configs/default.toml                             |   129 +
+ configs/dev.toml                                 |   129 +
+ docs/DATA_PROTOCOL.md                            |    43 +
+ docs/FACTOR_SOLVER_DECISION.md                   |    34 +
+ docs/FAILURE_MODES.md                            |    40 +
+ docs/PARAMETER_CALIBRATION.md                    |    41 +
+ rust-toolchain.toml                              |     4 +
+ src/config.rs                                    |   478 +
+ src/evaluation/metrics.rs                        |   353 +
+ src/evaluation/mod.rs                            |    13 +
+ src/evaluation/report.rs                         |    69 +
+ src/evaluation/scenarios.rs                      |   578 +
+ src/geometry/camera.rs                           |   198 +
+ src/geometry/image_transform.rs                  |   283 +
+ src/geometry/mod.rs                              |    10 +
+ src/geometry/pose_2d.rs                          |   302 +
+ src/geometry/pose_3d.rs                          |   120 +
+ src/graph/mod.rs                                 |   478 +
+ src/hash.rs                                      |    77 +
+ src/input/decoder.rs                             |   580 +
+ src/input/frame.rs                               |   336 +
+ src/input/mod.rs                                 |    14 +
+ src/input/validation.rs                          |   569 +
+ src/lib.rs                                       |    34 +
+ src/logging/artifacts.rs                         |   204 +
+ src/logging/events.rs                            |    74 +
+ src/logging/mod.rs                               |    13 +
+ src/main.rs                                      |   174 +
+ src/motion/change_energy.rs                      |   417 +
+ src/motion/ego_motion.rs                         |   550 +
+ src/motion/mod.rs                                |    10 +
+ src/motion/residual_flow.rs                      |   340 +
+ src/pipeline/mod.rs                              |     8 +
+ src/pipeline/overlay.rs                          |   295 +
+ src/pipeline/runner.rs                           |   852 +
+ src/pipeline/snapshot.rs                         |   232 +
+ src/regions/adjacency.rs                         |   165 +
+ src/regions/descriptor.rs                        |   250 +
+ src/regions/mod.rs                               |    13 +
+ src/regions/proposal.rs                          |   165 +
+ src/rng.rs                                       |    83 +
+ src/tracking/assignment.rs                       |   203 +
+ src/tracking/mod.rs                              |    16 +
+ src/tracking/occlusion.rs                        |   159 +
+ src/tracking/track_state.rs                      |   845 +
+ src/vision/feature_points.rs                     |   216 +
+ src/vision/image_ops.rs                          |   527 +
+ src/vision/mod.rs                                |    12 +
+ src/vision/optical_flow.rs                       |   655 +
+ src/vision/oversegmentation.rs                   |   979 ++
+ tests/gate1_pipeline.rs                          |   137 +
+ tests/gate2_tracking.rs                          |   277 +
+ tests/identifiability.rs                         |   226 +
+ tests/input_contract.rs                          |   166 +
+ 136 files changed, 471864 insertions(+)
+
+## 2026-12-17 23:15 EET — V2 alignment: dense flow, S2/S3 renderers
+
+V2 (ISSUE1_COMPLETE_MATH_ALGORITHMIC_HANDOFF_v2) supersedes V1. Work done
+against V2 5.3 and V2 14.1.
+
+Dense flow (V2 5.3 requires "dense or semi-dense optical flow with a classical
+method"). `optical_flow::dense_horn_schunck` implements pyramidal Horn-Schunck
+with a Jacobi update and per-point uncertainty from the smaller eigenvalue of
+the local structure tensor. Measured on S1 (160x120, 24 frames):
+
+- regions carrying a measured residual motion vector: 12/140 (sparse LK only)
+  -> 140/140 with dense flow at step 2;
+- S1 scenario-check verdict: "unresolved" (H0 rejected, H1/H2 in play)
+  -> "not_analysed", because the cohort selector in src/units groups tracks by
+  residual-vector distance with a fixed tolerance and then requires the focal
+  cohort to be explained by the image-motion model. When every region carries
+  a residual, that criterion selects nothing.
+
+Dense flow is therefore shipped implemented and measured but DISABLED by
+default (`flow.dense_step_px = 0`). Enabling it does not restore a verdict:
+the unit-analysis stage needs an uncertainty-normalised cohort criterion
+(compare residual differences against combined per-region uncertainty, V2 5.6
+e_i = sqrt(r^T W r)) before dense evidence can be analysed. That work is not
+done, and the cohort tolerance was NOT re-tuned to force the check green.
+
+Residual interpolation pass (kept): regions with no measured residual borrow
+the neighbour median and are flagged `residual_interpolated`. This is what
+moved the S1 numbers between commit 5ecbb59 and this commit:
+
+               5ecbb59                     now
+  H0 L         -5.59                       -28.91   (P=9)
+  H1 L         -112.19                     -291.32  (P=30)
+  H2 L         -116.19                     -296.11  (P=28)
+  H1/H2 gap    3.4%                        1.6%
+  focal cohort 11 tracks / 1595 px          24 tracks / 3466 px
+  verdict      unresolved, selected none    unresolved, selected none
+
+The verdict is unchanged. The evidence magnitudes are larger because 12
+interpolated regions joined the cohort; those regions are marked in the
+snapshot and their residual variance is recorded as 0.0 (borrowed, not
+measured), which is the honest encoding of what they contribute.
+
+S2 (articulated) and S3 (contact) renderers added with
+`ScenarioMultiConfig`, `write_multi_dataset`, and tests. Not yet wired to a
+scenario-check or a relation model.
+
+### Negative result: uncertainty-normalised cohort gate
+
+Attempted fix for the dense-evidence cohort failure: form cohorts by comparing
+residual-vector differences against z times the combined per-region residual
+uncertainty (V2 5.6 e_i = sqrt(r^T W r) applied to the difference of two region
+residuals), with z = 2.5 in all three configs.
+
+Outcome with dense flow on: cohort fragmentation does stop (cohorts_found goes
+from one per region to 1), but the single merged cohort contains both the moving
+units and the static background, so its mean residual is not explained by the
+image-motion model and S1 still returns "not_analysed".
+Outcome with the shipped sparse evidence: verdict unchanged, but the numbers
+move (H0 -28.91 -> -26.49, H1 -291.32 -> -261.36, H2 -296.11 -> -266.06,
+cohort 24 tracks -> 22), which is drift with no gain.
+
+Reverted. The fixed residual-vector tolerance ships. A dense field needs a
+different selection idea (per-region residual *coherence* against its own
+uncertainty, not cohort merging), and that is not attempted here.
+
+### Known defect in the cohort gate (not fixed, documented instead)
+
+`dist2` returns a squared distance and the cohort gate compares it against the
+linear `units.motion_tolerance_px`, so the effective gate is
+sqrt(0.35) = 0.59 px rather than 0.35 px. Correcting it to compare against
+motion_tolerance_px^2 tightens the gate and moves the S1 numbers:
+
+  as shipped (defect present): H0 -28.91, H1 -291.32, H2 -296.11,
+                               cohort 24 tracks / 3466 px
+  defect corrected:            H0 -11.58, H1 -219.30, H2 -223.62,
+                               cohort 15 tracks / 2159 px
+
+The verdict is unresolved in both cases, with H0 rejected and H1/H2 in play.
+Left as shipped so the numbers in the report stay reproducible; fixing it is a
+one-line change plus a re-baseline.
+
+### 2026-12-17 23:20 EET — cohort gate units defect fixed, S1 re-baselined
+
+`src/units/mod.rs` now compares the squared residual distance against
+`motion_tolerance_px^2`. The old form compared it against the linear tolerance,
+an effective gate of 0.59 px instead of 0.35 px. Per the project owner's
+instruction the corrected form is the shipped baseline; the old numbers stay in
+this file above so earlier reports remain explainable.
+
+  corrected (shipped):  H0 -11.58, H1 -219.30, H2 -223.62, cohort 15 tracks / 2159 px
+  previous (bug):       H0 -28.91, H1 -291.32, H2 -296.11, cohort 24 tracks / 3466 px
+
+Verdict unchanged in both: unresolved, H0 rejected, H1/H2 in play.
+
+## 2026-12-17 23:32 EET — V2 9 relations and V2 10 hierarchy wired to S2/S3/S5/S6
+
+src/relations: eight families fitted on a fit window and scored on held-out
+frames by normalised predictive error plus a description-length penalty per
+parameter. Two of my own modelling errors were removed before any number was
+reported: arbitrary multiplicative discounts for the common-factor (0.25) and
+fluid-like (0.5) families, which made common factor win by construction; and a
+purely relative ambiguity margin that degenerates at zero held-out loss.
+
+src/hierarchy: MDL code length (structure + parameters + dynamics + held-out
+predictive error), bounded beam-greedy search with incumbents kept in the beam
+(without that the search walked away from the best hypothesis it already had),
+union-find component resolution (walking the merge list edge by edge oscillates
+on a single edge), and ambiguity sets that name the missing intervention and
+abstain when none exists. Reported as approximate, never optimal.
+
+Scenario results from `relation-check`:
+  S2 PASS  articulated+contact in play for every unit pair; rigid and
+           independent lose on held-out loss; hierarchy merges with
+           articulated constraint, 4 alternatives within margin.
+  S3 PASS  contact kept in play for every unit pair; no pair welded rigid;
+           hierarchy leaves the units separate.
+  S5 PASS  single deformable unit; no merge, deformable/unknown in play.
+  S6 FAIL  no pair kept a common external factor in play.
+
+Why S6 fails, stated plainly: the common-factor family as implemented predicts a
+pair offset from a shared per-frame factor, which in a 2D offset series is
+observationally a constant offset with 2n parameters. It is therefore dominated
+by the articulated and mean-field families and can never be selected. Separating
+a common external cause from direct coupling needs the factor to act on the
+residual change signals (V2 5.7 / section 6), which is the other agent's lane and
+not implemented here. The check is left failing rather than relaxed.
+
+## 2026-12-17 23:34 EET — evaluator-side grouping metrics and baselines (V2 15.1, 14.3)
+
+src/evaluation/grouping: pairwise precision/recall/F1 plus false-merge and
+false-split rates, scored on region tracks whose majority ground-truth object
+label is known. Pairs involving an unlabelled track are excluded rather than
+treated as a distinct object; counting them as different objects charges every
+background region as a false merge and drives precision to zero for a metric
+reason, not a modelling one.
+
+Baselines on the same raw input and the same scoring path:
+  over_segmentation_only, motion_grouping_with_relations, single_group.
+
+Measured (S2, 28 labelled track pairs):
+  over_segmentation_only            P 0.000 R 0.000 F1 0.000  fm 0.000 fs 1.000
+  motion_grouping_with_relations    P 0.333 R 0.250 F1 0.286  fm 0.200 fs 0.750
+  single_group                      P 0.286 R 1.000 F1 0.444  fm 1.000 fs 0.000
+
+The implemented grouping is WORSE than the merge-everything baseline on F1 for
+S2, and its false-split rate is 0.75: SLIC regions are still treated as the units
+of the relation stage, so one object is spread over several regions. This is
+recorded as the current measured state, not as a defect to be tuned away.
