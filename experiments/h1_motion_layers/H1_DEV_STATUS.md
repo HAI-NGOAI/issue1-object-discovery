@@ -482,3 +482,49 @@ H1-A, seed 11, calibrated sigma, boundary test off, mixture corrected:
 |---|---|---|---|---|---|---|---|
 | oracle | 2 | 2 | 2 | 0.94 | 0.95 | 0.79 | 0.94 |
 | estimated | 4 | 2 | 17 | 0.43 | 0.47 | 0.96 | 0.43 |
+
+## Stage 0 canary diagnosis: the scalar sigma inflation is what flips it
+
+Per-M selection trace, H1-A oracle, seed 11:
+
+| sigma_inflation | M=1 ll | M=2 ll | M=2 BIC | selected |
+|---|---|---|---|---|
+| 2.8 (as configured) | -2124.112 | -2124.112 | 4333.780 | **M = 1** |
+| 1.0 | 395.271 | 432.568 | -779.579 | **M = 2** |
+
+n_groups, distinct group ids and the observation count all read 4661 in the same run, and `N_eff`
+reads 300.0 in both, so the group bookkeeping is not involved: `groups.len()`, `max(groups)+1` and
+the number of distinct ids agree exactly.
+
+At `sigma_inflation = 2.8` the likelihood is **identical for every M**, which is the mixture
+normalisation doing its job: the components are duplicates, and duplicates now earn nothing. The
+single component then wins on the BIC penalty. At `sigma_inflation = 1.0` the second component
+earns 37.3 in likelihood and BIC selects it.
+
+So the canary flip is caused by the scalar 2.8x inflation applied to **every** observation. Q3
+measured that inflation inside bodies, where the forward-backward sigma is 2.8x too small; it also
+measured that the background is already over-conservative (median r 0.74 before the inflation, 0.26
+after). Applying the body's correction to the background raises its variance by 7.8x, and the
+body/background motion difference then sits inside the noise. This is exactly why the owner's C-11
+addition specifies a **directional per-point Sigma_flow(x, t)** rather than a scalar multiplier.
+
+Full Stage 0 verification set at `sigma_inflation = 1.0`, seed 11:
+
+| scenario | flow | modes | effective | predictively distinct | covering components | coverage | pair F1 | object precision | object recall | false-merge |
+|---|---|---|---|---|---|---|---|---|---|---|
+| H1-A | oracle | 2 | 2 | 1 | 2 | 0.89 | 0.90 | 0.80 | 0.89 | 0.000 |
+| H1-A | estimated | 1 | 1 | 1 | 1 | 1.00 | 1.00 | 0.11 | 1.00 | 0.000 |
+| H1-B1 | oracle | 1 | 1 | 1 | 1 | 1.00 | 0.67 | 0.05 | 1.00 | 1.000 |
+| H1-B1 | estimated | 1 | 1 | 1 | 1 | 1.00 | 0.67 | 0.05 | 1.00 | 1.000 |
+| H1-C | oracle | 1 | 1 | 1 | 1 | 1.00 | 1.00 | 0.20 | 1.00 | 0.000 |
+| H1-C | estimated | 1 | 1 | 1 | 1 | 1.00 | 1.00 | 0.20 | 1.00 | 0.000 |
+| H1-D1 | oracle | 1 | 1 | 1 | 1 | 1.00 | 0.67 | 0.07 | 1.00 | 1.000 |
+| H1-D1 | estimated | 1 | 1 | 1 | 1 | 1.00 | 0.67 | 0.07 | 1.00 | 1.000 |
+
+Every scenario except H1-A oracle collapses to a single component covering the whole frame. That is
+the next thing to diagnose and it is independent of the sigma question: with the normalisation
+correct, the estimator genuinely prefers one motion everywhere except on H1-A oracle.
+
+The configuration is left at `sigma_inflation = 2.8` because that is the approved C-11 scalar and
+flipping it to 1.0 would be recovering a number rather than fixing a cause. The canary therefore
+fails at the committed configuration, and Stage 0 is not complete.

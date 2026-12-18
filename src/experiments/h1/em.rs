@@ -196,7 +196,11 @@ pub fn count_modes(fits: &[LayerFit], cfg: &H1Config) -> crate::experiments::h1:
             let mut differs = false;
             let sigma_delta = f.covariance.max(cfg.covariance_floor)
                 + fits[*c].covariance.max(cfg.covariance_floor)
-                + cfg.n_x_px * cfg.sigma_inflation * cfg.sigma_inflation * cfg.sigma0_px * cfg.sigma0_px;
+                + cfg.n_x_px
+                    * cfg.sigma_inflation
+                    * cfg.sigma_inflation
+                    * cfg.sigma0_px
+                    * cfg.sigma0_px;
             for p in grid.iter() {
                 let a = predict(f, *p);
                 let b = predict(&fits[*c], *p);
@@ -633,6 +637,32 @@ pub fn select_modes(
         // comparison in the first place.
         let pen = coherence_penalty(obs, &fits, cfg, cfg.width, cfg.height);
         let score = res.bic + cfg.lambda_coherence * pen;
+        if std::env::var("H1_SELECT_TRACE").is_ok() {
+            let groups = dense_groups(obs);
+            let n_groups = groups.iter().copied().max().map(|m| m + 1).unwrap_or(0);
+            let distinct = {
+                let mut v: Vec<usize> = obs
+                    .iter()
+                    .map(|o| {
+                        if o.group == usize::MAX {
+                            usize::MAX
+                        } else {
+                            o.group
+                        }
+                    })
+                    .collect();
+                v.sort_unstable();
+                v.dedup();
+                v.len()
+            };
+            eprintln!(
+                "select M={}: ll={:.3} bic={:.3} pen={:.3} score={:.3} | obs={} groups.len={} max+1={} distinct_ids={} n_eff={:.1} params={}",
+                m, res.log_likelihood, res.bic, pen, score,
+                obs.len(), groups.len(), n_groups, distinct,
+                effective_sample_size(obs, cfg),
+                fits.iter().map(|f| 7 + f.flexible.len()).sum::<usize>() + m.saturating_sub(1)
+            );
+        }
         results.push((score, fits, res));
     }
     if results.is_empty() {
@@ -1038,7 +1068,11 @@ mod fit_tests {
         let models = init_from_flow(&obs, 2, &cfg, cfg.width as f64, cfg.height as f64);
         let us: Vec<[f64; 2]> = models.iter().map(|m| [m.affine[2], m.affine[5]]).collect();
         let d = ((us[0][0] - us[1][0]).powi(2) + (us[0][1] - us[1][1]).powi(2)).sqrt();
-        assert!(d > 0.5, "opposite directions must get distinct seeds, got {:?}", us);
+        assert!(
+            d > 0.5,
+            "opposite directions must get distinct seeds, got {:?}",
+            us
+        );
     }
 
     /// T0-12: similar magnitudes with distinct directions must get distinct seeds.
@@ -1049,7 +1083,11 @@ mod fit_tests {
         let models = init_from_flow(&obs, 2, &cfg, cfg.width as f64, cfg.height as f64);
         let us: Vec<[f64; 2]> = models.iter().map(|m| [m.affine[2], m.affine[5]]).collect();
         let d = ((us[0][0] - us[1][0]).powi(2) + (us[0][1] - us[1][1]).powi(2)).sqrt();
-        assert!(d > 0.2, "distinct directions must get distinct seeds, got {:?}", us);
+        assert!(
+            d > 0.2,
+            "distinct directions must get distinct seeds, got {:?}",
+            us
+        );
     }
 
     /// T0-13: the seed set does not depend on input order.
@@ -1065,15 +1103,28 @@ mod fit_tests {
     fn input_permutation_invariant() {
         let cfg = H1Config::default();
         let flows = [[1.0, 0.0], [-1.0, 0.0], [0.0, 1.0], [0.0, -1.0], [2.0, 0.5]];
-        let a = init_from_flow(&obs_from_flows(&flows), 2, &cfg, cfg.width as f64, cfg.height as f64);
+        let a = init_from_flow(
+            &obs_from_flows(&flows),
+            2,
+            &cfg,
+            cfg.width as f64,
+            cfg.height as f64,
+        );
         let mut rev = flows;
         rev.reverse();
-        let b = init_from_flow(&obs_from_flows(&rev), 2, &cfg, cfg.width as f64, cfg.height as f64);
+        let b = init_from_flow(
+            &obs_from_flows(&rev),
+            2,
+            &cfg,
+            cfg.width as f64,
+            cfg.height as f64,
+        );
         let ka: Vec<[f64; 2]> = a.iter().map(|m| [m.affine[2], m.affine[5]]).collect();
         let kb: Vec<[f64; 2]> = b.iter().map(|m| [m.affine[2], m.affine[5]]).collect();
         for x in &ka {
             assert!(
-                kb.iter().any(|y| (x[0] - y[0]).abs() < 1e-6 && (x[1] - y[1]).abs() < 1e-6),
+                kb.iter()
+                    .any(|y| (x[0] - y[0]).abs() < 1e-6 && (x[1] - y[1]).abs() < 1e-6),
                 "seed set must be permutation invariant: {:?} vs {:?}",
                 ka,
                 kb
@@ -1099,7 +1150,9 @@ mod fit_tests {
         });
         let models = init_from_flow(&obs, 2, &cfg, cfg.width as f64, cfg.height as f64);
         assert_eq!(models.len(), 2);
-        assert!(models.iter().all(|m| m.affine.iter().all(|v| v.is_finite())));
+        assert!(models
+            .iter()
+            .all(|m| m.affine.iter().all(|v| v.is_finite())));
     }
 
     /// T0-15: duplicate modes count as one predictively distinct motion.
@@ -1118,7 +1171,9 @@ mod fit_tests {
         let counts = count_modes(&fits, &cfg);
         println!(
             "duplicate case: declared {} effective {} distinct {} diagnostic {}",
-            counts.modes_declared, counts.modes_effective, counts.modes_predictively_distinct,
+            counts.modes_declared,
+            counts.modes_effective,
+            counts.modes_predictively_distinct,
             counts.parameter_distance_diagnostic
         );
         assert_eq!(counts.modes_declared, fits.len());
