@@ -1,0 +1,9 @@
+{
+  "arch": "x86_64",
+  "build_profile": "release",
+  "cpu_model": "AMD EPYC 9655 96-Core Processor",
+  "logical_cores": 1,
+  "mem_total_mb": 1992,
+  "os": "linux Ubuntu 22.04.5 LTS \\n \\l",
+  "rustc": "rustc unavailable in PATH"
+}

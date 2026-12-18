@@ -27,6 +27,16 @@ pub struct H1Config {
 
     /// Spatial and temporal regularisation (spec 4.6).
     pub lambda_spatial: f64,
+    /// Stage B: region-growing threshold on normalised boundary strength. None keeps the
+    /// motion-defined components (protocol amendment v6).
+    pub stage_b_threshold: Option<f64>,
+    /// Stage B inverted construction: motion proposes the partition, an image edge is admitted as
+    /// a boundary only where the two sides disagree in motion (protocol R7 (registration record, H1_PROTOCOL.md)).
+    pub stage_b_motion: bool,
+    /// Neighbour potential in the E-step (protocol R8 (registration record, H1_PROTOCOL.md)): the declared spatial term.
+    pub use_spatial: bool,
+    /// Amendment v9: a pixel takes a trajectory's mode only if its own flow is consistent with it.
+    pub trajectory_consistency: bool,
     pub sigma_intensity: f64,
     pub sigma_velocity: f64,
     pub lambda_temporal: f64,
@@ -62,6 +72,9 @@ pub struct H1Config {
     /// the forward-backward sigma is optimistic by this factor (median r 2.77 against 1.0 after
     /// calibration). It is a measured calibration constant with its provenance, not a tuning knob.
     pub sigma_inflation: f64,
+    /// Diagnostic override for the flow estimator's per-level iteration count. None uses the
+    /// production value. Used only by h1-synth-sweep to measure convergence.
+    pub flow_iterations_override: Option<u32>,
     /// Chi-square threshold for the boundary evidence test, 2 degrees of freedom, 95%.
     pub boundary_chi2: f64,
     /// Enable the boundary evidence test between adjacent modes.
@@ -105,6 +118,10 @@ impl Default for H1Config {
             flexible_basis: 2,
             lambda_deform: 0.1,
             lambda_spatial: 1.0,
+            stage_b_threshold: None,
+            stage_b_motion: false,
+            use_spatial: false,
+            trajectory_consistency: false,
             sigma_intensity: 0.15,
             sigma_velocity: 1.0,
             lambda_temporal: 0.5,
@@ -121,6 +138,7 @@ impl Default for H1Config {
             coherence_min_px: 8,
             n_x_px: 3.0,
             sigma_inflation: 2.8,
+            flow_iterations_override: None,
             boundary_chi2: 5.991,
             use_boundary_test: false,
             dedupe_duplicate_modes: false,

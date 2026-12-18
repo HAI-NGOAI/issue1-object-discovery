@@ -343,7 +343,17 @@ fn track_one(
             guess,
             cfg,
         )?;
-        guess = g;
+        // Carry the coarse estimate into the next finer level in that level's pixels. The
+        // displacement returned at level `lvl` is measured at that level's scale, so it must be
+        // multiplied by the ratio between the two levels' resolutions. The pyramid is built by
+        // repeated box downsampling at exactly half each step (build_pyramid), so the ratio is 2,
+        // computed here from the actual level sizes rather than assumed.
+        let ratio = if lvl > 0 {
+            prev.levels[lvl - 1].width as f32 / prev.levels[lvl].width.max(1) as f32
+        } else {
+            1.0
+        };
+        guess = (g.0 * ratio, g.1 * ratio);
         if lvl == 0 {
             min_eig = eig;
         }

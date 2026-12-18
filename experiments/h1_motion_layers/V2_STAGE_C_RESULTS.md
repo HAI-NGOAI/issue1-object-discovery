@@ -1,0 +1,438 @@
+# Stage C prototype: particles, rigid clusters, rotation test (DC)
+
+Status: prototype run complete on the development seed only. Frozen test seeds untouched.
+Command: `h1v2-clusters`. Code: `src/experiments/h1/v2/mod.rs`. Dev seed 11, config
+`experiments/h1_motion_layers/config.toml`, `frames` from that config, particles on a step-2 grid
+(4800 whole-field particles at 160x120).
+
+## What the prototype is
+
+Stage B: every step-2 pixel with non-zero flow confidence becomes a particle carrying the
+estimator's own per-point flow sigma (`FlowField.sigma`, the Q3 propagated uncertainty).
+
+Stage C: hard-assignment EM over K clusters. Each cluster is a rigid transform
+`v = t + theta_dot * J(p - mu)` with `J(p) = (-p_y, p_x)`, plus an isotropic spatial Gaussian
+`N(mu, s^2)` on particle position. Cluster count chosen by BIC with 7 parameters per cluster
+(3 motion, 2 centre, 1 sigma, 1 weight). No pretrained model, no semantic label, no ground truth in
+inference. Ground truth enters only in the composition report and in the `support=body` diagnostic.
+
+## Registration status
+
+Test R was registered by the parent before it was built and run: two bodies separated along x with
+a velocity difference perpendicular to that separation, required outcome "two clusters or
+unresolved, never one confident cluster". Scene `test-r`, built on seed 11, bodies at x = 50 and
+x = 110 (separation (60, 0)) with velocities (0, +3) and (0, -3).
+
+The premise in the registration needs one correction, measured: the arrangement is absorbable by a
+single rotation **at the level of the two centroid velocities only**. A rotation's velocity field is
+linear in position; each body's velocity is constant. So a single rotation leaves a residual that
+grows across each body: 0.0645 * 13.46 = 0.87 px/frame at the cluster's RMS radius, 1.29 px/frame
+at the ellipse edge (rx = 20), against a flow sigma of ~0.5-1 px. The single-cluster fit is therefore not competitive rather than merely
+disfavoured (loglik -7731.07 against -2558.24).
+
+## Results, estimated flow, dev seed 11
+
+Whole-field support (the real inference path, 4800 particles):
+
+| scene | BIC k | objects found | obj1 dominant cluster | obj2 dominant cluster |
+|---|---|---|---|---|
+| h1-a | 2 | background + 1 body cluster | 0.944 | - |
+| h1-b1 | 4 (velocity init) / 4 (spatial init) | background split + 2 body clusters | 0.956 | 0.938 |
+| h1-d2 | 4 (velocity init) / 3 (spatial init) | background split + 2 body clusters | 0.987 | 0.970 |
+| test-r | 4 (velocity init) / 3 (spatial init) | background split + 2 body clusters | 1.000 | 1.000 |
+
+Body support (`support=body`, ground-truth body pixels only, evaluator-only diagnostic):
+
+| scene | init | BIC k | obj1 dominant cluster | obj2 dominant cluster |
+|---|---|---|---|---|
+| h1-a | velocity | 2 | 0.963 | - |
+| h1-a | spatial | 3 | 0.960 | - |
+| h1-b1 | velocity | 3 | 0.974 | 1.000 |
+| h1-b1 | spatial | 2 | 1.000 | 1.000 |
+| h1-d2 | velocity | 3 | 0.994 | 0.970 |
+| h1-d2 | spatial | 2 | 1.000 | 0.974 |
+| test-r | velocity | 2 | 1.000 | 1.000 |
+| test-r | spatial | 2 | 1.000 | 1.000 |
+
+Test R: required outcome met on both supports and both inits. Two clusters, 100% / 100%, no
+confident merged cluster. Per-cluster rotation on the body-support fit: theta_dot = +0.00007
+(statistic 0.039) and -0.00023 (statistic 0.409), both below the registered 5.991, so neither body
+cluster is flagged as rotating.
+
+## Defense 1, measured on H1-D2 rather than assumed
+
+One-cluster fit on H1-D2 body support (615 particles): `s = 33.05 px`, so 2s = 66.1 px against a
+centre separation of 69.5 px (60 in x, 35 in y). The two bodies sit inside 2 sigma of one fitted
+centre. **The spatial Gaussian does not separate them.** What carries the separation is the motion
+term: the two bodies differ by 2 px/frame against a flow sigma of ~0.5-1 px, and BIC prefers two
+clusters on that evidence (body-support BIC 8146.5 at k=1 against 5916.6 at k=2).
+
+So Defense 1 as stated ("the fitted Sigma_k separates the bodies") is not supported on H1-D2. The
+representation still separates them, by motion. Recorded as a measured result, not adjusted.
+
+## Defense 2, rotation significance per cluster
+
+The reported statistic is `curl^2 / sigma_curl^2` with `curl = 2 * theta_dot` and
+`sigma_curl = 2 * SE(theta_dot)`, so the identity `theta_dot^2 / var(theta_dot)` is the registered
+form. `var(theta_dot)` comes from the weighted residual variance and the inverse weighted normal
+matrix; because both scale with the weights, a global multiplier on the flow sigma cancels and the
+calibrated 1.22-1.41x factor cannot change the statistic.
+
+Body clusters in the accepted solutions, estimated flow:
+
+| scene / cluster | theta_dot | statistic | accepted | effect across cluster radius |
+|---|---|---|---|---|
+| h1-a body cluster | -0.00103 | 8.50 | yes | 0.019 px/frame |
+| h1-b1 body cluster A | -0.00546 | 5.03 | no | 0.066 px/frame |
+| h1-b1 body cluster B | +0.00129 | 0.196 | no | 0.016 px/frame |
+| h1-d2 body cluster A | +0.00075 | 2.64 | no | 0.011 px/frame |
+| h1-d2 body cluster B | -0.00079 | 1.08 | no | 0.013 px/frame |
+| h1-d2 k=3 cluster c2 | +0.00104 | 6.70 | yes | 0.015 px/frame |
+| test-r body cluster A | +0.00007 | 0.039 | no | 0.001 px/frame |
+| test-r body cluster B | -0.00023 | 0.409 | no | 0.003 px/frame |
+
+Limitation, measured and not corrected: on whole-field fits the **static background** clusters also
+accept rotation. Statistic 79.6 (h1-a), 4110 (test-r), 14024 (h1-d2) with |theta_dot| ~1e-4
+rad/frame, an effect of 0.0005 to 0.007 px/frame. The per-particle flow errors are spatially correlated,
+so the effective sample size is far below n = 4000 and the nominal 5% level of the chi-square 1
+threshold 5.991 is not achieved. The test as registered is anti-conservative on this data. Pairing it
+with an effect-size bound is a decision for the parent; no bound was added.
+
+## Code defects found and fixed during the run
+
+The first sweep was run with a defective initialisation and its numbers are void:
+
+1. Initialisation split the particles into K equal-count blocks by velocity rank. Two distinct
+   velocities each holding less than 1/K of the particles land in the same block, so on H1-D2 the
+   two bodies were merged before EM started and the merge was reported as a converged optimum
+   (k=2, 615 particles in one cluster). Replaced by deterministic farthest-point seeding, in
+   velocity space or in position space, selected by `--init`.
+2. The rotation statistic mixed an unweighted residual sum with weighted normal equations, so it
+   depended on the absolute sigma scale. Now weighted on both sides.
+3. The no-rotation fit left `s = 0`, which the EM clamped to the floor and which made the
+   rotation-disallowed comparison meaningless. `s` is now computed in both branches.
+
+## Limitations recorded, not fixed
+
+- Object count from a whole-field fit is not usable: the static background is not a single Gaussian
+  in flow noise, so BIC keeps paying for extra background clusters and k runs to the sweep limit.
+- A single body over-segments: on h1-a body support, k=2 splits off 19 of 520 particles (3.7%),
+  spatial init reaches k=3 with 7 and 14. The registered model has no outlier component and no
+  minimum-cluster-size prior, so no fix was added.
+- Co-moving separation depends on initialisation: h1-b1 separates at k=2 with spatial seeding but
+  needs k=3 with velocity seeding. Hard-assignment EM cannot settle this; the blocked-Gibbs
+  inference is the mechanism that would.
+- Small clusters fit anything: 6-particle clusters in the sweep reach theta_dot = 0.20 rad/frame
+  with statistic 6.43. Any cluster-count criterion must carry a minimum size.
+
+## What this does not claim
+
+This is dev seed 11 only. Several runs use ground-truth body support, which is a diagnostic of the
+representation, not a pipeline result. The dominant-cluster fractions above are not the Issue 1
+object purity metric and are not comparable to it: different support, different particle grid,
+different definition. No frozen metric moved in this work, and the Issue 1 path was not touched.
+
+## Regression set, dev seed 11, measured after the change
+
+| run | object precision | object recall | pixel purity | false merge rate | objects |
+|---|---|---|---|---|---|
+| h1-a estimated | 0.842 | 0.935 | 0.917 | 0.000 | 1 |
+| h1-a oracle | 0.911 | 0.911 | 0.950 | 0.000 | 1 |
+| h1-b1 estimated | 0.707 | 0.977 | 0.961 | 0.000 | 2 |
+| h1-b1 oracle | 0.872 | 0.880 | 0.933 | 0.011 | 2 |
+
+Unchanged against the recorded state (H1-A 0.84 estimated / 0.91 oracle, H1-B1 0.707 within the
+recorded 0.64-0.77 band, FMR 0.00 on H1-A). `cargo test --release`: 227 passed, 2 ignored.
+
+## DG: heavy-tailed motion likelihood, implemented and measured
+
+Implemented as a 2D Student-t motion density with a per-dimension scale equal to the particle's own
+flow sigma, including the normalising constant (`ln_gamma` by Lanczos) so the likelihood is
+comparable across tail values. The tail is estimated by profiling `nu` over
+{1.5, 2, 2.5, 3, 4, 5, 6, 8, 10, 15, 20, 30, 50, 100, 1e6}, with 1e6 standing for the Gaussian
+limit, jointly with the cluster count: for each k the profile maximiser is taken, then BIC selects k.
+Command: `h1v2-clusters --nu auto` (default). `--nu gauss` reproduces the earlier Gaussian results
+exactly, partition for partition; only the absolute loglik and BIC constants shift, because the
+normalised Student-t carries a different constant.
+
+Fitted tail, estimated flow, dev seed 11:
+
+| scene / support | nu_hat at k=1 | at k=2 | at k=3 | BIC-best |
+|---|---|---|---|---|
+| h1-a body | 5 | 1e6 | 1e6 | k=2, 4897.9 |
+| h1-a whole field | 2.5 | 1e6 | 1e6 | k=2, 58533.4 |
+| h1-b1 body | 20 | 100 | 1e6 | k=3, 5327.2 |
+| h1-b1 whole field | 3 | 1e6 | 1e6 | k=3, 60904.8 |
+| h1-d2 body | 8 | 1e6 | 1e6 | k=3, 6371.3 |
+| h1-d2 whole field | 2 | 1e6 | 1e6 | k=2, 63409.8 |
+| test-r body | 1.5 | 1e6 | 1e6 | k=2, 5371.0 |
+| test-r whole field | 2 | 4 | 1e6 | k=3, 61095.7 |
+
+**The tail parameter is not stable, and it is not identified independently of the cluster count.**
+At k=1 it lands between 1.5 and 20 depending on the scene; at k=2 six of the eight cases run to the
+Gaussian boundary and the other two sit at 100 and 4; at k=3 all eight are at the boundary. The reading is direct: at k=1 the tail is
+absorbing structure the single cluster cannot explain, not describing a property of the flow noise.
+A tail estimated this way cannot be reported as a flow statistic.
+
+**The heavy tail does not remove the H1-A over-segmentation.** At k=1 with the tail fitted (nu=5) the
+BIC is 5048.9; at k=2 with the Gaussian tail it is 4897.9. Two clusters still win by 151. So the
+outlier term was the wrong diagnosis: the split-off group is not a tail event, it is a group with
+enough coherent evidence to pay for its own cluster.
+
+## DH: minimum cluster size, derived
+
+Derivation. The flow field is estimated by Lucas-Kanade on a support window of radius 3 px, so the
+finest-level support is 2*3+1 = 7 px across, and two particles closer than that are measured from
+overlapping image content. A cluster whose entire diameter fits inside one support window therefore
+has no motion measurement of its own: its members' flow is the same measurement as its
+neighbours'. Such a cluster cannot be a physical unit, so the floor is a **diameter of 7.0 px**,
+taken from the estimator's own configuration rather than chosen. The floor is geometric, so unlike a
+particle-count prior it does not move when the particle step changes.
+
+Measured effect, estimated flow, dev seed 11, all four scenes, both supports: **the floor removes no
+cluster anywhere.** The smallest cluster diameter seen in any fit is 7.5 px (the 6-particle group in
+h1-b1 at k=3); every other cluster in every fit is 16.9 px or larger. On h1-a the split-off group of 19 particles has diameter 53.8 px, the
+same extent as the body itself (59.5 px), so no size floor can remove it. The floor is a valid
+constraint to keep in the model, but it is inert at this resolution and it does not address the
+failure the parent asked it to address.
+
+## Where the h1-a over-segmentation actually comes from
+
+Measured with the silhouette diagnostic (`boundary_fraction`, the fraction of a cluster's members
+that have a 4-neighbour belonging to a different ground-truth object; evaluator-only, never an input
+to inference):
+
+| scene / support | split-off cluster | boundary fraction | main body cluster | boundary fraction |
+|---|---|---|---|---|
+| h1-a body | 19 particles | 0.474 | 501 particles | 0.056 |
+| h1-b1 body | 6 particles | 0.667 | 227 / 221 particles | 0.106 / 0.090 |
+| h1-d2 body | 11 particles | 0.364 | 311 / 293 particles | 0.087 / 0.085 |
+
+The particles that break off sit on the silhouette at 4 to 8 times the rate of the body interior. So
+the cause is the flow evidence at the object boundary, not the shape of the likelihood: silhouette
+particles carry flow contaminated by the background, they disagree with the body coherently, and a
+cluster explains them. The fix belongs in Stage B particle selection or in the boundary flow sigma,
+which is a scope question, not something to change quietly here.
+
+## DI: object comparison reported on body support
+
+The whole-field cluster count stays as a diagnostic only. Every object comparison above and in any
+table reported from here is on body support, because the static background is a surface that BIC will
+always split further, so a whole-field k is not an object count.
+
+## DF: not implemented
+
+The rotation statistic is unchanged: still `theta_dot^2 / var(theta_dot)` with a Gaussian weighted
+residual variance, still compared against the registered 5.991. The effective-sample-size correction
+is registered as a proposed amendment and waits for Crets.
+
+## DK: is the flow sigma miscalibrated where the gradient is large?
+
+Measured, dev seed 11, estimated flow, residual = Euclidean magnitude of the estimated flow minus the
+rendered truth at the same pixel, sigma = the per-point field sigma, exactly the definitions the Q3
+diagnostic uses. Command: `h1v2-sigma-calib`.
+
+H1-A, by flow gradient magnitude `G = sqrt(ux^2 + uy^2 + vx^2 + vy^2)`:
+
+| G bin | n | err p50 | err p90 | sigma p50 | sigma/err | within 1 sigma |
+|---|---|---|---|---|---|---|
+| [0.00, 0.01) | 1981 | 0.054 | 0.130 | 0.585 | 10.86 | 0.957 |
+| [0.01, 0.02) | 2335 | 0.051 | 0.099 | 0.394 | 7.68 | 0.991 |
+| [0.02, 0.05) | 9549 | 0.059 | 0.112 | 0.393 | 6.70 | 0.993 |
+| [0.05, 0.10) | 3853 | 0.078 | 0.158 | 0.391 | 5.04 | 0.979 |
+| [0.10, 0.20) | 486 | 0.135 | 1.976 | 0.402 | 2.98 | 0.864 |
+| [0.20, 0.50) | 251 | 0.878 | 3.882 | 0.528 | 0.60 | 0.426 |
+| [0.50, 1.00) | 263 | 1.084 | 3.925 | 0.549 | 0.51 | 0.464 |
+| [1.00, 2.00) | 321 | 1.697 | 4.074 | 0.574 | 0.34 | 0.343 |
+| [2.00, 5.00) | 161 | 2.008 | 4.066 | 0.682 | 0.34 | 0.385 |
+
+H1-A, by distance to the nearest object boundary: err p50 is 0.09 at 0-1 px and 0.06 beyond 12 px,
+but err p90 is 3.78 at 0-1 px against 0.12 beyond 12 px, while sigma p50 is 1.26 against 0.39. So the
+error near a boundary is bimodal: most pixels are fine, a large minority are wrong by 3 to 4 px.
+
+**The answer to DK is yes, and the miscalibration runs in both directions.** In smooth regions the
+sigma overstates the error by 5 to 11 times; at G above 0.5 it understates the error by 2 to 3 times.
+The same pattern holds on H1-B1, H1-D2 and Test R (sigma/err 4.9-7.7 below G = 0.1 and 0.29-0.42
+above G = 1.0).
+
+**The Q3 calibration figure does not describe the current code.** `h1-calibration` on the same dev
+seed now reports error median 0.063, sigma median 0.609 and ratio sigma/error 4.54 on H1-A (4.35 on
+H1-B1, 4.21 on H1-D2), against the 1.405 / 1.833 / 1.26 recorded in
+`Q3_FLOW_UNCERTAINTY_DIAGNOSTIC.md`. The Q3 table predates the renderer texture fix: the current
+median error is 0.06 px, not 1.4 px. The Q3 document needs an errata note before its 1.22-1.41x
+figure is used again; that figure is not the calibration of the code as it stands.
+
+## DL: registered sigma correction
+
+Registered before applying. Form: `m(G) = m_min + (m_max - m_min) * G^p / (G50^p + G^p)`, a sigmoid in
+log G, applied as `sigma_corrected = sigma * m(G)` and depending only on the estimated field's own
+gradient, so nothing from truth enters inference. Truth is used once, here, to establish the
+relationship; that is calibration, not leakage.
+
+Fitted on dev seed 11, pooled over H1-A, H1-B1, H1-D2 and Test R, weighted by bin count, against the
+measured median residual per gradient bin: `p = 1.32`, `G50 = 0.860`, `m_min = 0.1009`,
+`m_max = 3.7335`, weighted RMS 0.103 in multiplier units. Constants in
+`src/experiments/h1/v2/calib.rs` with this provenance.
+
+Fit quality, measured against the fit: at low G the fit gives 0.11 against 0.09-0.11 measured; at
+G = 1.4 it gives 2.49 against 2.37-2.96; at G = 3.2 it gives 3.18 against 2.87-3.47. The knee is
+where it fits worst: at G = 0.32 the fit gives 0.87 against 1.66 on H1-A but 0.69 on H1-D2, and at
+G = 0.71 it gives 1.68 against 1.02 on H1-B1 and 2.29 on Test R. The knee position varies by scene
+and a smooth three-parameter form cannot follow it. That is the fit's limitation, stated rather than
+smoothed away.
+
+After the correction, H1-A by gradient: sigma/err is 1.10, 0.94, 1.03, 1.09, 1.15, 0.51, 0.86, 0.83,
+1.01 across the same bins, and within-1-sigma is 0.616, 0.537, 0.560, 0.577, 0.578, 0.406, 0.487,
+0.495, 0.634. Before the correction the same figures were 10.86 to 0.34 and 0.957 to 0.343. So the
+correction repairs the calibration across the gradient range except in the knee bin, where it halves
+the discrepancy rather than removing it.
+
+## DM: does the H1-A split survive the correction?
+
+**No, it does not go away: the split survives and gets stronger.** With the corrected sigma, H1-A on
+body support still selects k=2, with 14 of 520 particles split off (2.7%, was 19), boundary fraction
+0.500 in the split-off group against 0.059 in the body cluster (was 0.474 against 0.056). The BIC
+margin in favour of two clusters grows from 151 to 886, because a tighter interior sigma makes the
+deviant particles stand out more, not less.
+
+Other scenes with the corrected sigma, body support:
+
+| scene | k | composition | note |
+|---|---|---|---|
+| h1-d2 | 2 | obj1 1.000 / obj2 0.993 | slightly better than 1.000 / 0.974 uncorrected |
+| test-r | 2 | obj1 1.000 / obj2 1.000 | unchanged |
+| h1-b1 | 3 | obj1 0.388 / 0.612, obj2 0.744 / 0.256 | **worse**: each body is cut in half spatially |
+
+So the correction is a real calibration fix and a net loss for clustering: it repairs the sigma to
+error ratio and it breaks the co-moving case, where the two bodies have no motion contrast to be
+separated by and the tighter motion term makes the model cut through both of them spatially instead.
+It is therefore implemented behind a flag (`--sigma-corrected`, default off) and is **not** adopted
+as the default. Recorded as a negative result.
+
+## DN: the size floor stays as a registered constraint
+
+Kept. Stated: it removed no cluster on any of the four scenes at either support, and the smallest
+cluster diameter observed was 7.5 px against the 7.0 px floor. It is geometric and will bite at other
+resolutions and particle steps; it is not a fix for anything measured here.
+
+## DO: rotation statistics, corrected provenance
+
+The statistics 79.566 (H1-A), 4110.27 (Test R) and 14023.99 (H1-D2) are from the post-initialisation-
+fix whole-field runs and stand. The pre-fix sweep did not contain Test R at all, and its H1-D2
+background statistic was 14588.35, so those three values cannot have come from it; the H1-A value is
+identical in both because the partition there is unchanged by the initialisation. Clean numbers:
+
+| scene | background cluster | theta_dot | statistic | s (px) | effect across s |
+|---|---|---|---|---|---|
+| h1-a | 4232 particles | +9.0e-6 | 79.566 | 60.94 | 0.0005 px/frame |
+| h1-d2 | 4025 particles | +1.18e-4 | 14023.99 | 60.25 | 0.0071 px/frame |
+| test-r | 4034 particles | -6.4e-5 | 4110.27 | 60.64 | 0.0039 px/frame |
+
+## DQ: registered amendment to the rotation statistic (approved by Crets, two conditions)
+
+Registered before running, at 21:15 EET on 2026-12-18, HEAD 6965e1e plus the DK/DL work in the
+working tree. The registered statistic is not replaced; a corrected statistic is reported alongside it
+and the registered one stays in the record.
+
+Statistic: `T = theta_dot^2 / var(theta_dot)` as registered. Amendment: estimate the spatial
+correlation length `xi` of the cluster's own motion residuals, in pixels, from the empirical
+autocorrelation of the residual field, and use an effective sample size
+`n_eff = n / (pi * xi^2 / step^2)` where `step = 2` px is the particle grid. Then
+`T_eff = T * (n_eff / n)`, since the variance of the estimate scales as 1/n for independent samples.
+`xi` is measured from the cluster's own residuals, which are available at inference, so nothing from
+truth enters. No new threshold is introduced: the comparison stays at 5.991.
+
+Condition 1, Crets: before applying `n_eff`, measure whether `T` correlates with the cluster's
+boundary-particle fraction. If high `T` coincides with a high boundary fraction, the problem is bias
+from boundary flow contamination and `n_eff` alone is not enough; the fallback then is to exclude
+boundary particles from the rotation test or to use a robust estimator. No effect-size bound is to be
+added.
+
+Condition 2, Crets: after the `n_eff` correction, `T_eff` must fall below 5.991 for static background
+clusters. If it stays above, the problem is not variance, the analysis must be revisited and rotation
+is not accepted.
+
+Fallback if either condition fails: report it and return to the analysis rather than accepting the
+correction.
+
+## DF: effective-sample-size correction, run under Crets's two conditions
+
+Run after the DK/DL work, as directed. The registered statistic `T` is kept and `T_eff` is reported
+alongside it; nothing replaces the registered number.
+
+### Condition 1: does `T` correlate with the cluster's boundary fraction?
+
+Over 91 clusters collected from every scene, both supports and both fallback settings:
+
+- Pearson `r(log10 T, boundary fraction) = 0.054`
+- Spearman `rho = -0.057`
+- The confound that does exist is cluster size: `r(log10 T, n) = 0.384`
+
+**Condition 1 answer: no.** High `T` does not coincide with a high boundary fraction. The clusters
+with the largest `T` are the large whole-field background clusters, whose boundary fractions are
+0.035 to 0.053, i.e. the lowest in the data. The largest boundary fractions belong to tiny clusters
+whose `T` is inflated by degeneracy instead (19 particles with 3 fitted parameters, residual variance
+near zero). So the boundary-bias explanation for high `T` is not supported, and the fallback is not
+indicated by this condition.
+
+### Condition 2: does `T_eff` fall below 5.991 for static background clusters?
+
+Whole-field static background clusters, estimated flow:
+
+| scene | cluster | n | xi (px) | n_eff | T | T_eff | verdict |
+|---|---|---|---|---|---|---|---|
+| h1-a | background | 4232 | 3.0 | 598.7 | 79.566 | 11.256 | **above 5.991** |
+| h1-d2 | background | 4031 | 9.0 | 63.4 | 14588.351 | 229.314 | **above** |
+| test-r | background | 4047 | 5.0 | 206.1 | 13738.982 | 699.721 | **above** |
+| h1-b1 | background | 4261 | 13.0 | 32.1 | 0.313 | 0.002 | below (T was already negligible) |
+
+**Condition 2 fails on three of four scenes.** For h1-d2 the correction would have to reduce the
+sample to fewer than two independent observations to reach 5.991, so no plausible correlation length
+rescues it. Per Crets's instruction the problem is therefore not variance, rotation is not accepted
+from this test, and the analysis returns to him rather than being repaired here.
+
+### The registered fallback, also run
+
+Excluding silhouette particles (`--exclude-boundary`, evaluator-only since the boundary comes from
+truth) does not reduce the background rotation: `T` goes 79.566 to 110.075 on h1-a, 14588.351 to
+12087.244 on h1-d2, 13738.982 to 12846.267 on test-r. The fallback fails in the same direction as
+condition 2.
+
+### What the measurement says
+
+The fitted background rotation is a small, systematic, deterministic trend in the estimated flow
+field, not noise: `theta_dot` is 9.0e-6, 1.18e-4 and -6.4e-5 rad/frame, which across the field radius
+is 0.0005, 0.0072 and 0.0038 px/frame, i.e. 0.8%, 11% and 6.5% of the 0.06 px median flow error. A
+significance test on 4000 correlated samples detects a sub-percent trend and reports it as rotation.
+Neither variance scaling nor boundary exclusion can remove a deterministic trend, which is why both
+conditions behave the way they do.
+
+Consequence, recorded and not acted on beyond this: `T` remains usable as a diagnostic on body-sized
+clusters, where it reads 0.039 to 8.504 and `T_eff` 0.006 to 5.195, and Test R's required outcome is
+unchanged (two clusters, 100% / 100%). It cannot be used to certify "no rotation" on a large cluster.
+Deciding what replaces it is a registered-test decision for Crets, so nothing was substituted.
+
+## DT: the combined table
+
+Rotation per cluster with boundary fraction, estimated flow, dev seed 11, body support, BIC-selected
+fit:
+
+| scene | cluster | n | theta_dot | T | T_eff | boundary fraction |
+|---|---|---|---|---|---|---|
+| h1-a | body | 501 | -0.001034 | 8.504 | 1.203 | 0.056 |
+| h1-a | split-off | 19 | -0.014641 | 214373498 | 30327646 | 0.474 |
+| h1-b1 | body A | 227 | -0.005459 | 5.032 | 0.131 | 0.106 |
+| h1-b1 | body B | 221 | -0.004643 | 3.347 | 0.170 | 0.090 |
+| h1-d2 | body A | 311 | +0.001039 | 6.700 | 0.948 | 0.087 |
+| h1-d2 | body B | 293 | +0.000488 | 1.663 | 0.235 | 0.085 |
+| test-r | body A | 283 | +0.000072 | 0.039 | 0.006 | 0.092 |
+| test-r | body B | 283 | -0.000231 | 0.409 | 0.058 | 0.092 |
+
+H1-A split survival, the DT question: it survives with the sigma correction on (k=2, 14 of 520
+particles, boundary fraction 0.500 against 0.059) and with it off (k=2, 19 of 520, 0.474 against
+0.056). The split-off group is half silhouette particles in both cases. The correction changes the
+size of the group, not the fact of it.
+
+Regression set after all of this, dev seed 11: h1-a object precision 0.842 estimated / 0.911 oracle,
+h1-b1 0.707 / 0.872, false merge rate 0.000 on h1-a and 0.011 on h1-b1 oracle, fit time 222.8 ms
+estimated against 218.99 ms at 6919e41. `cargo test --release`: 227 passed, 2 ignored.

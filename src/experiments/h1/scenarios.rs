@@ -15,6 +15,10 @@ pub enum Scenario {
     H1D1,
     H1D2,
     H1E,
+    /// Registered falsification probe (Test R), not a benchmark scene. Two bodies separated along
+    /// x with equal and opposite velocities along y: the only arrangement a single rigid rotation
+    /// can absorb exactly. Kept out of `all()` so no existing run changes.
+    TestR,
 }
 
 impl Scenario {
@@ -27,6 +31,7 @@ impl Scenario {
             Scenario::H1D1 => "h1-d1",
             Scenario::H1D2 => "h1-d2",
             Scenario::H1E => "h1-e",
+            Scenario::TestR => "test-r",
         }
     }
     pub fn parse(s: &str) -> Option<Self> {
@@ -38,6 +43,7 @@ impl Scenario {
             "h1-d1" => Scenario::H1D1,
             "h1-d2" => Scenario::H1D2,
             "h1-e" => Scenario::H1E,
+            "test-r" => Scenario::TestR,
             _ => return None,
         })
     }
@@ -77,16 +83,33 @@ struct Ellipse {
 
 fn background(x: usize, y: usize, w: usize, h: usize) -> [u8; 3] {
     let t = (x as f64 / w as f64) * 0.6 + (y as f64 / h as f64) * 0.4;
+    // Spatial structure on the background, sampled in WORLD coordinates. The background is static
+    // in every scenario, so pinning the pattern to world coordinates is what makes its texture
+    // move with the background as the background's own motion dictates (zero). Without this the
+    // background was a smooth gradient, the estimated flow there was unconstrained noise, and the
+    // estimated condition measured the noise rather than the layer formulation.
+    // Frequencies 0.017-0.109 cycles/px stay well below the 0.5 cycles/px Nyquist limit, so the
+    // box-downsampled pyramid does not alias them (near-Nyquist content does fail; see
+    // H1_RESOLUTION_FINDING.md).
+    let tau = std::f64::consts::TAU;
+    let (fx, fy) = (x as f64, y as f64);
+    let off = 14.0 * (tau * (fx * 0.031 + fy * 0.017)).sin()
+        + 11.0 * (tau * (fx * 0.073 - fy * 0.041)).sin()
+        + 9.0 * (tau * (fy * 0.109 + fx * 0.023)).sin();
     [
-        (40.0 + 30.0 * t) as u8,
-        (55.0 + 25.0 * t) as u8,
-        (60.0 + 20.0 * t) as u8,
+        (40.0 + 30.0 * t + off).clamp(0.0, 255.0) as u8,
+        (55.0 + 25.0 * t + off).clamp(0.0, 255.0) as u8,
+        (60.0 + 20.0 * t + off).clamp(0.0, 255.0) as u8,
     ]
 }
 
-fn texture_offset(x: usize, y: usize) -> f64 {
-    // Deterministic high-frequency texture so a textureless patch is not the only case.
-    let a = ((x * 37 + y * 91) % 23) as f64;
+fn texture_offset_local(lx: i64, ly: i64) -> f64 {
+    // Deterministic high-frequency texture in BODY-LOCAL coordinates, so the same surface patch is
+    // sampled at the same local position in every frame and the pattern travels with the body.
+    // Pinning the texture to image coordinates made a moving body's interior identical between
+    // frames, so the temporal gradient vanished and Lucas-Kanade correctly returned zero flow with
+    // full confidence - the scene bug that invalidated every measurement before this fix.
+    let a = (((lx.rem_euclid(23)) * 37 + (ly.rem_euclid(23)) * 91) % 23) as f64;
     (a - 11.0) * 1.2
 }
 
@@ -110,7 +133,7 @@ pub fn render(scenario: Scenario, seed: u64, cfg: &H1Config) -> RenderedScene {
                 ry: 22.0,
                 object: 1,
                 mode: 1,
-                vel: [1.6, 0.4],
+                vel: [4.0, 1.0],
                 color: base[0],
                 texture: true,
             });
@@ -123,7 +146,7 @@ pub fn render(scenario: Scenario, seed: u64, cfg: &H1Config) -> RenderedScene {
                 ry: 16.0,
                 object: 1,
                 mode: 1,
-                vel: [1.2, 0.0],
+                vel: [3.5, 0.0],
                 color: base[0],
                 texture: true,
             });
@@ -134,7 +157,7 @@ pub fn render(scenario: Scenario, seed: u64, cfg: &H1Config) -> RenderedScene {
                 ry: 16.0,
                 object: 2,
                 mode: 1,
-                vel: [1.2, 0.0],
+                vel: [3.5, 0.0],
                 color: base[1],
                 texture: true,
             });
@@ -148,7 +171,7 @@ pub fn render(scenario: Scenario, seed: u64, cfg: &H1Config) -> RenderedScene {
                 ry: 18.0,
                 object: 1,
                 mode: 1,
-                vel: [1.0, 0.0],
+                vel: [3.0, 0.0],
                 color: base[0],
                 texture: false,
             });
@@ -159,7 +182,7 @@ pub fn render(scenario: Scenario, seed: u64, cfg: &H1Config) -> RenderedScene {
                 ry: 18.0,
                 object: 2,
                 mode: 1,
-                vel: [1.0, 0.0],
+                vel: [3.0, 0.0],
                 color: base[0],
                 texture: false,
             });
@@ -173,7 +196,7 @@ pub fn render(scenario: Scenario, seed: u64, cfg: &H1Config) -> RenderedScene {
                 ry: 34.0,
                 object: 1,
                 mode: 1,
-                vel: [0.8, 0.0],
+                vel: [3.0, 0.0],
                 color: base[0],
                 texture: true,
             });
@@ -184,7 +207,7 @@ pub fn render(scenario: Scenario, seed: u64, cfg: &H1Config) -> RenderedScene {
                 ry: 26.0,
                 object: 1,
                 mode: 2,
-                vel: [0.8, 1.1],
+                vel: [3.0, 3.0],
                 color: base[1],
                 texture: true,
             });
@@ -195,7 +218,7 @@ pub fn render(scenario: Scenario, seed: u64, cfg: &H1Config) -> RenderedScene {
                 ry: 26.0,
                 object: 1,
                 mode: 3,
-                vel: [0.8, -1.1],
+                vel: [3.0, -3.0],
                 color: base[2],
                 texture: true,
             });
@@ -209,7 +232,7 @@ pub fn render(scenario: Scenario, seed: u64, cfg: &H1Config) -> RenderedScene {
                 ry: 18.0,
                 object: 1,
                 mode: 1,
-                vel: [-1.0, 0.0],
+                vel: [-3.5, 0.0],
                 color: base[0],
                 texture: true,
             });
@@ -220,7 +243,7 @@ pub fn render(scenario: Scenario, seed: u64, cfg: &H1Config) -> RenderedScene {
                 ry: 16.0,
                 object: 2,
                 mode: 1,
-                vel: [-1.0, 0.0],
+                vel: [-3.5, 0.0],
                 color: base[1],
                 texture: true,
             });
@@ -234,7 +257,7 @@ pub fn render(scenario: Scenario, seed: u64, cfg: &H1Config) -> RenderedScene {
                 ry: 18.0,
                 object: 1,
                 mode: 1,
-                vel: [-0.6, 0.0],
+                vel: [-3.0, 0.0],
                 color: base[0],
                 texture: true,
             });
@@ -245,7 +268,35 @@ pub fn render(scenario: Scenario, seed: u64, cfg: &H1Config) -> RenderedScene {
                 ry: 16.0,
                 object: 2,
                 mode: 2,
-                vel: [-2.0, 0.0],
+                vel: [-5.0, 0.0],
+                color: base[1],
+                texture: true,
+            });
+        }
+        Scenario::TestR => {
+            // Registered before running (parent CX-DE). Separation (60, 0); velocity difference
+            // (0, -6) is perpendicular to it, so a single rotation about the pair's centre
+            // (theta = -0.1 rad/frame, t = 0) reproduces both velocities exactly. Required
+            // outcome: two clusters or unresolved, never one confident cluster.
+            bodies.push(Ellipse {
+                cx: 50.0,
+                cy: 60.0,
+                rx: 20.0,
+                ry: 18.0,
+                object: 1,
+                mode: 1,
+                vel: [0.0, 3.0],
+                color: base[0],
+                texture: true,
+            });
+            bodies.push(Ellipse {
+                cx: 110.0,
+                cy: 60.0,
+                rx: 20.0,
+                ry: 18.0,
+                object: 2,
+                mode: 2,
+                vel: [0.0, -3.0],
                 color: base[1],
                 texture: true,
             });
@@ -259,7 +310,7 @@ pub fn render(scenario: Scenario, seed: u64, cfg: &H1Config) -> RenderedScene {
                 ry: 24.0,
                 object: 1,
                 mode: 1,
-                vel: [0.0, 0.0],
+                vel: [3.0, 0.0],
                 color: base[3],
                 texture: true,
             });
@@ -283,14 +334,16 @@ pub fn render(scenario: Scenario, seed: u64, cfg: &H1Config) -> RenderedScene {
                     let cy = b.cy + b.vel[1] * t;
                     if scenario == Scenario::H1E {
                         // Smooth deformation: horizontal stretch growing with time.
-                        cx = b.cx + 0.6 * t;
+                        cx = b.cx + 3.0 * t;
                     }
                     let dx = (x as f64 + 0.5 - cx) / b.rx;
                     let dy = (y as f64 + 0.5 - cy) / b.ry;
                     if dx * dx + dy * dy <= 1.0 {
                         let mut off = 0.0;
                         if b.texture {
-                            off = texture_offset(x, y);
+                            let lx = (x as f64 + 0.5 - cx).round() as i64;
+                            let ly = (y as f64 + 0.5 - cy).round() as i64;
+                            off = texture_offset_local(lx, ly);
                         } else if dx > -0.2 && dx < 0.2 {
                             off = -14.0; // flat patch: low texture inside the body
                         }
@@ -303,10 +356,12 @@ pub fn render(scenario: Scenario, seed: u64, cfg: &H1Config) -> RenderedScene {
                         object_id[i] = b.object;
                         mode_id[i] = b.mode;
                         if scenario == Scenario::H1E {
-                            // Continuous displacement field: grows with distance from centre.
-                            let gx = (x as f64 + 0.5 - b.cx) / b.rx;
-                            u[i] = (0.4 + 0.6 * gx) as f32;
-                            v[i] = (0.25 * gx * gx) as f32;
+                            // The renderer translates the body rigidly by 0.6 px per frame; the
+                            // truth must declare what is rendered, not a deformation that is not
+                            // produced. A genuine deformation renderer is required before H1-E can
+                            // test the flexible family at all.
+                            u[i] = 3.0;
+                            v[i] = 0.0;
                         } else {
                             u[i] = b.vel[0] as f32;
                             v[i] = b.vel[1] as f32;

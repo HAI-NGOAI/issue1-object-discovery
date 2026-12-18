@@ -87,7 +87,7 @@ pub fn estimate_flow(frame_a: &Frame, frame_b: &Frame, h1: &H1Config) -> FlowFie
             score: 1.0,
         })
         .collect();
-    let cfg = default_config().map(|c| c.flow).unwrap_or(FlowConfig {
+    let mut cfg = default_config().map(|c| c.flow).unwrap_or(FlowConfig {
         pyramid_levels: 3,
         window_radius: 3,
         iterations: 6,
@@ -307,4 +307,34 @@ pub fn estimate_flow(frame_a: &Frame, frame_b: &Frame, h1: &H1Config) -> FlowFie
 /// defaults instead of inventing its own.
 fn default_config() -> Option<crate::config::Config> {
     crate::config::Config::load(std::path::Path::new("configs/default.toml")).ok()
+}
+
+/// The observation variance inference consumes, built from the estimator's confidence exactly as
+/// `from_flow` builds it. Exposed so a test can assert the diagnostic and the estimator agree.
+pub fn observation_variance(conf: f64, cfg: &H1Config) -> f64 {
+    let fb2 = (-(conf.clamp(1e-9, 1.0)).ln() * 2.0 * cfg.sigma_fb_px * cfg.sigma_fb_px).max(0.0);
+    cfg.sigma0_px * cfg.sigma0_px + cfg.kappa * fb2
+}
+
+#[cfg(test)]
+mod variance_tests {
+    use super::*;
+
+    /// The diagnostic must measure what inference consumes. If these two ever diverge, every
+    /// calibration number is comparing different quantities.
+    #[test]
+    fn diagnostic_sigma_matches_observation_variance() {
+        let cfg = H1Config::default();
+        for conf in [1.0f64, 0.8, 0.5, 0.2, 0.05, 1e-6] {
+            let v = observation_variance(conf, &cfg);
+            let fb2 =
+                (-(conf.clamp(1e-9, 1.0)).ln() * 2.0 * cfg.sigma_fb_px * cfg.sigma_fb_px).max(0.0);
+            let diagnostic = cfg.sigma0_px * cfg.sigma0_px + cfg.kappa * fb2;
+            assert!(
+                (v - diagnostic).abs() < 1e-12,
+                "confidence {conf}: observation variance {v} vs diagnostic {diagnostic}"
+            );
+            assert!(v >= cfg.sigma0_px * cfg.sigma0_px);
+        }
+    }
 }

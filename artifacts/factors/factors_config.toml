@@ -1,0 +1,30 @@
+lambda_star = 0.3
+lambda_g = 0.14
+lambda_0 = 0.01
+max_iterations = 3000
+tol_objective = 0.0000001
+tol_primal = 0.000001
+tol_dual = 0.000001
+primal_step_scale = 1.0
+dual_step_scale = 1.0
+rank_tolerance = 0.000001
+support_tolerance = 0.001
+kappa_min = 0.1
+support_incoherence_max = 0.85
+parameter_perturbation = 0.1
+sensitivity_max = 0.25
+alternative_objective_tolerance = 0.02
+alternative_subspace_difference = 0.1
+alternative_scales = [
+    0.5,
+    1.0,
+    2.0,
+]
+ambiguity_amplitude = 0.1
+group_max_rows = 8
+group_min_shared_boundary = 1
+baseline_low_rank_iterations = 800
+baseline_elementwise_ratio = 1.0
+bench_seeds = 5
+min_rows = 2
+min_cols = 2

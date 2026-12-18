@@ -134,6 +134,27 @@ enum Command {
         config: PathBuf,
         #[arg(long)]
         output: PathBuf,
+        /// Diagnostic override for the mode-merge tolerance, in pixels.
+        #[arg(long)]
+        merge_tol: Option<f64>,
+        /// Stage B: region-growing threshold on normalised boundary strength.
+        #[arg(long)]
+        stage_b: Option<f64>,
+        /// Stage B inverted construction: motion proposes the partition, image edges gate it.
+        #[arg(long)]
+        stage_b_motion: bool,
+        /// Enable the declared spatial neighbour potential in the E-step (R8 (registration record, H1_PROTOCOL.md)).
+        #[arg(long)]
+        spatial: bool,
+        /// Override lambda_spatial for the sensitivity sweep (diagnostic only).
+        #[arg(long)]
+        lambda_spatial: Option<f64>,
+        /// Disable the trajectory-labelled path (diagnostic).
+        #[arg(long)]
+        no_trajectories: bool,
+        /// Enable the trajectory-to-pixel consistency rule (amendment v9).
+        #[arg(long)]
+        traj_consistency: bool,
     },
     /// H1 diagnostic: is the estimated flow uncertainty calibrated inside a body?
     H1FlowDiagnostic {
@@ -153,6 +174,107 @@ enum Command {
         seed: u64,
         #[arg(long, default_value = "experiments/h1_motion_layers/config.toml")]
         config: PathBuf,
+    },
+    /// H1 diagnostic: renderer honesty and tracker sanity, with no layer code involved.
+    H1MotionCheck {
+        #[arg(long, default_value = "h1-a")]
+        scenario: String,
+        #[arg(long, default_value = "11")]
+        seed: u64,
+        #[arg(long, default_value = "experiments/h1_motion_layers/config.toml")]
+        config: PathBuf,
+    },
+    /// H1 diagnostic D: observation uncertainty against measured flow error.
+    H1Calibration {
+        #[arg(long, default_value = "h1-a")]
+        scenario: String,
+        #[arg(long, default_value = "11")]
+        seed: u64,
+        #[arg(long, default_value = "experiments/h1_motion_layers/config.toml")]
+        config: PathBuf,
+    },
+    /// H1 v2 prototype: particles and rigid clusters (Stage C falsification).
+    H1V2Clusters {
+        #[arg(long, default_value = "h1-a")]
+        scenario: String,
+        #[arg(long, default_value = "estimated")]
+        flow: String,
+        #[arg(long, default_value = "11")]
+        seed: u64,
+        #[arg(long, default_value = "4")]
+        max_clusters: usize,
+        #[arg(long, default_value = "true", action = clap::ArgAction::Set)]
+        rotation: bool,
+        #[arg(long, default_value = "all")]
+        support: String,
+        #[arg(long, default_value = "2")]
+        step: usize,
+        #[arg(long, default_value = "velocity")]
+        init: String,
+        /// `auto` profiles the Student-t tail parameter, `gauss` forces the Gaussian limit, a number
+        /// fixes nu.
+        #[arg(long, default_value = "auto")]
+        nu: String,
+        /// Apply the registered DK/DL sigma correction as a function of local flow gradient.
+        #[arg(long, default_value = "false", action = clap::ArgAction::Set)]
+        sigma_corrected: bool,
+        /// Registered DF fallback: exclude silhouette particles before fitting. Evaluator-only
+        /// diagnostic, since the boundary comes from ground truth.
+        #[arg(long, default_value = "false", action = clap::ArgAction::Set)]
+        exclude_boundary: bool,
+        #[arg(long, default_value = "experiments/h1_motion_layers/config.toml")]
+        config: PathBuf,
+    },
+    /// H1 v2 DK/DL: is the flow sigma miscalibrated where the flow gradient is large?
+    H1V2SigmaCalib {
+        #[arg(long, default_value = "h1-a")]
+        scenario: String,
+        #[arg(long, default_value = "11")]
+        seed: u64,
+        #[arg(long, default_value = "false", action = clap::ArgAction::Set)]
+        corrected: bool,
+        #[arg(long, default_value = "experiments/h1_motion_layers/config.toml")]
+        config: PathBuf,
+    },
+    /// H1 diagnostic CR: does the flow field inside bodies carry looming or rotation at all?
+    H1OwlCheck {
+        #[arg(long, default_value = "11")]
+        seed: u64,
+        #[arg(long, default_value = "experiments/h1_motion_layers/config.toml")]
+        config: PathBuf,
+    },
+    /// H1 diagnostic BO: boundary-to-texture gradient ratio per scenario.
+    H1EdgeRatio {
+        #[arg(long, default_value = "11")]
+        seed: u64,
+        #[arg(long, default_value = "experiments/h1_motion_layers/config.toml")]
+        config: PathBuf,
+    },
+    /// H1 diagnostic AG/AI: observation model and boundary behaviour per condition.
+    H1ObsStats {
+        #[arg(long, default_value = "h1-a")]
+        scenario: String,
+        #[arg(long, default_value = "11")]
+        seed: u64,
+        #[arg(long, default_value = "experiments/h1_motion_layers/config.toml")]
+        config: PathBuf,
+    },
+    /// H1 rig validation: integer, analytic and bilinear translation pairs.
+    H1RigCheck {
+        #[arg(long, default_value = "11")]
+        seed: u64,
+        #[arg(long, default_value = "experiments/h1_motion_layers/config.toml")]
+        config: PathBuf,
+    },
+    /// H1 diagnostic H: tracker magnitude sweep on synthetic translations.
+    H1SynthSweep {
+        #[arg(long, default_value = "11")]
+        seed: u64,
+        #[arg(long, default_value = "experiments/h1_motion_layers/config.toml")]
+        config: PathBuf,
+        /// Override the flow estimator's per-level iteration count (diagnostic).
+        #[arg(long)]
+        iterations: Option<u32>,
     },
     /// H1 experiment: every scenario, both flow conditions, both splits.
     H1Benchmark {
@@ -1094,8 +1216,28 @@ fn main() -> Result<()> {
             split,
             config,
             output,
+            merge_tol,
+            stage_b,
+            stage_b_motion,
+            spatial,
+            lambda_spatial,
+            no_trajectories,
+            traj_consistency,
         } => {
-            let cfg = issue1::experiments::h1::load_config(&config)?;
+            let mut cfg = issue1::experiments::h1::load_config(&config)?;
+            if let Some(t) = merge_tol {
+                cfg.mode_merge_tolerance_px = t;
+            }
+            cfg.stage_b_threshold = stage_b;
+            cfg.stage_b_motion = stage_b_motion;
+            cfg.use_spatial = spatial;
+            if let Some(l) = lambda_spatial {
+                cfg.lambda_spatial = l;
+            }
+            if no_trajectories {
+                cfg.use_trajectories = false;
+            }
+            cfg.trajectory_consistency = traj_consistency;
             let sc = issue1::experiments::h1::scenarios::Scenario::parse(&scenario)
                 .ok_or_else(|| anyhow::anyhow!("unknown H1 scenario {scenario}"))?;
             let seeds = if !seed.is_empty() {
@@ -1137,6 +1279,362 @@ fn main() -> Result<()> {
                 .ok_or_else(|| anyhow::anyhow!("unknown H1 scenario {scenario}"))?;
             let rep = issue1::experiments::h1::flow_diagnostic::separation(sc, seed, &cfg);
             println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::H1MotionCheck {
+            scenario,
+            seed,
+            config,
+        } => {
+            let cfg = issue1::experiments::h1::load_config(&config)?;
+            let sc = issue1::experiments::h1::scenarios::Scenario::parse(&scenario)
+                .ok_or_else(|| anyhow::anyhow!("unknown H1 scenario {scenario}"))?;
+            let rep = issue1::experiments::h1::flow_diagnostic::motion_check(sc, seed, &cfg);
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::H1Calibration {
+            scenario,
+            seed,
+            config,
+        } => {
+            let cfg = issue1::experiments::h1::load_config(&config)?;
+            let sc = issue1::experiments::h1::scenarios::Scenario::parse(&scenario)
+                .ok_or_else(|| anyhow::anyhow!("unknown H1 scenario {scenario}"))?;
+            let rep =
+                issue1::experiments::h1::flow_diagnostic::uncertainty_calibration(sc, seed, &cfg);
+            println!("{}", serde_json::to_string_pretty(&rep)?);
+        }
+        Command::H1V2Clusters {
+            scenario,
+            flow,
+            seed,
+            max_clusters,
+            rotation,
+            support,
+            step,
+            init,
+            nu,
+            sigma_corrected,
+            exclude_boundary,
+            config,
+        } => {
+            use issue1::experiments::h1::v2;
+            let cfg = issue1::experiments::h1::load_config(&config)?;
+            let sc = issue1::experiments::h1::scenarios::Scenario::parse(&scenario)
+                .ok_or_else(|| anyhow::anyhow!("unknown H1 scenario {scenario}"))?;
+            let scene = issue1::experiments::h1::scenarios::render(sc, seed, &cfg);
+            let last = scene.frames.len().saturating_sub(2);
+            let f = if flow == "oracle" {
+                scene.truth[last].true_flow.clone()
+            } else {
+                issue1::experiments::h1::flow_observations::estimate_flow(
+                    &scene.frames[last],
+                    &scene.frames[last + 1],
+                    &cfg,
+                )
+            };
+            let mut particles = v2::particles_from_flow_with(&f, &cfg, step, sigma_corrected);
+            if support == "body" {
+                let oid = &scene.truth[last].object_id;
+                particles.retain(|p| {
+                    let (px, py) = (p.x as usize, p.y as usize);
+                    px < cfg.width && oid.get(py * cfg.width + px).copied().unwrap_or(0) != 0
+                });
+            }
+            if exclude_boundary {
+                let oid = &scene.truth[last].object_id;
+                particles.retain(|p| {
+                    !v2::is_boundary(oid, cfg.width, cfg.height, p.x as usize, p.y as usize)
+                });
+            }
+            let chi2 = cfg.boundary_chi2;
+            let s_floor = cfg.sigma0_px.max(0.5);
+            println!(
+                "scenario={} flow={} seed={} support={} rotation={} init={} step={} sigma_corrected={} n={} chi2={}",
+                sc.id(),
+                flow,
+                seed,
+                support,
+                rotation,
+                init,
+                step,
+                sigma_corrected,
+                particles.len(),
+                chi2
+            );
+            let run = |k: usize, nu: f64| {
+                v2::fit_clusters(&particles, k, 40, rotation, chi2, s_floor, &init, nu)
+            };
+            // Tail parameter: profiled jointly with the cluster count. For each k the Student-t
+            // tail is estimated by maximising the normalised likelihood; BIC then selects k. The
+            // per-k estimate is reported, so a tail that drifts with k is visible.
+            let (reports, nu_by_k) = if nu == "auto" {
+                let mut reps = Vec::new();
+                let mut nus = Vec::new();
+                for k in 1..=max_clusters {
+                    let prof = v2::profile_nu(
+                        &particles, k, 40, rotation, chi2, s_floor, &init,
+                    );
+                    let bestp = prof
+                        .iter()
+                        .max_by(|x, y| {
+                            x.loglik
+                                .partial_cmp(&y.loglik)
+                                .unwrap_or(std::cmp::Ordering::Equal)
+                        })
+                        .cloned()
+                        .unwrap();
+                    let fit = run(k, bestp.nu);
+                    nus.push(bestp.nu);
+                    println!(
+                        "profile k={} nu_hat={} loglik={:.2} bic={:.1}",
+                        k, bestp.nu, bestp.loglik, bestp.bic
+                    );
+                    reps.push(v2::ClusterReport {
+                        k,
+                        loglik: fit.loglik,
+                        bic: v2::bic(fit.loglik, k, particles.len()),
+                        clusters: fit.clusters,
+                    });
+                }
+                (reps, Some(nus))
+            } else {
+                let nu_fixed = if nu == "gauss" {
+                    1e6
+                } else {
+                    nu.parse::<f64>()?
+                };
+                let reps = v2::sweep(
+                    &particles,
+                    max_clusters,
+                    40,
+                    rotation,
+                    chi2,
+                    s_floor,
+                    &init,
+                    nu_fixed,
+                );
+                (reps, None)
+            };
+            for r in &reports {
+                println!("k={} bic={:.1} loglik={:.2}", r.k, r.bic, r.loglik);
+                let fit = run(r.k, nu_by_k.as_ref().map(|v| v[r.k - 1]).unwrap_or(1e6));
+                let diam = v2::cluster_diameter(&fit, &particles);
+                let bf = v2::boundary_fraction(
+                    &particles,
+                    &scene.truth[last].object_id,
+                    cfg.width,
+                    cfg.height,
+                    &fit,
+                    r.k,
+                );
+                for (ci, c) in r.clusters.iter().enumerate() {
+                    let idx: Vec<usize> = (0..particles.len()).filter(|i| fit.assign[*i] == ci).collect();
+                    let rd = v2::rotation_diagnostics(&particles, &idx, c, step as f64);
+                    println!(
+                        "  c{} t=({:.3},{:.3}) theta={:.6} stat={:.3} acc={} mu=({:.1},{:.1}) s={:.2} diam={:.1} n={} xi={:.1} n_eff={:.1} T_eff={:.3} bf={:.3}",
+                        ci,
+                        c.t[0],
+                        c.t[1],
+                        c.theta_dot,
+                        c.rotation_statistic,
+                        c.rotation_accepted,
+                        c.mu[0],
+                        c.mu[1],
+                        c.s,
+                        diam.get(ci).copied().unwrap_or(0.0),
+                        c.members,
+                        rd.xi,
+                        rd.n_eff,
+                        rd.t_eff,
+                        bf.get(ci).copied().unwrap_or(0.0)
+                    );
+                }
+            }
+            let best = reports
+                .iter()
+                .min_by(|a, b| a.bic.partial_cmp(&b.bic).unwrap_or(std::cmp::Ordering::Equal))
+                .map(|r| r.k)
+                .unwrap_or(1);
+            let nu_hat = nu_by_k
+                .as_ref()
+                .map(|v| v[best - 1])
+                .unwrap_or_else(|| if nu == "gauss" { 1e6 } else { nu.parse().unwrap_or(1e6) });
+            println!("best_k={} nu={}", best, nu_hat);
+            let fit = run(best, nu_hat);
+            let comp = v2::composition(
+                &particles,
+                &scene.truth[last].object_id,
+                cfg.width,
+                &fit,
+                best,
+            );
+            let bf = v2::boundary_fraction(
+                &particles,
+                &scene.truth[last].object_id,
+                cfg.width,
+                cfg.height,
+                &fit,
+                best,
+            );
+            for (ci, row) in comp.per_cluster.iter().enumerate() {
+                let parts: Vec<String> =
+                    row.iter().map(|(o, n)| format!("obj{}={}", o, n)).collect();
+                println!(
+                    "  comp c{}: {} boundary_fraction={:.3}",
+                    ci,
+                    parts.join(" "),
+                    bf.get(ci).copied().unwrap_or(0.0)
+                );
+            }
+            for (obj, row) in &comp.per_object {
+                let parts: Vec<String> = row
+                    .iter()
+                    .enumerate()
+                    .filter(|(_, v)| **v > 0.0)
+                    .map(|(c, v)| format!("c{}={:.3}", c, v))
+                    .collect();
+                println!("  obj{} -> {}", obj, parts.join(" "));
+            }
+            // Derived size floor: the tracker's finest-level support window, 2 * window_radius + 1.
+            // A cluster whose whole diameter fits inside one support window has no independent
+            // motion measurement, so it cannot be a unit distinct from its surroundings.
+            let min_diam = 2.0 * 3.0 + 1.0;
+            let (pruned, merged) = v2::merge_below(
+                fit.clone(),
+                &particles,
+                min_diam,
+                rotation,
+                chi2,
+                s_floor,
+                nu_hat,
+            );
+            println!(
+                "size_floor={:.1} merged_clusters={:?} k_after={}",
+                min_diam,
+                merged,
+                pruned.clusters.len()
+            );
+            if !merged.is_empty() {
+                let comp2 = v2::composition(
+                    &particles,
+                    &scene.truth[last].object_id,
+                    cfg.width,
+                    &pruned,
+                    pruned.clusters.len(),
+                );
+                for (obj, row) in &comp2.per_object {
+                    let parts: Vec<String> = row
+                        .iter()
+                        .enumerate()
+                        .filter(|(_, v)| **v > 0.0)
+                        .map(|(c, v)| format!("c{}={:.3}", c, v))
+                        .collect();
+                    println!("  pruned obj{} -> {}", obj, parts.join(" "));
+                }
+            }
+        }
+        Command::H1V2SigmaCalib {
+            scenario,
+            seed,
+            corrected,
+            config,
+        } => {
+            use issue1::experiments::h1::v2;
+            let cfg = issue1::experiments::h1::load_config(&config)?;
+            let sc = issue1::experiments::h1::scenarios::Scenario::parse(&scenario)
+                .ok_or_else(|| anyhow::anyhow!("unknown H1 scenario {scenario}"))?;
+            let grad_edges = [0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1.0, 2.0, 5.0];
+            let dist_edges = [1.0, 2.0, 3.0, 5.0, 8.0, 12.0, 20.0];
+            let (by_grad, by_dist) =
+                v2::calib::run(sc, seed, &cfg, &grad_edges, &dist_edges, corrected);
+            println!(
+                "scenario={} seed={} corrected={} residual=Euclidean vs truth, sigma=field sigma",
+                sc.id(),
+                seed,
+                corrected
+            );
+            println!("-- by flow gradient magnitude (px/frame per px) --");
+            println!("{:>14} {:>6} {:>8} {:>8} {:>8} {:>7} {:>7}", "bin", "n", "err_p50", "err_p90", "sig_p50", "sig/err", "w1sig");
+            for b in &by_grad {
+                println!(
+                    "{:>14} {:>6} {:>8.3} {:>8.3} {:>8.3} {:>7.2} {:>7.3}",
+                    format!("[{:.2},{:.2})", b.lo, b.hi.min(99.0)),
+                    b.n,
+                    b.err_p50,
+                    b.err_p90,
+                    b.sigma_p50,
+                    b.ratio_sigma_over_error,
+                    b.within_one_sigma
+                );
+            }
+            println!("-- by distance to nearest object boundary (px) --");
+            println!("{:>14} {:>6} {:>8} {:>8} {:>8} {:>7} {:>7}", "bin", "n", "err_p50", "err_p90", "sig_p50", "sig/err", "w1sig");
+            for b in &by_dist {
+                println!(
+                    "{:>14} {:>6} {:>8.3} {:>8.3} {:>8.3} {:>7.2} {:>7.3}",
+                    format!("[{:.0},{:.0})", b.lo, b.hi.min(999.0)),
+                    b.n,
+                    b.err_p50,
+                    b.err_p90,
+                    b.sigma_p50,
+                    b.ratio_sigma_over_error,
+                    b.within_one_sigma
+                );
+            }
+        }
+        Command::H1OwlCheck { seed, config } => {
+            let cfg = issue1::experiments::h1::load_config(&config)?;
+            let mut rows = Vec::new();
+            for sc in [
+                issue1::experiments::h1::scenarios::Scenario::H1A,
+                issue1::experiments::h1::scenarios::Scenario::H1D2,
+            ] {
+                for cond in ["oracle", "estimated"] {
+                    rows.push(issue1::experiments::h1::flow_diagnostic::owl_check(
+                        sc, seed, &cfg, cond,
+                    ));
+                }
+            }
+            println!("{}", serde_json::to_string_pretty(&rows)?);
+        }
+        Command::H1EdgeRatio { seed, config } => {
+            let cfg = issue1::experiments::h1::load_config(&config)?;
+            let mut rows = Vec::new();
+            for sc in issue1::experiments::h1::scenarios::Scenario::all() {
+                rows.push(issue1::experiments::h1::regions::edge_ratio(sc, seed, &cfg));
+            }
+            println!("{}", serde_json::to_string_pretty(&rows)?);
+        }
+        Command::H1ObsStats {
+            scenario,
+            seed,
+            config,
+        } => {
+            let cfg = issue1::experiments::h1::load_config(&config)?;
+            let sc = issue1::experiments::h1::scenarios::Scenario::parse(&scenario)
+                .ok_or_else(|| anyhow::anyhow!("unknown H1 scenario {scenario}"))?;
+            let mut rows = Vec::new();
+            for cond in ["oracle", "estimated"] {
+                rows.push(issue1::experiments::h1::flow_diagnostic::obs_stats(
+                    sc, seed, &cfg, cond,
+                ));
+            }
+            println!("{}", serde_json::to_string_pretty(&rows)?);
+        }
+        Command::H1RigCheck { seed, config } => {
+            let cfg = issue1::experiments::h1::load_config(&config)?;
+            let rows = issue1::experiments::h1::rig_check::run(seed, &cfg);
+            println!("{}", serde_json::to_string_pretty(&rows)?);
+        }
+        Command::H1SynthSweep {
+            seed,
+            config,
+            iterations,
+        } => {
+            let mut cfg = issue1::experiments::h1::load_config(&config)?;
+            cfg.flow_iterations_override = iterations;
+            let rows = issue1::experiments::h1::flow_diagnostic::synth_sweep(seed, &cfg);
+            println!("{}", serde_json::to_string_pretty(&rows)?);
         }
         Command::H1Benchmark {
             config,

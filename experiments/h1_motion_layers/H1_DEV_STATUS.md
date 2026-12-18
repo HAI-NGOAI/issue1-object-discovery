@@ -658,3 +658,512 @@ it does not produce a second motion on the scenes that need one. The estimate of
 ratio under it is about 3.01 / (sqrt(2) * 2.1) ≈ 1.0, i.e. right at the boundary, but that is an
 arithmetic estimate from the within-cluster spread and not a measurement of the new sigma field, so
 it is not reported as a result.
+
+## P4: separation metric rebuilt, and it exposed that the flow estimator recovers about a tenth of the motion
+
+The old `separation()` forced exactly two clusters on the inference flow field, so on a one-motion
+scene it split noise in half. It is replaced: modes come from the evaluator's ground truth, each
+mode reports its mean flow, its own standard deviation and its mean reported uncertainty, every pair
+reports its separation against both, and the inference side reports a BIC-selected Gaussian-mixture
+cluster count over the flow vectors with no forced k.
+
+The first thing the rebuilt metric shows is not about layers at all:
+
+| scenario | true body velocity | mean estimated flow inside the body | ratio |
+|---|---|---|---|
+| H1-A | [1.6, 0.4] | [0.17, 0.08] | 0.11 |
+| H1-B1 | [1.2, 0.0] | [0.37, 0.02] | 0.31 |
+| H1-D1 | [-1.0, 0.0] | [-0.25, 0.00] | 0.25 |
+| H1-C | [0.8, 0.0] | [0.13, -0.01] | 0.16 |
+
+**The flow estimator recovers between a tenth and a third of the rendered motion.** With that little
+motion in the field, no layer criterion can separate a body from a static background, and the
+single-component answers on B1, B2, C, D1 and E are the only honest outcome. Every measurement made
+this afternoon downstream of the flow - mode counts, coverage, pair F1, the sigma constructions -
+sits on top of a motion estimate that is 70-90% missing.
+
+The object also covers 2080 of 19200 pixels in H1-A, so the body is 11% of the frame and the
+background 89%: the component that wins on mass is the background, as predicted, and the missing
+moving layer is masked by it.
+
+## Renderer honesty and tracker sanity: the renderer is honest, the tracker works on a synthetic translation, and it fails on the rendered scenes
+
+`h1-motion-check` measures three things with no layer code involved: the displacement of the body's
+own mask between frames, the tracker's recovery on a synthetic bilinear translation of frame 0 by
+the declared velocity, and the tracker's flow inside the body on the real frame pair.
+
+| scenario | mask displacement | declared velocity | tracker on synthetic translation | tracker on the real pair (mean) | tracker on the real pair (median) | body pixels | with confidence |
+|---|---|---|---|---|---|---|---|
+| H1-A | [1.64, 0.36] | [1.60, 0.40] | [1.58, 0.34] | [0.17, 0.08] | [0.00, 0.02] | 2080 | 2080 |
+| H1-B1 | [1.21, 0.00] | [1.20, 0.00] | [1.20, -0.02] | [0.37, 0.02] | [0.04, 0.00] | 1816 | 1816 |
+
+1. **The renderer is honest.** The body mask moves 1.64 px where the truth declares 1.60 px, and
+   1.21 where it declares 1.20. The declared velocity is the rendered velocity.
+2. **The tracker is not broken.** Given a pure bilinear translation of frame 0 by the declared
+   velocity it recovers 1.58 px against 1.60, and 1.20 against 1.20.
+3. **The tracker fails on the rendered scenes.** On the real frame pair it returns a mean of 0.17 px
+   and a median of 0.00 px inside the body, with every body pixel carrying non-zero confidence.
+
+So the missing motion is neither a rendering lie nor a broken estimator. The estimator recovers the
+motion when the only change is translation and loses almost all of it when the change comes from the
+rendered scene, which points at the scene content - texture, aliasing, aperture - or at the
+tracker's parameters on that content. The median of 0.00 against a mean of 0.17 says most body
+pixels get zero flow and a small tail carries what little motion is found.
+
+The earlier statement "the flow estimator recovers a tenth of the motion" is withdrawn in that
+form: the estimator recovers 0.99 of the motion on a synthetic translation and 0.11 on the rendered
+scene, so the defect is in the scene-tracker interaction, not in the estimator's ability to track.
+
+## Stage 0 verification on fixed scenes, with the criterion instrumented
+
+Dev seed 11. Per-M log-likelihood, BIC and coherence penalty from the selection loop, and the
+selected M. The whole-frame reference is 2 for A, B1, B2, D1, E; 4 for C; 3 for D2.
+
+| scenario | flow | ll(M=1) | ll(M=2) | ll(M=3) | ll(M=4) | BIC best | selected M | reference |
+|---|---|---|---|---|---|---|---|---|
+| H1-A | oracle | 395.271 | **432.568** | 432.568 | 432.568 | M=2 | **2** | 2 |
+| H1-A | estimated | -3958.554 | -3958.554 | -3958.554 | -3958.554 | M=1 | 1 | 2 |
+| H1-B1 | oracle | 1029.195 | 1029.195 | 1029.195 | 1029.195 | M=1 | 1 | 2 |
+| H1-B1 | estimated | -3631.023 | -3631.023 | -3631.023 | -3631.023 | M=1 | 1 | 2 |
+| H1-B2 | oracle | 1128.455 | 1128.455 | 1128.455 | 1128.455 | M=1 | 1 | 2 |
+| H1-B2 | estimated | -3519.370 | -3519.370 | -3519.370 | -3519.370 | M=1 | 1 | 2 |
+| H1-C | oracle | 670.184 | 670.184 | 670.184 | 670.184 | M=1 | 1 | 4 |
+| H1-C | estimated | -3416.602 | -3416.602 | -3416.602 | -3416.602 | M=1 | 1 | 4 |
+| H1-D1 | oracle | 1087.632 | 1087.632 | 1087.632 | 1087.632 | M=1 | 1 | 2 |
+| H1-D1 | estimated | -3118.173 | -3118.173 | -3118.173 | -3118.173 | M=1 | 1 | 2 |
+| H1-D2 | oracle | 432.580 | **559.148** | 559.149 | 567.495 | M=2 | **2** | 3 |
+| H1-D2 | estimated | -3879.620 | -3879.620 | -3879.620 | - | M=1 | 1 | 3 |
+| H1-E | oracle | 1392.482 | 1392.482 | 1392.482 | 1392.482 | M=1 | 1 | 2 |
+| H1-E | estimated | -3474.874 | -3474.874 | -3474.874 | -3474.874 | M=1 | 1 | 2 |
+
+### Which of the two explanations it is: (ii), the fit is not better, not (i) mis-ranking
+
+The likelihood is **identical across M** in twelve of the fourteen runs. Where a higher-M fit is
+genuinely better the criterion finds it: H1-A oracle gains 37.3 at M=2 and H1-D2 oracle gains 126.6
+at M=2, and both select M=2. So the penalty is not flipping a better fit - there is no better fit to
+flip. The EM converges to the same solution at every M, which is a duplicate, and the penalty then
+correctly prefers one component.
+
+Confirmed directly in the fitted parameters: on H1-A oracle the M=2 fit keeps two distinct
+components (u-translation 2.229 with support 485.7 against 0.200 with support 4175.3), while on
+H1-B1 oracle the selected fit is a single component with support 4661 - every observation.
+
+### The pattern in the separations
+
+The scenarios that separate are the ones whose body moves furthest from the static background: H1-A
+at 1.6 px and H1-D2 at 0.6 and 2.0 px. The scenarios that collapse are H1-B1 at 1.2 px, H1-B2 at
+1.0 px, H1-D1 at 1.0 px, H1-E at 0.6 px, and H1-C whose parts move 0.8 px with ±1.1 px in v. That is
+consistent with the observation variance still being large relative to a ~1 px motion, and it is the
+thing the ground-truth-seeded fit has to settle: whether the EM cannot reach the two-component
+optimum, or whether that optimum does not exist at this scale.
+
+## D: is the observation uncertainty inflated? Measured against the truth field, fixed scenes
+
+Estimated condition, dev seed 11, every pixel the estimator reports confidence for. Error is
+`||v_hat - v_true||`; sigma is the variance the observation actually carries,
+`sqrt(sigma0^2 + kappa*fb^2)`.
+
+| scenario | error median | error mean | error p90 | sigma median | sigma / error | within 1 sigma | body error median | body sigma median | body sigma / error |
+|---|---|---|---|---|---|---|---|---|---|
+| H1-A | 1.405 | 1.580 | 2.832 | 1.833 | **1.26** | 0.647 | 0.708 | 0.946 | 1.27 |
+| H1-B1 | 1.254 | 1.473 | 2.786 | 1.745 | **1.32** | 0.681 | 0.389 | 0.890 | 1.83 |
+| H1-B2 | 1.223 | 1.543 | 3.145 | 1.828 | **1.29** | 0.675 | 0.328 | 1.084 | 2.18 |
+| H1-C | 1.256 | 1.536 | 3.044 | 1.653 | **1.24** | 0.649 | 0.629 | 0.987 | 1.64 |
+| H1-D1 | 1.132 | 1.283 | 2.547 | 1.617 | **1.41** | 0.707 | 0.039 | 0.586 | 13.45 |
+| H1-D2 | 1.248 | 1.399 | 2.605 | 1.648 | **1.32** | 0.682 | 0.135 | 0.624 | 2.78 |
+| H1-E | 1.268 | 1.594 | 3.251 | 1.769 | **1.22** | 0.652 | 0.566 | 0.716 | 1.13 |
+
+### The answer to the dichotomy: the sigma is honest, not inflated 3-5x
+
+Across every scenario the reported sigma is 1.22 to 1.41 times the measured mean error, and 65-71%
+of points fall within one sigma against the 63% a correctly calibrated 2D Gaussian would give. The
+uncertainty is **not** the 3-5x inflation that would have made this a calibration defect. It is
+essentially calibrated, slightly conservative.
+
+The consequence is a scenario-design finding: the estimator's median error is 1.13-1.41 px, and the
+motions H1 asks the model to separate are 0.6 to 1.4 px apart. **H1's scenarios test separations at
+or below the estimator's own resolution.** A model that declines to split a 1.0 px difference while
+carrying 1.3 px of per-point error is behaving correctly.
+
+### Inside bodies the sigma is the other way round
+
+Restricted to body pixels the measured error is much smaller - 0.04 to 0.71 px median - while the
+reported sigma stays at 0.59-1.08 px. Inside a body the sigma is 1.1 to 13.4 times the actual error,
+i.e. over-conservative, and it is that over-conservatism that hides a body from the static
+background: the two differ by the body's motion (0.6-1.6 px) while the sigma inside the body is
+0.6-1.1 px, so the separation sits at about one sigma.
+
+This also corrects the earlier Q3 reading. Q3 measured median r = 4.17 inside the body, i.e. sigma
+too small there; that was measured before the scene fix, when the flow inside a body was ~0 and the
+error was therefore the full 1.6 px of motion. After the fix the body error is small and the sigma
+is too large.
+
+## H: the tracker's magnitude dependence, on synthetic translations only
+
+Frame 0 translated by exactly the applied displacement with bilinear interpolation, then tracked.
+No scene content in the pair, no ground truth in the estimator, no layer code.
+
+| applied | recovered (mean) | ratio | direction |
+|---|---|---|---|
+| [1.6, 0.0] | [1.67, 0.10] | 1.044 | horizontal |
+| [0.0, 1.6] | [0.11, 1.66] | 1.042 | vertical |
+| [1.13, 1.13] | [1.26, 1.24] | 1.107 | diagonal |
+| [2.5, 0.0] | [2.54, 0.06] | 1.014 | horizontal |
+| [0.0, 2.5] | [0.07, 2.54] | 1.017 | vertical |
+| [1.77, 1.77] | [1.89, 1.87] | 1.064 | diagonal |
+| [4.0, 0.0] | [3.58, 0.00] | 0.895 | horizontal |
+| [0.0, 4.0] | [0.04, 3.87] | 0.968 | vertical |
+| [2.83, 2.83] | [2.69, 2.86] | 0.982 | diagonal |
+| [6.0, 0.0] | [3.74, 0.74] | **0.635** | horizontal |
+| [0.0, 6.0] | [0.43, 4.01] | **0.673** | vertical |
+| [4.24, 4.24] | [4.16, 3.98] | 0.959 | diagonal |
+
+The tracker is accurate to within 1-10% up to about 4 px per axis and falls to 0.64-0.67 at 6 px per
+axis. The diagonal cases recover well even at 6 px because each axis carries only 4.24 px.
+
+## I: the cause, read from the code
+
+`src/vision/optical_flow.rs`, the coarse-to-fine loop:
+
+```rust
+for lvl in (0..nlevels).rev() {
+    ...
+    let (g, eig) = lk_refine_level(..., guess, cfg)?;
+    guess = g;          // <-- not scaled by the level ratio
+    ...
+}
+```
+
+The displacement returned at level `lvl` is expressed in that level's pixels. Seeding level `lvl-1`
+requires it to be multiplied by the level ratio, `guess = (g.0 * 2.0, g.1 * 2.0)` for a factor-2
+pyramid. As written the guess is carried across levels unscaled, so the coarse estimate is discarded
+at every level and each finer level restarts from a value that is too small by `2^lvl`. That
+produces exactly the measured signature: small motion is fine because the finest level can still
+converge from near zero, large motion shrinks toward zero, and the shrink grows with magnitude.
+
+This is a correctness defect in shared code, not a default that needs tuning. It is reported here
+and **not fixed**, pending a decision, because `src/vision/optical_flow.rs` is also on the production
+path and the instruction is that production is only touched when the same test shows the defect
+there. The test that shows it is `h1-synth-sweep`, and it does not depend on any H1 scene.
+
+## K/L/M: the level-scaling fix, measured
+
+`src/vision/optical_flow.rs` now carries the coarse estimate between levels in that level's pixels,
+scaled by the actual ratio between consecutive level widths (exactly 2 for this box-downsampled
+pyramid, computed from the level sizes rather than hardcoded). One code path, no H1 flag.
+
+### Synthetic sweep before and after
+
+| applied | before (ratio) | after (ratio) |
+|---|---|---|
+| [1.6, 0.0] | 1.044 | **1.336** |
+| [0.0, 1.6] | 1.042 | **1.401** |
+| [1.13, 1.13] | 1.107 | **2.316** |
+| [2.5, 0.0] | 1.014 | 1.014 |
+| [0.0, 2.5] | 1.017 | 1.017 |
+| [1.77, 1.77] | 1.064 | **1.832** |
+| [4.0, 0.0] | 0.895 | **1.000** |
+| [0.0, 4.0] | 0.968 | **1.000** |
+| [2.83, 2.83] | 0.982 | **1.581** |
+| [6.0, 0.0] | 0.635 | **1.000** |
+| [0.0, 6.0] | 0.673 | **1.000** |
+| [4.24, 4.24] | 0.959 | **1.380** |
+
+The fix does what it was meant to do on the case it was diagnosed from: the large axis-aligned
+motions that were losing 35% now recover exactly (1.000 at 4 px and at 6 px). It also introduces an
+**overshoot** that was not there before: small motion now recovers 1.34-1.40 of the applied value,
+and diagonal motion recovers 1.38 to 2.32 of it. So the magnitude deficit is fixed and a new
+over-estimate appears at small displacements and in the diagonal direction. That is reported as it
+measures; the fix is not tuned further.
+
+### Test suite
+
+227 pass, 0 fail, 2 ignored (both documented). No test encoded the old behaviour, so nothing had to
+be updated.
+
+### H1 v2 table on the fixed flow
+
+| scenario | flow | modes | before the fix | coverage | pair F1 | object precision | object recall |
+|---|---|---|---|---|---|---|---|
+| H1-A | oracle | 3 | 3 | 0.47 | 0.54 | 0.47 | 0.47 |
+| H1-A | estimated | 1 | 1 | 1.00 | 1.00 | 0.11 | 1.00 |
+| H1-B1 | oracle | 2 | 2 | 0.53 | 0.59 | 0.40 | 0.53 |
+| H1-B1 | estimated | 1 | 1 | 1.00 | 0.67 | 0.05 | 1.00 |
+| H1-C | oracle | 2 | 2 | 0.71 | 0.75 | 0.65 | 0.71 |
+| H1-C | estimated | **3** | 1 | **0.43** | **0.53** | **0.53** | **0.43** |
+| H1-D2 | oracle | 3 | 3 | 0.43 | 0.47 | 0.73 | 0.43 |
+| H1-D2 | estimated | 1 | 1 | 1.00 | 0.67 | 0.07 | 1.00 |
+
+One run changed: H1-C estimated went from 1 component covering the frame at object precision 0.21
+to 3 components at coverage 0.43, pair F1 0.53 and object precision 0.53. Every other estimated run
+still collapses to one component, and every oracle number is unchanged.
+
+## O/P: anti-aliased pyramid and a conditioning gate, both measured and both reverted
+
+Two remedies for the small-motion overshoot were built and measured against the plain scaling fix.
+
+**O, anti-aliased pyramid** (separable binomial 5-tap `[1 4 6 4 1]/16` before each decimation, in
+`image_ops::downsample_binomial_gray`):
+
+| applied | scaling fix only | + anti-aliased pyramid |
+|---|---|---|
+| [1.6, 0.0] | 1.336 | 1.729 |
+| [0.0, 1.6] | 1.401 | 1.700 |
+| [1.13, 1.13] | 2.316 | 2.540 |
+| [2.5, 0.0] | 1.014 | 1.015 |
+| [4.0, 0.0] | 1.000 | 1.000 |
+| [6.0, 0.0] | 1.000 | 1.000 |
+| [4.24, 4.24] | 1.380 | 1.392 |
+
+**P, conditioning gate** (suppress the inter-level seed when the coarse level's minimum eigenvalue
+falls below 0.25 of the best seen at a coarser level, carrying the previous guess instead), on top
+of O:
+
+| applied | scaling fix only | + gate |
+|---|---|---|
+| [1.6, 0.0] | 1.336 | 1.526 |
+| [1.13, 1.13] | 2.316 | 2.086 |
+| [4.0, 0.0] | 1.000 | 0.915 |
+| [6.0, 0.0] | 1.000 | 0.897 |
+| [4.24, 4.24] | 1.380 | 1.174 |
+
+Neither helped. Anti-aliasing made the small-motion overshoot worse (1.34 -> 1.73) while leaving the
+large-motion cases exact; the gate reduced the diagonal overshoot slightly and broke the
+large-motion recovery it was not supposed to touch (1.000 -> 0.915 and 0.897). Both are reverted and
+the tree keeps the scaling fix alone, which is the best measured configuration:
+
+    [1.6,0] 1.336 | [0,1.6] 1.401 | [1.13,1.13] 2.316
+    [2.5,0] 1.014 | [0,2.5] 1.017 | [1.77,1.77] 1.832
+    [4.0,0] 1.000 | [0,4.0] 1.000 | [2.83,2.83] 1.581
+    [6.0,0] 1.000 | [0,6.0] 1.000 | [4.24,4.24] 1.380
+
+Residual pattern, reported rather than tuned away: axis-aligned recovery is exact at 4 and 6 px and
+within 1.4% at 2.5 px, and over-recovers by 34-40% at 1.6 px; diagonal recovery over-recovers at
+every magnitude, from 2.32 at 1.13 px per axis down to 1.38 at 4.24 px per axis. The overshoot is a
+function of the per-axis magnitude, largest where the coarse displacement is smallest.
+
+## R: are the Issue 1 verdicts affected by the scaling bug?
+
+The Issue 1 scenes render at `platform_velocity_px_per_frame = [1.7, 0.0]` with
+`independent_jitter_px = 0.0` (configs/default.toml, and the same value in every split config). That
+is 1.7 px per frame on one axis, and the pre-fix sweep recovered 1.044 at 1.6 px and 1.014 at
+2.5 px. **So the Issue 1 verdicts were computed on flow that was accurate to within about 5%, not on
+flow with a 35% deficit**, and they are not marked for re-run on account of this bug. The deficit
+only bites above roughly 4 px per axis, which the Issue 1 scenes never reach.
+
+## Gap noted, not fixed
+
+There is no flow-level production benchmark in this tree, so a change to shared flow code cannot be
+checked against production numbers. That is a gap in the project's instrumentation, not evidence
+that production is unaffected.
+
+---
+
+# Config audit (BF): every H1Config field, whether it reaches a computation
+
+Audited field by field against `src/experiments/h1/*.rs` and `src/main.rs`. 44 declared fields.
+This is the fourth declared-but-not-implemented defect found in one day, after the scene texture
+coordinates, the pyramid inter-level scaling and the merge tolerance.
+
+## Declared and unread (7)
+
+| field | config.toml value | status |
+|---|---|---|
+| `lambda_spatial` | 1.0 | never read. There is no spatial term in the E-step at all, so the registered spatial regularisation does not exist. |
+| `sigma_intensity` | 0.15 | never read. The intensity channel is not implemented. |
+| `sigma_velocity` | 1.0 | never read. The velocity channel is not implemented. |
+| `lambda_temporal` | 0.5 | never read. The temporal term is not implemented. |
+| `ambiguity_margin` | 0.15 | never read. `support_components.rs` sets `AmbiguityStatus::Resolved` unconditionally in both construction paths, so every pixel is reported resolved and the ambiguity machinery is dead code. |
+| `pair_sample_seed` | 7 | never read. |
+| `pair_sample_max` | 20000 | never read. |
+
+Four of these seven are the multi-channel framework itself: the intensity, velocity, temporal and
+spatial terms are declared, configured, and absent. `ambiguity_margin` being unread is why AP's
+AmbiguitySet has no antecedent anywhere in the code.
+
+## Correction to the status of two fields (CF, item 3)
+
+`lambda_spatial` and `ambiguity_margin` are **not** live in the default configuration:
+
+* `lambda_spatial` is read only inside `if cfg.use_spatial`, and `use_spatial = false` in both
+  config files. It becomes live only when `--spatial` is passed.
+* `ambiguity_margin` is read only in `regions::assign_modes`, which runs only when Stage B is enabled
+  (`--stage-b` or `--stage-b-motion`). On the default path it remains unread and every pixel is still
+  reported `Resolved`.
+
+So of the seven unread fields, five remain unread in every configuration (`sigma_intensity`,
+`sigma_velocity`, `lambda_temporal`, `pair_sample_seed`, `pair_sample_max`) and two are read only on
+a non-default path.
+
+## Read but transformed or overridden (13)
+
+| field | how it reaches the computation |
+|---|---|
+| `covariance_floor` | never used as the variance; always a floor via `.max(cfg.covariance_floor)` in model covariance, the E-step comparison variance and support components |
+| `sigma_inflation` | multiplies the comparison variance by 2.8 in the boundary test and in support components |
+| `n_x_px` | additive in `sigma_delta` (em.rs 199, 829) and a square-root scale in dense confidence (flow_observations.rs 222) |
+| `max_modes` | `.max(1)` |
+| `em_restarts` | `.max(1)` |
+| `block_px`, `block_frames` | `.max(1)` inside the N_eff computation |
+| `min_support_points` | cast to f64 before comparison |
+| `mode_merge_tolerance_px` | overridable by `--merge-tol`; default changed today from 0.0 to 0.001 |
+| `flow_iterations_override` | CLI-only diagnostic, `None` in config |
+| `w_min` | lower clamp on observation weights |
+| `lambda_coherence` | multiplies the coherence penalty added to the BIC score |
+| `bic_margin` | sets `uncertain_modes` only; it does not change which M is selected |
+| `min_component_px`, `coherence_min_px`, `tau_overlap`, `boundary_chi2` | size and test thresholds, used as registered |
+
+Two branches are switched off in config: `use_boundary_test = false` and
+`dedupe_duplicate_modes = false`, so the boundary evidence test and the duplicate dedupe never run.
+
+## Read as declared (16)
+
+`sigma0_px`, `kappa`, `sigma_fb_px`, `lambda_deform`, `em_iterations`, `em_tolerance`,
+`flexible_basis`, `use_trajectories`, `trajectory_step`, `max_displacement_px`, `width`, `height`,
+`frames`, `development_seeds`, `test_seeds`, `dense_confidence_decay_px`,
+`dense_disagreement_scale_px`, `init_from_flow`, `use_boundary_test`.
+
+---
+
+# Stage B, first implementation: status and negative result
+
+Registered at `3aad6ea` (amendment v6) before any Stage B run. Implemented in
+`src/experiments/h1/regions.rs`: Sobel boundary strength, normalised, regions grown by merging
+adjacent pixels while `min(w) < t`, motion assignment applied per region from the summed posterior
+responsibility with `ambiguity_margin` live for the first time.
+
+## Measured, H1-A estimated, dev seed 11
+
+Threshold swept as registered. Two normalisations were tried: the registered one, `w = g/(g+g_med)`
+with `g_med` the per-frame median; and a local variant, `w = g/(g+g_local)` with `g_local` the mean
+gradient in a 15x15 window, because the first collapsed.
+
+Global normalisation, minimum region size 30 px (the registered configuration):
+
+| t | regions | components | units | frame assigned | body object in a unit |
+|---|---|---|---|---|---|
+| 0.5 | 18 | 18 | 18 | 54.8% | no |
+| 0.6 | 2 | 2 | 2 | 88.6% | no |
+| 0.7 | 2 | 2 | 2 | 89.0% | no |
+
+Local normalisation, minimum region size 1 px (so nothing is dropped and the growth itself is
+visible):
+
+| t | regions | components | units | frame assigned | body object in a unit |
+|---|---|---|---|---|---|
+| 0.5 | 3630 | 14 | 13 | 60.9% | no |
+| 0.6 | 160 | 2 | 2 | 88.4% | no |
+| 0.7 | 1 | 1 | 1 | 100% | same unit as the background |
+| 0.8 | 1 | 1 | 1 | 100% | same unit as the background |
+
+## Why it fails
+
+There is no threshold at which the growth both stops at the body's boundary and keeps the body as a
+region. Below it, the body's interior texture fragments into regions smaller than the minimum size
+and they are absorbed; above it, the growth crosses the body's own boundary and the whole frame
+becomes one region. The cause is measurable in the scenes: the body's boundary gradient and the
+gradient inside its own texture are close in magnitude, so a single scalar boundary strength cannot
+tell "this edge separates two surfaces" from "this edge is texture on one surface", whether it is
+normalised against the frame or against a local window.
+
+This is a negative result about the boundary-evidence construction as specified, not about the
+multi-channel framework: a scalar edge strength with a global threshold carries too little
+information on scenes whose surfaces are themselves textured. The next construction worth trying is
+the inverse order: seeds from the motion assignment, with image edges used only to place a boundary
+where the two sides already disagree in motion. That is a different formulation and it is not
+implemented.
+
+## Stage B, second construction (amendment v7): motion proposes, image edges gate
+
+Registered before the run: two adjacent pixels join when they carry the same motion mode **and** the
+pair is not a motion-disagreement edge; a pair is a disagreement edge when the normalised boundary
+strength is at or above its own midpoint (w >= 0.5, the median edge by construction) **and** the
+observed flow difference across it exceeds `sqrt(boundary_chi2)` = 2.45 observation sigmas, the
+registered 95% chi-square boundary threshold expressed as a separation. No new parameter.
+
+Measured, dev seed 11 (regions / components / units / ambiguous regions / units with purity):
+
+| scenario | condition | regions | comps | units | ambiguous | largest units |
+|---|---|---|---|---|---|---|
+| H1-A | oracle | 3 | 3 | 3 | 0 | 16040 p0.96, 2604 p0.53, 556 p1.00 |
+| H1-A | estimated | 3 | 3 | 3 | 0 | 16140 p0.95, 2504 p0.52, 556 p1.00 |
+| H1-B1 | oracle | 5 | 5 | 4 | 0 | 16192 p0.95, 1212 p0.60, 1204 p0.60 |
+| H1-B1 | estimated | 1 | 1 | 1 | 0 | 19200 p0.91 (everything merged) |
+| H1-D2 | oracle | 4 | 4 | 4 | 0 | 15364 p0.94, 1680 p0.60, 1600 p0.55 |
+| H1-D2 | estimated | 4 | 4 | 4 | 0 | 14816 p0.96, 1948 p0.55, 1880 p0.61 |
+
+Body-unit purity is unchanged from the motion-only construction: 0.52-0.61 against 0.51-0.72 before.
+The construction reproduces the motion partition with the same bleed, and on H1-B1 estimated it
+collapses to a single region.
+
+## Why both constructions fail, and what that says
+
+The bleed is not a boundary-placement error. The background pixels inside a body's unit carry the
+body's **mode label** while their own flow is background-like: the flow agrees across their borders,
+so a flow-disagreement test has nothing to cut, and the image edge there is real but the label on
+the wrong side of it is the defect. Region growing cannot repair a labelling error, because the
+evidence it uses (image gradients, flow differences) is consistent on both sides of the mislabelled
+region.
+
+The defect is in the mode assignment, which is exactly the E-step: it has no neighbour potential, so
+a pixel's label depends only on its own flow and the mixture, and where the flow is between two
+modes the assignment is free to be wrong with no spatial cost. That is the term `lambda_spatial`
+declares and which has never been implemented. The next step is therefore not another region
+construction but the neighbour potential itself.
+
+## BO: how hard are these scenes
+
+Mean normalised boundary strength on the body boundary ring, in the body interior at least 3 px from
+any edge, and in the background, dev seed 11:
+
+| scenario | boundary | interior | background | boundary/interior | boundary/background |
+|---|---|---|---|---|---|
+| H1-A | 0.785 | 0.414 | 0.462 | 1.90 | 1.70 |
+| H1-B1 | 0.795 | 0.376 | 0.459 | 2.11 | 1.73 |
+| H1-B2 | 0.765 | 0.233 | 0.463 | 3.28 | 1.65 |
+| H1-C | 0.795 | 0.421 | 0.457 | 1.89 | 1.74 |
+| H1-D1 | 0.794 | 0.391 | 0.457 | 2.03 | 1.74 |
+| H1-D2 | 0.794 | 0.391 | 0.457 | 2.03 | 1.74 |
+| H1-E | 0.780 | 0.427 | 0.461 | 1.82 | 1.69 |
+
+The silhouette stands only about twice the body's own texture in this measure, and about 1.7 times
+the background. **No natural-image reference exists in this tree**, so no comparison against real
+imagery is claimed: the numbers say the renderer's texture is aggressive relative to its
+silhouettes, not that real scenes are easier.
+
+## CF: documentary state audit (gaps recorded, nothing added silently)
+
+Checked: every amendment committed with a timestamp preceding the run it governs; whether the
+verdict names a code path for each claim; whether the unread-field table is complete and current.
+
+**Amendments that exist and precede their runs.** v2 (`2463b8a`, 17:15) precedes the v2 run; v3
+(`f9afbc8`, 18:03:14) precedes the v3 run at 18:07:02; v4 (`604b3d1`, 18:07:31) precedes the v4 run;
+v5 (`7690aab`, 18:20:11) governs H1-C articulation, which was never run; v6 (`3aad6ea`, 18:32:18)
+precedes the Stage B run at 18:37:21; v9 (`70210d5`, 18:48:59) precedes the trajectory-consistency
+run at 18:52:09.
+
+**Gap 1: amendments v7 and v8 do not exist in the protocol.** Code comments cite them —
+`regions.rs` and `types.rs` cite "amendment v7" for the inverted construction, and `em.rs`,
+`support_components.rs`, `types.rs` and `main.rs` cite "amendment v8" for the neighbour potential —
+but `H1_PROTOCOL.md` has no v7 or v8 section. Those two changes were registered in my messages and
+in this status document, not in the protocol. Recorded here rather than backdated into the protocol,
+because inserting them now would create a document that claims to have been registered before a run
+it was not registered before.
+
+**Gap 2: two numbering schemes.** Protocol amendments run v2-v6 and v9; verdict sections run
+v2-v12. "Amendment v9" and "verdict v12" are the same change. A reader arriving cold will not know
+that.
+
+**Gap 3: two fields described as "live" are live only on a non-default path.** `lambda_spatial` is
+read only when `use_spatial` is set (`--spatial`), which is false in both config files, and
+`ambiguity_margin` is read only in `regions::assign_modes`, which runs only when Stage B is enabled.
+In the default configuration both remain unread. The BF table's "now live" column needs that
+qualification.
+
+**Gap 4: verdict sections v2-v9 do not name the code path behind each claim.** The path-naming was
+introduced in v11 after the trajectory discovery, so the earlier sections state numbers without
+saying which construction produced them. The v6 and v9 tables are the trajectory path; the v10 table
+is the trajectory path with the spatial term enabled but never executed on that path.
+
+**Complete and current.** The unread-field table itself (7 unread of 44) matches the code as audited;
+no field has changed status silently since `f186ea7`.

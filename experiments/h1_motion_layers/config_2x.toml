@@ -40,7 +40,7 @@ dense_disagreement_scale_px = 0.5
 block_px = 8
 block_frames = 4
 bic_margin = 2.0
-mode_merge_tolerance_px = 0.0
+mode_merge_tolerance_px = 0.001
 lambda_coherence = 1.0
 coherence_min_px = 8
 # Boundary evidence test (Q3 diagnostic): N_x = 3 px is the measured residual
@@ -63,3 +63,8 @@ ambiguity_margin = 0.15
 tau_overlap = 0.2
 pair_sample_seed = 7
 pair_sample_max = 20000
+
+stage_b_threshold = 0.0
+stage_b_motion = false
+use_spatial = false
+trajectory_consistency = false

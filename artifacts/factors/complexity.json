@@ -1,0 +1,185 @@
+{
+  "svd": [
+    {
+      "rows": 8,
+      "cols": 12,
+      "calls": 20,
+      "seconds_per_call": 5.092e-6,
+      "microseconds_per_call": 5.092,
+      "nanoseconds_per_element": 53.041666666666664,
+      "work_units": 768.0,
+      "seconds_per_work_unit": 6.630208333333333e-9
+    },
+    {
+      "rows": 16,
+      "cols": 24,
+      "calls": 20,
+      "seconds_per_call": 0.00002122955,
+      "microseconds_per_call": 21.22955,
+      "nanoseconds_per_element": 55.28528645833333,
+      "work_units": 6144.0,
+      "seconds_per_work_unit": 3.4553304036458333e-9
+    },
+    {
+      "rows": 24,
+      "cols": 32,
+      "calls": 20,
+      "seconds_per_call": 0.00005033455000000001,
+      "microseconds_per_call": 50.33455000000001,
+      "nanoseconds_per_element": 65.53977864583335,
+      "work_units": 18432.0,
+      "seconds_per_work_unit": 2.730824110243056e-9
+    },
+    {
+      "rows": 32,
+      "cols": 48,
+      "calls": 20,
+      "seconds_per_call": 0.00010960365,
+      "microseconds_per_call": 109.60365,
+      "nanoseconds_per_element": 71.35654296875,
+      "work_units": 49152.0,
+      "seconds_per_work_unit": 2.2298919677734378e-9
+    },
+    {
+      "rows": 48,
+      "cols": 64,
+      "calls": 20,
+      "seconds_per_call": 0.00028728295000000003,
+      "microseconds_per_call": 287.28295,
+      "nanoseconds_per_element": 93.51658528645834,
+      "work_units": 147456.0,
+      "seconds_per_work_unit": 1.948262193467882e-9
+    }
+  ],
+  "operators": [
+    {
+      "rows": 8,
+      "cols": 12,
+      "gradient_microseconds": 0.22599999999999998,
+      "objective_with_supplied_nuclear_microseconds": 0.1645,
+      "temporal_difference_microseconds": 0.054,
+      "group_projection_microseconds": 0.1105
+    },
+    {
+      "rows": 16,
+      "cols": 24,
+      "gradient_microseconds": 0.46849999999999997,
+      "objective_with_supplied_nuclear_microseconds": 0.6205,
+      "temporal_difference_microseconds": 0.2305,
+      "group_projection_microseconds": 0.324
+    },
+    {
+      "rows": 24,
+      "cols": 32,
+      "gradient_microseconds": 0.8620000000000001,
+      "objective_with_supplied_nuclear_microseconds": 1.176,
+      "temporal_difference_microseconds": 0.425,
+      "group_projection_microseconds": 0.588
+    },
+    {
+      "rows": 32,
+      "cols": 48,
+      "gradient_microseconds": 1.709,
+      "objective_with_supplied_nuclear_microseconds": 2.36505,
+      "temporal_difference_microseconds": 1.1099999999999999,
+      "group_projection_microseconds": 1.348
+    },
+    {
+      "rows": 48,
+      "cols": 64,
+      "gradient_microseconds": 3.2264999999999997,
+      "objective_with_supplied_nuclear_microseconds": 4.69,
+      "temporal_difference_microseconds": 1.6115000000000002,
+      "group_projection_microseconds": 2.542
+    }
+  ],
+  "solver": [
+    {
+      "rows": 8,
+      "cols": 12,
+      "iterations": 79,
+      "total_seconds": 0.000484201,
+      "microseconds_per_iteration": 6.129126582278481,
+      "svd_seconds": 0.00032926,
+      "svd_share_of_iterations": 0.6800068566566364,
+      "svd_calls": 79,
+      "microseconds_per_svd": 4.167848101265823,
+      "objective_seconds": 0.00001756999999999999,
+      "gradient_seconds": 0.00001619999999999999,
+      "projection_seconds": 0.000022450000000000014,
+      "working_set_bytes": 7552,
+      "working_set_bytes_per_element": 78.66666666666667
+    },
+    {
+      "rows": 16,
+      "cols": 24,
+      "iterations": 213,
+      "total_seconds": 0.005280558,
+      "microseconds_per_iteration": 24.791352112676055,
+      "svd_seconds": 0.004181607999999999,
+      "svd_share_of_iterations": 0.7918875240078792,
+      "svd_calls": 213,
+      "microseconds_per_svd": 19.63196244131455,
+      "objective_seconds": 0.00015801999999999995,
+      "gradient_seconds": 0.00010257999999999978,
+      "projection_seconds": 0.00020048000000000017,
+      "working_set_bytes": 30464,
+      "working_set_bytes_per_element": 79.33333333333333
+    },
+    {
+      "rows": 24,
+      "cols": 32,
+      "iterations": 500,
+      "total_seconds": 0.02601527,
+      "microseconds_per_iteration": 52.03054,
+      "svd_seconds": 0.021312302000000005,
+      "svd_share_of_iterations": 0.819222787232268,
+      "svd_calls": 500,
+      "microseconds_per_svd": 42.62460400000001,
+      "objective_seconds": 0.0006629809999999983,
+      "gradient_seconds": 0.0004398409999999972,
+      "projection_seconds": 0.0008928020000000006,
+      "working_set_bytes": 61056,
+      "working_set_bytes_per_element": 79.5
+    },
+    {
+      "rows": 32,
+      "cols": 48,
+      "iterations": 2664,
+      "total_seconds": 0.329250226,
+      "microseconds_per_iteration": 123.59242717717719,
+      "svd_seconds": 0.2794877750000004,
+      "svd_share_of_iterations": 0.8488613004019636,
+      "svd_calls": 2664,
+      "microseconds_per_svd": 104.9128284534536,
+      "objective_seconds": 0.006925639999999869,
+      "gradient_seconds": 0.004753819000000011,
+      "projection_seconds": 0.008997241999999857,
+      "working_set_bytes": 122368,
+      "working_set_bytes_per_element": 79.66666666666667
+    },
+    {
+      "rows": 48,
+      "cols": 64,
+      "iterations": 2476,
+      "total_seconds": 0.712820216,
+      "microseconds_per_iteration": 287.89184814216475,
+      "svd_seconds": 0.6196504740000006,
+      "svd_share_of_iterations": 0.8692941924082588,
+      "svd_calls": 2476,
+      "microseconds_per_svd": 250.2627116316642,
+      "objective_seconds": 0.012702408999999965,
+      "gradient_seconds": 0.01182745899999995,
+      "projection_seconds": 0.01623111700000001,
+      "working_set_bytes": 244992,
+      "working_set_bytes_per_element": 79.75
+    }
+  ],
+  "empirical_svd_exponent": 0.7645673242403336,
+  "notes": [
+    "SVD times are measured wall-clock times of the exact decomposition the primal step calls (nalgebra SVD, both singular vectors).",
+    "No partial or randomised SVD is used, so the full decomposition cost is always paid and always reported.",
+    "The empirical exponent is fitted from the measured points against M*T*min(M,T); it describes this machine, it is not a complexity proof.",
+    "The working set is the dense matrix footprint the solver allocates; peak process RSS is not attributed to the solver."
+  ]
+}

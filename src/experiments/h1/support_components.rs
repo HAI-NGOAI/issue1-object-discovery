@@ -14,6 +14,7 @@ pub fn build_components(
     cfg: &H1Config,
     width: usize,
     height: usize,
+    wmap: Option<&[f32]>,
 ) -> (Vec<SupportComponent>, Vec<PixelLabel>) {
     // Every pixel is assigned, not only the sampled observations: a support component is a
     // spatial object, and a grid-sampled assignment would leave the component in isolated
@@ -65,6 +66,83 @@ pub fn build_components(
             }
         }
     }
+    // Spatial neighbour potential on the label field (protocol R8 (registration record, H1_PROTOCOL.md)). The E-step couples
+    // the fitted models, but the pixel assignment is made here from the residuals, so without this
+    // pass the declared spatial term would never reach the labels that the metrics read. ICM over
+    // the same potential the E-step uses: a pixel prefers a label its neighbours carry, weighted by
+    // (1 - w_rs) so a strong image edge removes the preference.
+    if let Some(wm) = wmap {
+        if cfg.lambda_spatial > 0.0 {
+            let mut cost = vec![vec![f64::INFINITY; modes.len()]; width * height];
+            for y in 0..height {
+                for x in 0..width {
+                    let i = y * width + x;
+                    if assignment[i] < 0 {
+                        continue;
+                    }
+                    let conf = flow.confidence_at(x, y) as f64;
+                    let [u, v] = flow.at(x, y);
+                    let o = Observation {
+                        x: x as f64 + 0.5,
+                        y: y as f64 + 0.5,
+                        frame: 0,
+                        flow: [u as f64, v as f64],
+                        weight: conf,
+                        variance: cfg.sigma_inflation * cfg.sigma_inflation * cfg.sigma0_px * cfg.sigma0_px,
+                        intensity: [0.0; 3],
+                        visible: true,
+                        group: usize::MAX,
+                    };
+                    for (k, m) in modes.iter().enumerate() {
+                        let r = m.residual(&o, width as f64, height as f64);
+                        let var = o.variance + cfg.covariance_floor;
+                        cost[i][k] = (r[0] * r[0] + r[1] * r[1]) / var;
+                    }
+                }
+            }
+            for _sweep in 0..5 {
+                let mut changed = 0usize;
+                for y in 0..height {
+                    for x in 0..width {
+                        let i = y * width + x;
+                        if assignment[i] < 0 {
+                            continue;
+                        }
+                        let mut best = (assignment[i] as usize, f64::INFINITY);
+                        for k in 0..modes.len() {
+                            let mut score = cost[i][k];
+                            for (dx, dy) in [(1i32, 0i32), (-1, 0), (0, 1), (0, -1)] {
+                                let nx = x as i32 + dx;
+                                let ny = y as i32 + dy;
+                                if nx < 0 || ny < 0 || nx >= width as i32 || ny >= height as i32 {
+                                    continue;
+                                }
+                                let j = ny as usize * width + nx as usize;
+                                if assignment[j] < 0 {
+                                    continue;
+                                }
+                                let w = wm[j].min(wm[i]) as f64;
+                                if assignment[j] as usize == k {
+                                    score -= cfg.lambda_spatial * 0.25 * (1.0 - w);
+                                }
+                            }
+                            if score < best.1 {
+                                best = (k, score);
+                            }
+                        }
+                        if best.0 as i32 != assignment[i] {
+                            assignment[i] = best.0 as i32;
+                            changed += 1;
+                        }
+                    }
+                }
+                if changed == 0 {
+                    break;
+                }
+            }
+        }
+    }
+
     // Connected components within one motion model.
     let mut comp_of: Vec<i32> = vec![-1; width * height];
     let mut comps: Vec<SupportComponent> = Vec::new();
@@ -151,6 +229,7 @@ pub fn build_from_labels(
     cfg: &H1Config,
     width: usize,
     height: usize,
+    flow: &super::types::FlowField,
 ) -> (Vec<SupportComponent>, Vec<PixelLabel>) {
     let mut mode_of: Vec<i32> = vec![-1; width * height];
     for i in 0..width * height {
@@ -169,7 +248,66 @@ pub fn build_from_labels(
                 }
             }
             if best.0 != usize::MAX {
-                mode_of[i] = best.0 as i32;
+                // Amendment v9: a pixel may take a trajectory's mode only if the pixel's own flow
+                // is consistent with that mode's prediction under the experiment's existing
+                // chi-square evidence standard. Otherwise the pixel keeps its own assignment, so a
+                // trajectory crossing a boundary cannot carry its label across it.
+                let (x, y) = (i % width, i / width);
+                let conf_p = flow.confidence_at(x, y) as f64;
+                let [pu, pv] = flow.at(x, y);
+                let mut accepted = true;
+                if cfg.trajectory_consistency {
+                    let m = &modes[best.0];
+                    let probe = Observation {
+                        x: x as f64 + 0.5,
+                        y: y as f64 + 0.5,
+                        frame: 0,
+                        flow: [pu as f64, pv as f64],
+                        weight: conf_p,
+                        variance: cfg.sigma_inflation
+                            * cfg.sigma_inflation
+                            * cfg.sigma0_px
+                            * cfg.sigma0_px,
+                        intensity: [0.0; 3],
+                        visible: true,
+                        group: usize::MAX,
+                    };
+                    let r = m.residual(&probe, width as f64, height as f64);
+                    let var = probe.variance + cfg.covariance_floor;
+                    let d2 = (r[0] * r[0] + r[1] * r[1]) / var;
+                    accepted = d2 <= cfg.boundary_chi2;
+                }
+                if accepted {
+                    mode_of[i] = best.0 as i32;
+                } else {
+                    // Own per-pixel assignment, same variance and the same test.
+                    let probe = Observation {
+                        x: x as f64 + 0.5,
+                        y: y as f64 + 0.5,
+                        frame: 0,
+                        flow: [pu as f64, pv as f64],
+                        weight: conf_p,
+                        variance: cfg.sigma_inflation
+                            * cfg.sigma_inflation
+                            * cfg.sigma0_px
+                            * cfg.sigma0_px,
+                        intensity: [0.0; 3],
+                        visible: true,
+                        group: usize::MAX,
+                    };
+                    let mut own = (usize::MAX, f64::INFINITY);
+                    for (mi, m) in modes.iter().enumerate() {
+                        let r = m.residual(&probe, width as f64, height as f64);
+                        let var = probe.variance + cfg.covariance_floor;
+                        let d = (r[0] * r[0] + r[1] * r[1]) / var;
+                        if d < own.1 {
+                            own = (mi, d);
+                        }
+                    }
+                    if own.0 != usize::MAX {
+                        mode_of[i] = own.0 as i32;
+                    }
+                }
             }
         }
     }

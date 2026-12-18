@@ -262,6 +262,7 @@ pub fn fit_layers(
     cfg: &H1Config,
     width: f64,
     height: f64,
+    wmap: Option<&[f32]>,
 ) -> (Vec<LayerFit>, LayerResult) {
     let n = obs.len();
     let mut best: Option<(f64, Vec<LayerFit>, usize, bool)> = None;
@@ -331,7 +332,51 @@ pub fn fit_layers(
                     acc[g][k] += alpha.ln() - 0.5 * (maha + (var).ln());
                 }
             }
-            let mut ll = 0.0;
+            // Neighbour potential (protocol R8 (registration record, H1_PROTOCOL.md)): the declared spatial term, live for
+            // the first time. A pixel's label is pulled toward its neighbours in proportion to
+            // (1 - w_rs), so agreement is free across a strong image edge and rewarded across a
+            // weak one. Mean-field: the neighbour responsibilities are the previous iteration's.
+            let mut pair_energy = 0.0;
+            if let Some(wm) = wmap {
+                if cfg.lambda_spatial > 0.0 {
+                    let (wi, hi) = (cfg.width, cfg.height);
+                    let mut pixel_group: std::collections::HashMap<(usize, usize), usize> =
+                        std::collections::HashMap::new();
+                    for (i, o) in obs.iter().enumerate() {
+                        pixel_group.insert((o.x as usize, o.y as usize), groups[i]);
+                    }
+                    for (i, o) in obs.iter().enumerate() {
+                        if !o.visible {
+                            continue;
+                        }
+                        let g = groups[i];
+                        let (x, y) = (o.x as usize, o.y as usize);
+                        if x >= wi || y >= hi {
+                            continue;
+                        }
+                        for (dx, dy) in [(2i32, 0i32), (-2, 0), (0, 2), (0, -2)] {
+                            let nx = x as i32 + dx;
+                            let ny = y as i32 + dy;
+                            if nx < 0 || ny < 0 || nx >= wi as i32 || ny >= hi as i32 {
+                                continue;
+                            }
+                            let key = (nx as usize, ny as usize);
+                            let gj = match pixel_group.get(&key) {
+                                Some(v) => *v,
+                                None => continue,
+                            };
+                            let w = wm[ny as usize * wi + nx as usize].min(wm[y * wi + x]) as f64;
+                            let coef = cfg.lambda_spatial * 0.25 * (1.0 - w);
+                            for k in 0..modes {
+                                acc[g][k] += coef * q[gj][k];
+                                pair_energy += 0.5 * coef * q[g][k] * q[gj][k];
+                            }
+                        }
+                    }
+                }
+            }
+
+            let mut ll = pair_energy;
             for g in 0..n_groups {
                 let a = &acc[g];
                 let max = a.iter().cloned().fold(f64::NEG_INFINITY, f64::max);
@@ -626,11 +671,12 @@ pub fn select_modes(
     cfg: &H1Config,
     width: f64,
     height: f64,
+    wmap: Option<&[f32]>,
 ) -> (Vec<LayerFit>, LayerResult) {
     let max_modes = cfg.max_modes.max(1);
     let mut results: Vec<(f64, Vec<LayerFit>, LayerResult)> = Vec::new();
     for m in 1..=max_modes {
-        let (fits, res) = fit_layers(obs, m, family, cfg, width, height);
+        let (fits, res) = fit_layers(obs, m, family, cfg, width, height, wmap);
         let supported = fits
             .iter()
             .filter(|f| f.support >= cfg.min_support_points as f64)
@@ -672,7 +718,7 @@ pub fn select_modes(
         results.push((score, fits, res));
     }
     if results.is_empty() {
-        let (fits, res) = fit_layers(obs, 1, family, cfg, width, height);
+        let (fits, res) = fit_layers(obs, 1, family, cfg, width, height, wmap);
         return (fits, res);
     }
     results.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal));
@@ -949,6 +995,7 @@ mod fit_tests {
             &cfg,
             cfg.width as f64,
             cfg.height as f64,
+            None,
         );
         let (fits2, res2) = fit_layers(
             &obs,
@@ -957,6 +1004,7 @@ mod fit_tests {
             &cfg,
             cfg.width as f64,
             cfg.height as f64,
+            None,
         );
         println!(
             "M=1 ll={:.3} bic={:.3} modes={} | M=2 ll={:.3} bic={:.3} modes={} distinct={:?}",
@@ -1173,6 +1221,7 @@ mod fit_tests {
             &cfg,
             cfg.width as f64,
             cfg.height as f64,
+            None,
         );
         let counts = count_modes(&fits, &cfg);
         println!(
@@ -1209,6 +1258,7 @@ mod fit_tests {
             &cfg,
             cfg.width as f64,
             cfg.height as f64,
+            None,
         );
         let counts = count_modes(&fits, &cfg);
         println!(
@@ -1272,6 +1322,7 @@ mod fit_tests {
             &cfg,
             cfg.width as f64,
             cfg.height as f64,
+            None,
         );
         for f in &fits {
             println!(
