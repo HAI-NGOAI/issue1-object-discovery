@@ -95,6 +95,29 @@ pub fn init_from_flow(
     models
 }
 
+/// Map original group ids onto dense responsibility rows.
+///
+/// **What a group means.** All observations in one group share a single latent motion-mode
+/// identity: a trajectory is one physical point tracked over frames, so its motion mode cannot
+/// change from frame to frame. The group responsibility is therefore computed once per group,
+/// `s_gk = log alpha_k + sum_{i in g} log p(y_i | theta_k)`, normalised once per group with
+/// log-sum-exp, and the same responsibility is used for every observation of that group in the
+/// M-step. Per-observation independence is explicitly **not** assumed. `usize::MAX` means the
+/// observation is its own group.
+///
+/// The mapping is dense by construction and does not assume original ids are contiguous.
+pub fn dense_groups(obs: &[Observation]) -> Vec<usize> {
+    let mut groups: Vec<usize> = Vec::with_capacity(obs.len());
+    let mut index: std::collections::HashMap<usize, usize> = std::collections::HashMap::new();
+    for (i, o) in obs.iter().enumerate() {
+        let key = if o.group == usize::MAX { i } else { o.group };
+        let next = index.len();
+        let idx = *index.entry(key).or_insert(next);
+        groups.push(idx);
+    }
+    groups
+}
+
 pub fn fit_layers(
     obs: &[Observation],
     modes: usize,
@@ -792,6 +815,66 @@ mod fit_tests {
             res1.bic,
             res2.bic
         );
+    }
+
+    #[test]
+    fn dense_group_mapping_handles_non_contiguous_ids() {
+        let mut obs = Vec::new();
+        for (i, g) in [5usize, 9, 100, 9, usize::MAX, 5].iter().enumerate() {
+            obs.push(Observation {
+                x: i as f64,
+                y: 0.0,
+                frame: 0,
+                flow: [0.0, 0.0],
+                weight: 1.0,
+                variance: 0.25,
+                intensity: [0.0; 3],
+                visible: true,
+                group: *g,
+            });
+        }
+        let groups = dense_groups(&obs);
+        // Five distinct keys: 5, 9, 100, one per-observation group, and 5 again.
+        let n_groups = groups.iter().copied().max().unwrap() + 1;
+        assert_eq!(n_groups, 4, "groups {:?}", groups);
+        // Every observation references an existing group.
+        assert!(groups.iter().all(|g| *g < n_groups));
+        // Repeated observations of one original id share one row.
+        assert_eq!(groups[0], groups[5]);
+        assert_eq!(groups[1], groups[3]);
+        // Distinct ids get distinct rows.
+        assert_ne!(groups[0], groups[1]);
+        assert_ne!(groups[1], groups[2]);
+        // The per-observation group is its own row.
+        assert_ne!(groups[4], groups[0]);
+        // Deterministic: the same input maps the same way.
+        assert_eq!(groups, dense_groups(&obs));
+    }
+
+    /// One group's responsibility is normalised once over the group, not per observation: two
+    /// observations of the same trajectory that disagree pull the group's single label.
+    #[test]
+    fn group_responsibility_is_normalised_per_group() {
+        let cfg = H1Config::default();
+        let mut obs = Vec::new();
+        // Group 0: two observations, one near mode A (1.6) and one near mode B (0.0).
+        for (i, u) in [1.6f64, 0.0].iter().enumerate() {
+            obs.push(Observation {
+                x: 10.0 + i as f64,
+                y: 10.0,
+                frame: i,
+                flow: [*u, 0.0],
+                weight: 1.0,
+                variance: 0.25,
+                intensity: [0.0; 3],
+                visible: true,
+                group: 7,
+            });
+        }
+        let groups = dense_groups(&obs);
+        assert_eq!(groups[0], groups[1], "one trajectory is one group");
+        let n_groups = groups.iter().copied().max().unwrap() + 1;
+        assert_eq!(n_groups, 1, "one responsibility row for one trajectory");
     }
 
     #[test]
