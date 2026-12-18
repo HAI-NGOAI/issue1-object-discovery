@@ -371,3 +371,36 @@ behaviour for a test that finds no evidence of a boundary between identical comp
 estimated flow it still merges everything, because the components are identical there and the
 statistic is numerically zero. It cannot be judged as a separator until components stay distinct
 on estimated flow, and that is not a threshold question.
+
+## Resolution test: 2x does not restore a second motion
+
+Same H1-A, same seeds, scenes at 320x240 instead of 160x120 (`config_2x.toml`), calibrated sigma
+and boundary test off.
+
+| condition | modes | distinct parameter vectors | covering components | coverage | pair F1 | object precision | object recall |
+|---|---|---|---|---|---|---|---|
+| oracle, all dev seeds | 2 | 1 | 2 | 0.96 | 0.98 | 0.79 | 0.96 |
+| estimated, seed 11 | 4 | 1 | 11 | 0.61 | 0.66 | 0.88 | 0.61 |
+| estimated, seed 11 at 1x, for comparison | 4 | 1 | 17 | 0.43 | 0.47 | 0.96 | 0.43 |
+
+Doubling the resolution improves the estimated condition's coverage (0.43 -> 0.61), pair F1
+(0.47 -> 0.66) and fragmentation (17 -> 11 covering components) and costs some precision
+(0.96 -> 0.88). **It does not produce a second distinct parameter vector**: still 1 of 4, the same
+collapse as at 1x.
+
+### Q3 calibration at 2x
+
+Post-calibration median r, seeds 11 and 13: object interior 0.98 and 0.99, boundary 0.43 and 0.44,
+background 0.31 and 0.30, with N_x = 3 px and ratio of ratios 0.70 / 0.17 (residual / sigma²).
+
+Dividing out the applied 2.8x inflation gives the uncalibrated values at 2x: object interior 2.74,
+boundary 1.20, background 0.87. At 1x the uncalibrated values were 2.77, 1.22 and 0.74.
+
+**The error inside the body does not improve with resolution** (2.77 -> 2.74) and neither does its
+correlation length (N_x = 3 px at both resolutions). So the flow error inside a body is a bias that
+scales with the body's own motion, not a sampling artifact of the pixel grid, and the resolution
+hypothesis is not supported by either of the two measurements that would confirm it.
+
+Note on the comparison: the oracle row is over all eight development seeds and the estimated row is
+seed 11 alone, because the full estimated run at 320x240 exceeds the execution window. The
+seed-11 oracle at 2x is 2 covering components, coverage 0.96, pair F1 0.98.

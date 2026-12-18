@@ -122,6 +122,9 @@ enum Command {
     H1Run {
         #[arg(long)]
         scenario: String,
+        /// Restrict to these seeds instead of the whole split (diagnostic use).
+        #[arg(long)]
+        seed: Vec<u64>,
         /// `oracle` or `estimated`.
         #[arg(long, default_value = "oracle")]
         flow: String,
@@ -1076,6 +1079,7 @@ fn main() -> Result<()> {
         }
         Command::H1Run {
             scenario,
+            seed,
             flow,
             split,
             config,
@@ -1084,7 +1088,9 @@ fn main() -> Result<()> {
             let cfg = issue1::experiments::h1::load_config(&config)?;
             let sc = issue1::experiments::h1::scenarios::Scenario::parse(&scenario)
                 .ok_or_else(|| anyhow::anyhow!("unknown H1 scenario {scenario}"))?;
-            let seeds = if split == "test" {
+            let seeds = if !seed.is_empty() {
+                seed.clone()
+            } else if split == "test" {
                 cfg.test_seeds.clone()
             } else {
                 cfg.development_seeds.clone()
