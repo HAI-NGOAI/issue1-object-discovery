@@ -778,6 +778,18 @@ pub fn run(
                     bytes,
                 });
             }
+            // Optional diagnostic dump of the per-pixel region labels, for evaluating
+            // against an external dataset's masks. Off unless the environment asks for
+            // it, because it is large and nothing in the pipeline reads it.
+            if std::env::var("ISSUE1_DUMP_LABELS").is_ok() {
+                let seg = &seg_res.segmentation;
+                let mut bytes = Vec::with_capacity(seg.labels.len() * 2);
+                for l in &seg.labels {
+                    bytes.extend_from_slice(&(*l as u16).to_le_bytes());
+                }
+                let lp = out_dir.join(format!("labels_window_{window_index:04}.bin"));
+                let _ = std::fs::write(&lp, bytes);
+            }
             snapshot_paths.push(path.display().to_string());
             artifacts_out.snapshots.push(snapshot);
             window_index += 1;

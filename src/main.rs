@@ -117,6 +117,30 @@ enum Command {
         #[arg(long, default_value_t = 3)]
         seeds: u32,
     },
+    /// H1 experiment: run one scenario in one flow condition over the development or test
+    /// seeds. Isolated from the production commands above.
+    H1Run {
+        #[arg(long)]
+        scenario: String,
+        /// `oracle` or `estimated`.
+        #[arg(long, default_value = "oracle")]
+        flow: String,
+        #[arg(long, default_value = "development")]
+        split: String,
+        #[arg(long, default_value = "experiments/h1_motion_layers/config.toml")]
+        config: PathBuf,
+        #[arg(long)]
+        output: PathBuf,
+    },
+    /// H1 experiment: every scenario, both flow conditions, both splits.
+    H1Benchmark {
+        #[arg(long, default_value = "experiments/h1_motion_layers/config.toml")]
+        config: PathBuf,
+        #[arg(long)]
+        output: PathBuf,
+        #[arg(long, default_value = "development")]
+        split: String,
+    },
 }
 
 fn main() -> Result<()> {
@@ -1040,6 +1064,57 @@ fn main() -> Result<()> {
                 std::process::exit(1);
             }
             println!("S1 CHECK PASSED");
+        }
+        Command::H1Run {
+            scenario,
+            flow,
+            split,
+            config,
+            output,
+        } => {
+            let cfg = issue1::experiments::h1::load_config(&config)?;
+            let sc = issue1::experiments::h1::scenarios::Scenario::parse(&scenario)
+                .ok_or_else(|| anyhow::anyhow!("unknown H1 scenario {scenario}"))?;
+            let seeds = if split == "test" {
+                cfg.test_seeds.clone()
+            } else {
+                cfg.development_seeds.clone()
+            };
+            ensure_dir(&output)?;
+            let mut rows = Vec::new();
+            for seed in seeds {
+                let row = issue1::experiments::h1::run_one(sc, &flow, seed, &cfg, &output)?;
+                rows.push(row);
+            }
+            let path = output.join(format!("h1_{}_{}.json", sc.id(), flow));
+            write_json(&path, &rows)?;
+            println!("{}", serde_json::to_string_pretty(&rows)?);
+        }
+        Command::H1Benchmark {
+            config,
+            output,
+            split,
+        } => {
+            let cfg = issue1::experiments::h1::load_config(&config)?;
+            ensure_dir(&output)?;
+            let seeds = if split == "test" {
+                cfg.test_seeds.clone()
+            } else {
+                cfg.development_seeds.clone()
+            };
+            let mut rows = Vec::new();
+            for sc in issue1::experiments::h1::scenarios::Scenario::all() {
+                for flow in ["oracle", "estimated"] {
+                    for seed in &seeds {
+                        rows.push(issue1::experiments::h1::run_one(
+                            sc, flow, *seed, &cfg, &output,
+                        )?);
+                    }
+                }
+            }
+            let path = output.join(format!("h1_benchmark_{split}.json"));
+            write_json(&path, &rows)?;
+            println!("{} rows written to {}", rows.len(), path.display());
         }
         Command::Benchmark {
             config,

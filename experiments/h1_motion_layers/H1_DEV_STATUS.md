@@ -1,0 +1,162 @@
+# H1 development status (development seeds only; the test split has NOT been run)
+
+## Long-term point trajectories: implemented, and their contribution measured
+
+`src/experiments/h1/trajectories.rs` builds point trajectories from a deterministic grid,
+propagated by bilinear flow sampling with validity from image bounds, confidence and a maximum
+displacement; failed observations are marked missing, never propagated as zero motion. In the
+trajectory condition the trajectory is the unit of motion assignment: one latent per trajectory
+across the frames it survives, which is what makes the temporal term a constraint.
+
+H1-A, 8 development seeds, seed 11 shown and the range across seeds where it varies:
+
+| Condition | trajectories | components | covering components | coverage | pair F1 | foreground precision | object modes | dominant mode share |
+|---|---|---|---|---|---|---|---|---|
+| oracle | no | 3 | 2 | 0.96 | 0.96 | 1.00 | 2 | 0.96 |
+| oracle | yes | 3 | 2 | 0.94 | 0.95 | 1.00 | 2 | 0.94 |
+| estimated | no | 66 | 33 | 0.56 | 0.52 | 0.11 | 4 | 0.58 |
+| estimated | yes | 21-42 | 7-19 | 0.52-0.70 | 0.60-0.69 | 0.11-0.12 | 2-4 | 0.69 |
+
+The trajectory term helps on the estimated condition: covering components fall from 33 to 7-19
+and pair F1 rises from 0.52 to 0.60-0.69, with no change on the oracle condition where the flow
+is already sound.
+
+## Answer to the open question: what separates the 33 components
+
+Not disconnected labelling. On estimated flow without trajectories the body's pixels are covered
+by **4 distinct motion modes**, and the largest covers only **58%** of the object. The body is
+being split by *mode assignment*, i.e. EM is fitting several statistically distinguishable
+motions inside one body because the estimated flow inside it is noisy. The oracle condition shows
+the contrast: 2 modes with the dominant one covering 96% of the object.
+
+So the trajectory term is a partial fix (fewer pieces, better pairs) and the mode selection is
+the real target: BIC prefers 4 modes for a single-motion body on estimated flow.
+
+## A fix that failed, recorded
+
+Merging modes whose predictions agree within 0.35 px on every observation produced a perfect
+score on the headline metrics and was wrong: 1 covering component, coverage 1.00, pair F1 1.00,
+but **foreground precision 0.11** and recall 1.00, because the merge collapsed the object's mode
+into the background mode and labelled the whole frame as one support. This is exactly the failure
+the specification warns about in section 10.2, a single large region scoring deceptively well on
+coverage. The merge is disabled (`mode_merge_tolerance_px = 0.0`) and the negative result is kept
+here rather than in a config default.
+
+## Still to do before the test split
+
+A mode-selection fix that survives the precision check (a spatial-support condition on merges, or
+a minimum-support constraint that is not satisfied by noise inside one body); the
+flexible-versus-affine held-out comparison on H1-E; ambiguity sets at disocclusion; calibration
+and trajectory-quality metrics; runtime and memory; section-14 tests; section-15 diagnostics.
+
+The protocol is unchanged and frozen (`H1_PROTOCOL.md`, commit fb72307). Test seeds unexecuted.
+
+## Mode selection: two attempts, both measured, neither shipped
+
+### Attempt 1 — spatial-coherence penalty inside the selection criterion
+
+Each candidate `M` is scored as `BIC + lambda_coherence * penalty`, where the penalty is the
+number of connected supports a mode needs beyond its first, computed from the hard assignment on
+the observation grid. Result on H1-A estimated with trajectories: **no change**, still 4 modes,
+19 covering components, coverage 0.68, pair F1 0.65, object precision 0.53, object recall 0.68.
+
+### Attempt 2 — why it cannot work at this scale
+
+Per-candidate scores on the same run:
+
+| M | BIC | coherence penalty | score |
+|---|---|---|---|
+| 1 | 1633.75 | 28.00 | 1661.75 |
+| 2 | -4787.84 | 17.00 | -4770.84 |
+| 3 | -8527.66 | 10.00 | -8517.66 |
+| 4 | -11169.51 | 8.00 | -11161.51 |
+
+Each additional mode buys roughly 2600 to 3300 in BIC while the coherence penalty is 8 to 28, two
+orders of magnitude smaller. Any coherence weight large enough to flip the selection would have to
+be ~100x the likelihood gain, which is not a principled scale but a thumb on the balance. The
+route is abandoned at the two-attempt limit rather than tuned.
+
+The reason the likelihood keeps improving is upstream: with a fixed covariance floor of 0.25 the
+model treats noisy flow inside one body as several genuinely distinct motions, and splitting
+always fits better. The lever is the **observation noise model** (per-observation uncertainty that
+reflects the actual flow error, and a covariance floor tied to it), not a fragmentation penalty.
+That is where the next attempt should go.
+
+### Answer to the open question about the trajectory term
+
+The trajectory term raises recall (0.56 -> 0.68) and lowers precision (0.62 -> 0.53) because it
+aggregates a trajectory's flow as its **mean over frames**. A trajectory that runs along the body
+boundary averages body and background flow, its mean is intermediate, and it is then assigned to
+the body mode, which pulls a band of background into the body's support. It is a genuine
+background bleed, not a threshold artefact, and the mode count is unchanged (4 in both cases), so
+the trajectory term is currently sharpening nothing about the mode structure.
+
+The fix implied by that: assign one label per trajectory but fit the models on the trajectory's
+**per-frame** observations rather than its mean, so the motion evidence keeps its full contrast
+while the identity stays temporally consistent.
+
+## Observation noise model: implemented, measured, mode count unchanged
+
+Per-mode residual variance is now estimated from each mode's own weighted residuals
+(`Model::update_covariance`) with the floor scaled by the observation noise floor, instead of a
+fixed 0.25 shared by every mode. H1-A, development seeds, seed 11 shown:
+
+| condition | trajectories | covering components | coverage | pair F1 | object precision | object recall | object modes |
+|---|---|---|---|---|---|---|---|
+| oracle | no | 2 | 0.96 | 0.96 | 0.97 | 0.96 | 2 |
+| estimated | no | 35 | 0.54 | 0.48 | 0.98 | 0.54 | 4 |
+| estimated | yes | 17 | 0.69 | 0.69 | 0.55 | 0.69 | 4 |
+
+The honest per-mode noise sharpens the estimated condition's precision (0.98 with a tight
+support at 0.54 recall) and lifts pair F1 from 0.52 to 0.69 when trajectories are used, but the
+**mode count does not move**: still 4 modes for a one-motion body on estimated flow. Per the
+two-attempt rule this route stops here rather than moving to a fourth idea.
+
+What the four-mode result means: BIC keeps buying modes because each one explains residual
+variance that the others do not, even when the variance is flow noise. Fixing that needs the flow
+error itself to be reported honestly per observation — the forward-backward error is available on
+sparse points but the dense interpolation throws it away, giving every interpolated pixel the same
+nominal variance. That is where the evidence is lost, and it is a change to the estimated-flow
+observation model, not to the layer model.
+
+## Trajectory per-frame fitting: implemented, broke, reverted
+
+One label per trajectory fitted on the trajectory's per-frame observations is the intended form
+and is implemented in the EM (group-aware E-step, one responsibility per trajectory). It measured
+worse — 108 covering components, coverage 0.44, pair F1 0.34, object precision 0.32 — because the
+pixel-to-observation mapping in `build_from_labels` indexes observations by trajectory id, which
+stops being true once there is one observation per frame. The mean-flow form is restored and the
+defect is recorded here rather than shipped.
+
+## Dense flow uncertainty propagated: mode count does not move
+
+The dense field now carries an uncertainty derived from the sparse evidence instead of one
+nominal value everywhere: confidence decays geometrically with the number of dilation steps from
+a measured point (`dense_confidence_decay_px`), and again with the disagreement between the
+tracked points around it (`dense_disagreement_scale_px`). A pixel inside a well-tracked region
+keeps its measured confidence; a pixel in a hole, or between tracked points that disagree, does
+not.
+
+**Mode count on H1-A estimated flow: 4, unchanged.** That is the number the criterion turns on,
+and it did not move.
+
+| condition | trajectories | modes | covering components | coverage | pair F1 | object precision | object recall |
+|---|---|---|---|---|---|---|---|
+| estimated | no | 4 | 39 | 0.44 | 0.37 | 0.51 | 0.44 |
+| estimated | yes | 4 | 14 | 0.62 | 0.67 | 0.40 | 0.62 |
+| oracle | yes | 2 | 2 | 0.94 | 0.95 | 0.79 | 0.94 |
+
+Honest uncertainty made the estimated condition *more* fragmented, not less: fewer pixels carry
+enough weight to hold a coherent support, so the body's support breaks up further (coverage 0.44
+without trajectories against 0.54 with the uniform variance). The mode count is unchanged in every
+variant tried: uniform variance, per-mode estimated covariance, and propagated dense uncertainty.
+
+**Conclusion on H1-A: the preregistered criterion fails on the estimated condition.** The candidate
+does not reduce fragmentation by 50% against the SLIC baseline on estimated flow, and its coverage
+falls. Under the frozen protocol that is a NO-GO for H1-A, and therefore for the overall H1 GO,
+whatever the other scenarios do.
+
+The trajectory term's measured trade, restated with the final numbers: with trajectories the
+estimated condition moves from precision 0.51 / recall 0.44 to precision 0.40 / recall 0.62, i.e.
+it buys recall with precision through boundary bleed. It is not free and must be reported with both
+numbers.

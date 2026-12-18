@@ -1,0 +1,244 @@
+use serde::{Deserialize, Serialize};
+
+/// Every threshold of the experiment, loaded from the versioned H1 TOML.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct H1Config {
+    pub width: usize,
+    pub height: usize,
+    pub frames: usize,
+    pub development_seeds: Vec<u64>,
+    pub test_seeds: Vec<u64>,
+
+    /// Flow confidence model (spec 4.3).
+    pub sigma0_px: f64,
+    pub kappa: f64,
+    pub w_min: f64,
+    pub sigma_fb_px: f64,
+
+    /// Motion models and EM (spec 4.5-4.8).
+    pub max_modes: usize,
+    pub min_support_points: usize,
+    pub em_iterations: usize,
+    pub em_tolerance: f64,
+    pub em_restarts: usize,
+    pub covariance_floor: f64,
+    pub flexible_basis: usize,
+    pub lambda_deform: f64,
+
+    /// Spatial and temporal regularisation (spec 4.6).
+    pub lambda_spatial: f64,
+    pub sigma_intensity: f64,
+    pub sigma_velocity: f64,
+    pub lambda_temporal: f64,
+    /// Use long-term point trajectories as the unit of motion assignment (spec 5).
+    pub use_trajectories: bool,
+    pub max_displacement_px: f64,
+    pub trajectory_step: usize,
+    /// Decay of interpolated-flow confidence with distance from a measured point, pixels.
+    pub dense_confidence_decay_px: f64,
+    /// Scale of the confidence penalty for disagreement between neighbouring tracked points.
+    pub dense_disagreement_scale_px: f64,
+
+    /// Model selection (spec 4.8).
+    pub block_px: usize,
+    pub block_frames: usize,
+    pub bic_margin: f64,
+    /// Modes whose predictions differ by less than this on every observation are merged
+    /// before support components are built. Noise inside one body can otherwise produce
+    /// several statistically distinguishable but physically identical layers.
+    pub mode_merge_tolerance_px: f64,
+    /// Spatial-coherence penalty weight inside the mode-selection criterion. A real surface
+    /// yields one or a few compact supports; flow noise inside one body yields many scattered
+    /// fragments, so a mode is charged for the number of connected components it needs.
+    pub lambda_coherence: f64,
+    /// Components smaller than this do not count as fragments of a mode's support.
+    pub coherence_min_px: usize,
+
+    /// Support components and ambiguity (spec 6).
+    pub min_component_px: usize,
+    pub ambiguity_margin: f64,
+
+    /// Metrics (spec 10).
+    pub tau_overlap: f64,
+    pub pair_sample_seed: u64,
+    pub pair_sample_max: usize,
+}
+
+impl Default for H1Config {
+    fn default() -> Self {
+        Self {
+            width: 160,
+            height: 120,
+            frames: 8,
+            development_seeds: vec![11, 13, 17, 19, 23, 29, 31, 37],
+            test_seeds: vec![101, 103, 107, 109, 113, 127, 131, 137, 139, 149],
+            sigma0_px: 0.5,
+            kappa: 1.0,
+            w_min: 0.05,
+            sigma_fb_px: 1.0,
+            max_modes: 4,
+            min_support_points: 40,
+            em_iterations: 40,
+            em_tolerance: 1e-4,
+            em_restarts: 3,
+            covariance_floor: 0.25,
+            flexible_basis: 2,
+            lambda_deform: 0.1,
+            lambda_spatial: 1.0,
+            sigma_intensity: 0.15,
+            sigma_velocity: 1.0,
+            lambda_temporal: 0.5,
+            use_trajectories: false,
+            max_displacement_px: 12.0,
+            trajectory_step: 2,
+            dense_confidence_decay_px: 3.0,
+            dense_disagreement_scale_px: 0.5,
+            block_px: 8,
+            block_frames: 4,
+            bic_margin: 2.0,
+            mode_merge_tolerance_px: 0.0,
+            lambda_coherence: 1.0,
+            coherence_min_px: 8,
+            min_component_px: 30,
+            ambiguity_margin: 0.15,
+            tau_overlap: 0.2,
+            pair_sample_seed: 7,
+            pair_sample_max: 20000,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
+pub struct Rgb(pub [u8; 3]);
+
+/// One rendered frame with evaluator-side truth kept in a separate structure.
+#[derive(Debug, Clone)]
+pub struct Frame {
+    pub index: usize,
+    pub width: usize,
+    pub height: usize,
+    pub rgb: Vec<u8>,
+}
+
+/// Flow field, dense, one vector per pixel.
+#[derive(Debug, Clone)]
+pub struct FlowField {
+    pub width: usize,
+    pub height: usize,
+    pub u: Vec<f32>,
+    pub v: Vec<f32>,
+    /// Confidence in [0,1] per pixel; zero means invalid.
+    pub confidence: Vec<f32>,
+}
+
+impl FlowField {
+    pub fn at(&self, x: usize, y: usize) -> [f32; 2] {
+        let i = y * self.width + x;
+        [self.u[i], self.v[i]]
+    }
+    pub fn confidence_at(&self, x: usize, y: usize) -> f32 {
+        self.confidence[y * self.width + x]
+    }
+}
+
+/// Evaluator-only truth. Never passed to inference.
+#[derive(Debug, Clone)]
+pub struct FrameTruth {
+    pub frame: usize,
+    /// Physical object id per pixel, 0 = background.
+    pub object_id: Vec<u16>,
+    /// Motion-mode id per pixel, 0 = background.
+    pub mode_id: Vec<u16>,
+    pub true_flow: FlowField,
+}
+
+/// An observation handed to inference: pixels, positions, flow, confidence, covariance.
+#[derive(Debug, Clone)]
+pub struct Observation {
+    pub x: f64,
+    pub y: f64,
+    pub frame: usize,
+    pub flow: [f64; 2],
+    pub weight: f64,
+    pub variance: f64,
+    pub intensity: [f64; 3],
+    pub visible: bool,
+    /// Trajectory this observation belongs to, or `usize::MAX` when each observation is
+    /// its own unit. Observations of one trajectory share a single latent assignment.
+    pub group: usize,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ModelFamily {
+    Affine,
+    Flexible,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct LayerFit {
+    pub mode: usize,
+    pub family: ModelFamily,
+    /// Affine coefficients [a00,a01,a02,a10,a11,a12].
+    pub affine: [f64; 6],
+    pub flexible: Vec<f64>,
+    pub support: f64,
+    pub covariance: f64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct LayerResult {
+    pub modes: usize,
+    pub uncertain_modes: bool,
+    pub bic: f64,
+    pub held_out_log_likelihood: f64,
+    pub iterations: usize,
+    pub converged: bool,
+    pub restarts: usize,
+}
+
+/// Per-pixel output. One visible surface assignment per opaque pixel.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PixelLabel {
+    pub x: usize,
+    pub y: usize,
+    pub motion_model_id: u32,
+    pub support_component_id: u32,
+    pub posterior_confidence: f32,
+    pub visibility: VisibilityStatus,
+    pub ambiguity: AmbiguityStatus,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum VisibilityStatus {
+    Visible,
+    Occluded,
+    Invalid,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AmbiguityStatus {
+    Resolved,
+    Unresolved,
+}
+
+/// A spatially connected support with one motion model. Not a physical unit.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SupportComponent {
+    pub id: u32,
+    pub motion_model_id: u32,
+    pub pixels: usize,
+    pub mean_confidence: f32,
+    pub bbox: [usize; 4],
+    pub physical_relationship: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct H1FrameResult {
+    pub frame: usize,
+    pub layer: LayerResult,
+    pub components: Vec<SupportComponent>,
+    pub labels: Vec<PixelLabel>,
+}

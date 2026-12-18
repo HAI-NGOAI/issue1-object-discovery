@@ -15,6 +15,7 @@
 pub mod config;
 pub mod discovery;
 pub mod evaluation;
+pub mod experiments;
 pub mod factors;
 pub mod geometry;
 pub mod graph;

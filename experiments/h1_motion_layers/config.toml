@@ -1,0 +1,54 @@
+# H1 experiment configuration. Every threshold of the experiment lives here.
+width = 160
+height = 120
+frames = 8
+
+development_seeds = [11, 13, 17, 19, 23, 29, 31, 37]
+test_seeds = [101, 103, 107, 109, 113, 127, 131, 137, 139, 149]
+
+# Flow confidence model (spec 4.3)
+sigma0_px = 0.5
+kappa = 1.0
+w_min = 0.05
+sigma_fb_px = 1.0
+
+# Motion models and EM (spec 4.5-4.8)
+max_modes = 4
+min_support_points = 40
+em_iterations = 40
+em_tolerance = 0.0001
+em_restarts = 3
+covariance_floor = 0.25
+flexible_basis = 2
+lambda_deform = 0.1
+
+# Spatial and temporal regularisation (spec 4.6)
+lambda_spatial = 1.0
+sigma_intensity = 0.15
+sigma_velocity = 1.0
+lambda_temporal = 0.5
+# Long-term point trajectories as the unit of motion assignment (spec 5).
+use_trajectories = true
+max_displacement_px = 12.0
+trajectory_step = 2
+# Dense interpolation uncertainty (spec 4.3): confidence decays with distance from a
+# measured point and with disagreement between neighbouring tracked points.
+dense_confidence_decay_px = 3.0
+dense_disagreement_scale_px = 0.5
+
+# Model selection (spec 4.8)
+block_px = 8
+block_frames = 4
+bic_margin = 2.0
+mode_merge_tolerance_px = 0.0
+lambda_coherence = 1.0
+coherence_min_px = 8
+
+# Support components and ambiguity (spec 6)
+min_component_px = 30
+ambiguity_margin = 0.15
+
+# Metrics (spec 10)
+tau_overlap = 0.2
+pair_sample_seed = 7
+pair_sample_max = 20000
