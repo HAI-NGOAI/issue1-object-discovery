@@ -6,7 +6,8 @@ Ground truth exists only inside the evaluator.
 
 **Status: the repair is complete and the verdicts are NO-GO.** See `docs/VERDICTS.md`. The
 system runs, is measured, and fails the capability thresholds it registered before its final
-run. Read that document first; it is the honest summary.
+run. Read that document first; it is the honest summary. Current repository state, the corrections
+to the 2026-12-18 handoff, and the one decision still open: `docs/HANDOFF_STATE.md`.
 
 ## What it does
 
@@ -28,7 +29,7 @@ cargo build --release
 cargo test --release
 ```
 
-217 library tests and 22 integration tests, `cargo fmt` clean.
+229 library tests (227 pass, 2 ignored) and 22 integration tests, `cargo fmt` clean.
 
 ## Run
 
@@ -58,6 +59,7 @@ Artifacts: per-window `snapshots.jsonl`, PNG overlays, `run_manifest.json`, and 
 | `docs/KNOWN_LIMITATIONS.md` | measured limitations |
 | `docs/ACCEPTANCE_THRESHOLDS.md` | thresholds registered before the final run |
 | `docs/AUDIT_REPORT.md` | the source audit that started the repair |
+| `docs/HANDOFF_STATE.md` | repository state, corrections to the 2026-12-18 handoff, where the owner specification lives, and the open decision |
 | `HISTORY.txt` | chronological record of every measurement, including the negative results |
 
 ## Principles the code follows
