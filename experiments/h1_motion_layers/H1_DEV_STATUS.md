@@ -528,3 +528,45 @@ correct, the estimator genuinely prefers one motion everywhere except on H1-A or
 The configuration is left at `sigma_inflation = 2.8` because that is the approved C-11 scalar and
 flipping it to 1.0 would be recovering a number rather than fixing a cause. The canary therefore
 fails at the committed configuration, and Stage 0 is not complete.
+
+## Directional per-point Sigma_flow implemented: the canary passes at the committed configuration
+
+The scalar `sigma_inflation` multiplier is gone from the inference path. Each observation now
+carries the estimator's own per-point uncertainty, `FlowPoint::uncertainty_px` (the round-trip
+residual combined with the conditioning of the local linear system), propagated into the dense
+field as `FlowField::sigma`: it grows with the distance from the nearest tracked point in units of
+N_x = 3 px, and again with the disagreement between the tracked points around it. Trajectory
+observations take the mean of their frames' per-point uncertainties.
+
+**Canary, H1-A oracle, seed 11, committed configuration:** M=2 selected, ll(M=1) 395.271,
+ll(M=2) 432.568 (gain 37.3), BIC(M=2) -779.579 against BIC(M=1) -750.616. It passes because the
+likelihood and the criterion are right, not because inflation was turned off.
+
+Q3 calibration with the directional sigma, seeds 11 and 13: object interior median r 4.17 and 4.15,
+boundary 2.36 and 2.36, background 1.20 and 1.08. The uncertainty is now **too small** in all three
+regions, worst inside the body: `uncertainty_px` from the round-trip residual and conditioning does
+not capture the aperture bias that Q3 measured, so the calibration target (median r near 1) is not
+met. This is recorded as an open calibration item, not tuned.
+
+Stage 0 verification set, seed 11, directional sigma:
+
+| scenario | flow | declared | effective | predictively distinct | covering | coverage | pair F1 | precision | recall | false-merge |
+|---|---|---|---|---|---|---|---|---|---|---|
+| H1-A | oracle | 2 | 2 | 1 | 2 | 0.89 | 0.90 | 0.80 | 0.89 | 0.000 |
+| H1-A | estimated | 1 | 1 | 1 | 1 | 1.00 | 1.00 | 0.11 | 1.00 | 0.000 |
+| H1-B1 | oracle | 1 | 1 | 1 | 1 | 1.00 | 0.67 | 0.05 | 1.00 | 1.000 |
+| H1-B1 | estimated | 1 | 1 | 1 | 1 | 1.00 | 0.67 | 0.05 | 1.00 | 1.000 |
+| H1-C | oracle | 1 | 1 | 1 | 1 | 1.00 | 1.00 | 0.20 | 1.00 | 0.000 |
+| H1-C | estimated | 1 | 1 | 1 | 1 | 1.00 | 1.00 | 0.20 | 1.00 | 0.000 |
+| H1-D1 | oracle | 1 | 1 | 1 | 1 | 1.00 | 0.67 | 0.07 | 1.00 | 1.000 |
+| H1-D1 | estimated | 1 | 1 | 1 | 1 | 1.00 | 0.67 | 0.07 | 1.00 | 1.000 |
+
+## Separate defect, independent of sigma: single-component collapse on every scene but H1-A oracle
+
+With the mixture normalisation correct and the directional sigma in place, every scenario except
+H1-A oracle selects **one** component that covers the whole frame: H1-B1 coverage 1.00 with object
+precision 0.05 and false-merge rate 1.000; H1-C coverage 1.00 with precision 0.20; H1-D1 coverage
+1.00 with precision 0.07 and false-merge 1.000. A single affine over the whole frame is the
+maximum-entropy answer when the evidence does not separate two motions, and the correct
+normalisation now lets it win. That is the next defect to diagnose and it is independent of the
+uncertainty question.

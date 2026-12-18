@@ -35,10 +35,6 @@ afterwards:
 Metrics that are reported but not gated: pair precision/recall, false merge and false split
 rates, VI, per-stage timings, identity switch counts.
 
-*Annotation added during Stage 1 documentation repair, no threshold changed:* the final split is
-seeds 207-261 (S1 207, S2 221, S3 231, S4 241, S5 251, S6 261) per the Splits table above, and the
-"Measured on final split" column of `docs/VERDICTS.md` is that split in both conditions.
-
 ## How a NO-GO is reported
 
 A capability that misses its threshold is reported as NO-GO with the measured number, the

@@ -155,9 +155,25 @@ pub struct FlowField {
     pub v: Vec<f32>,
     /// Confidence in [0,1] per pixel; zero means invalid.
     pub confidence: Vec<f32>,
+    /// Per-pixel propagated flow uncertainty in pixels. At a tracked point it is the estimator's
+    /// own uncertainty (round-trip residual combined with the local system's conditioning); at an
+    /// interpolated pixel it grows with the distance from the nearest tracked point and with the
+    /// disagreement between the tracked points around it. This replaces a single scalar inflation
+    /// with a directional, per-point Sigma_flow(x).
+    pub sigma: Vec<f32>,
 }
 
 impl FlowField {
+    /// Propagated flow uncertainty at a pixel, in pixels. Falls back to the nominal value when a
+    /// field was built without one (for example a ground-truth flow field).
+    pub fn sigma_at(&self, x: usize, y: usize, fallback: f64) -> f64 {
+        let i = y * self.width + x;
+        match self.sigma.get(i) {
+            Some(s) if s.is_finite() && *s > 0.0 => *s as f64,
+            _ => fallback,
+        }
+    }
+
     pub fn at(&self, x: usize, y: usize) -> [f32; 2] {
         let i = y * self.width + x;
         [self.u[i], self.v[i]]

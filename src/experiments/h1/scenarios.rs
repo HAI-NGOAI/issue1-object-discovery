@@ -333,6 +333,7 @@ pub fn render(scenario: Scenario, seed: u64, cfg: &H1Config) -> RenderedScene {
             object_id,
             mode_id,
             true_flow: FlowField {
+                sigma: Vec::new(),
                 width: w,
                 height: h,
                 u,

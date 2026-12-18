@@ -21,13 +21,6 @@ the six controlled scenarios and it is not a basis for any GO.**
 
 ## Results, last window of each sequence
 
-**Data: DAVIS 2017 validation, three sequences, last window of each. No split, no seeds: these
-are fixed real videos, not a seed set.** **ARI here is pixel ARI, over all pixels, computed by
-the evaluator script; it is not the track ARI reported in `docs/TEST_AND_BENCHMARK_REPORT.md`
-and the two are never compared.** **Precision 1.000 in this table is an artifact of background
-exclusion plus DAVIS annotating salient objects only (see the caveats below); it does not mean
-the system merges correctly.**
-
 | Sequence | annotated objects | regions | tracks | regions on the annotated object | ARI | VI (bits) | pair F1 | precision | recall |
 |---|---|---|---|---|---|---|---|---|---|
 | bear | 1 | 174 | 264 | 36 | 0.0036 | 6.743 | 0.108 | 1.000 | 0.057 |
@@ -41,7 +34,7 @@ Runtime: about 0.45 s per frame at 240x180 including overlay rendering.
 ## Reading it
 
 * **The segmentation does not respect object boundaries.** One annotated object is covered by
-  32-37 separate regions, and pixel ARI against the annotation is 0.001-0.004, i.e.
+  32-37 separate regions, and adjusted Rand index against the annotation is 0.001-0.004, i.e.
   indistinguishable from chance. The synthetic scenes showed the same fragmentation at smaller
   scale; on real video it is worse.
 * **Precision 1.000 with recall 0.06-0.08** is the signature of a system that never merges

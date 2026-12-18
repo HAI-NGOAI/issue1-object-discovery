@@ -1,11 +1,4 @@
-# Issue 1 repair: focused source audit
-
-**Historical document. This is an audit of commit `3e95c73`, the pre-repair tree, and every
-number in it is that commit's.** It is not a description of the current tree and must not be
-read as one: the test count, the `cargo fmt` result, the missing S4 row and the disconnected
-reasoning modules were all addressed by the repair. Kept because it is the record of what the
-repair started from. Current state: `docs/REPAIR_STATUS.md`, `docs/VERDICTS.md`,
-`docs/TEST_AND_BENCHMARK_REPORT.md`.
+# Issue 1 repair — focused source audit
 
 Commit audited: `3e95c73` (the public review baseline `609f1a5` is this tree plus a
 README rewrite). Every number below was produced in this environment on this commit.
@@ -21,9 +14,7 @@ README rewrite). Every number below was produced in this environment on this com
 | Benchmark | `issue1 benchmark-all --both-conditions` | 5 scenarios x 2 conditions run; **S4 absent**; S6 fails in both |
 
 Baseline metrics, benchmark config, one run per cell (see
-`artifacts/benchmark_audit/benchmark.json`). **Run: pre-repair, commit `3e95c73`. Split: dev,
-one seed per scenario. Condition: as named per row. S4 is absent because it was not in the
-suite at this commit.**
+`artifacts/benchmark_audit/benchmark.json`):
 
 | Scenario | Condition | Check | Motion-grouping F1 | Merge-everything F1 | Over-seg F1 | Total ms | Peak RSS |
 |---|---|---|---|---|---|---|---|

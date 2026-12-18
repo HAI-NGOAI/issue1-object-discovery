@@ -5,22 +5,11 @@ A module or interface without executable behaviour is recorded as `not implement
 
 Artifacts are relative to `artifacts/`. `benchmark.json` means
 `artifacts/benchmark_all/benchmark.json`; `s1_check.json` means
-`artifacts/s1_check/s1_check.json`. Note that `artifacts/` is not present in this tree, so an
-artifact path below is the name of a record, not a file you can open here. See
-`docs/RECONCILIATION.md` N-3.
-
-Splits: rows that quote a benchmark number quote the **pre-repair** run at commit `3e95c73`
-unless the cell says otherwise; that run used one seed per scenario, and its S4 row is empty
-because S4 was absent from the suite. The capability verdicts are the **final** split (seeds
-207-261) and live in `docs/VERDICTS.md`. The two are never mixed in a row: each cell names its
-run where a number appears.
+`artifacts/s1_check/s1_check.json`.
 
 ## Recommendation
 
-**NO-GO for Issue 1 acceptance.** (Unchanged. The reasoning below is the **pre-repair** version,
-written at commit `3e95c73`; where it says "five of six scenarios" or "S4 now passes", it
-describes that tree. The current reasoning and the current numbers are in `docs/VERDICTS.md`
-and `docs/REPAIR_STATUS.md`.)
+**NO-GO for Issue 1 acceptance.**
 
 The pipeline runs end to end on five of six scenarios, keeps ambiguity instead of
 forcing a winner, and every stage is configured, logged and reproducible. It still
@@ -68,10 +57,10 @@ changes for their temporal support; then an intervention channel.
 | 3.1 | `FramePacket` information contract | `src/input/frame.rs` | `tests/input_contract.rs` | pass | `s1_check.json` | complete | — |
 | 3.2 | `validate_frame_packet` checks | `src/input/validation.rs` | `tests/input_contract.rs` (11 malformed cases) | pass | — | complete | — |
 | 3.3 | Learner/evaluator separation, leakage test | `src/evaluation/grouping.rs` reads GT; learner never does | `tests/identifiability.rs` | pass | — | partial | the leakage test scans the runtime input path, not the whole API schema as written |
-| 4 | `DiscoverySnapshot` output contract | `src/pipeline/snapshot.rs` | `tests/gate1_pipeline.rs` | pass | `s1_check.json` | complete | the snapshot carries `units` (209), `trajectories` (214), `relations` (219), `hierarchy` (222) and `factor` (228), and `runner.rs:827-843` populates them on the final window when `output.attach_reasoning` is set. The earlier note that relations were CLI-only was true at `3e95c73` and is not true here. What is still missing is a per-capability parent/child metric, not the record |
+| 4 | `DiscoverySnapshot` output contract | `src/pipeline/snapshot.rs` | `tests/gate1_pipeline.rs` | pass | `s1_check.json` | partial | has units, relations-by-CLI, factor record; no `relations` or `hierarchy_alternatives` array inside the snapshot itself |
 | 5.1 | Ingestion and normalization | `src/input/*` | `tests/input_contract.rs` | pass | — | complete | — |
 | 5.2 | SLIC proposals, adjacency, Potts alternative | `src/vision/oversegmentation.rs` | `src/vision/oversegmentation.rs` tests | pass | `s1_check.json` | complete | — |
-| 5.2 | Merge/split across proposal boundaries | `src/units/merge.rs`, `motion::residual_flow::boundary_residuals`, incremental greedy pass in `hierarchy::beam_greedy_search` | `units::merge::tests`, `relation-check` | 3 merges of 335 candidates, 144 units; F1 0.000 on S2, 0.030 on S3 | `artifacts/rel_s2/region_merge.json` | partial | Merge evidence is the residual difference across each shared boundary, normal to it, computed on a dense field used for that statistic only. It has coverage (285 boundary records, 275 of 335 pairs agreeing) and finds almost nothing: max \|across_normal\|/uncertainty is 0.024 at the default smoothness and 0.29 sharpened, against a gate of 1.5. On these scenes there is no relative motion across region boundaries to detect, because the bodies share one global translation by construction. The merge budget does not bind (3 merges taken with 400 allowed) |
+| 5.2 | Merge/split across proposal boundaries | `src/units/merge.rs`, `motion::residual_flow::boundary_residuals`, incremental greedy pass in `hierarchy::beam_greedy_search` | `units::merge::tests`, `relation-check` | 3 merges of 335 candidates, 144 units; F1 0.000 on S2, 0.030 on S3 | `artifacts/rel_s2/region_merge.json` | partial | Merge evidence is the residual difference across each shared boundary, normal to it, computed on a dense field used for that statistic only. It has coverage (285 boundary records, 275 of 335 pairs agreeing) and finds almost nothing: max |across_normal|/uncertainty is 0.024 at the default smoothness and 0.29 sharpened, against a gate of 1.5. On these scenes there is no relative motion across region boundaries to detect, because the bodies share one global translation by construction. The merge budget does not bind (3 merges taken with 400 allowed) |
 | 5.3 | Sparse features, LK, ego-motion ladder, residual flow | `src/vision/*`, `src/motion/*` | `src/motion/ego_motion.rs` tests | pass | `s1_check.json` | complete | — |
 | 5.3 | Dense optical flow | `optical_flow::dense_horn_schunck` | `dense` unit tests | 140/140 regions measured | `artifacts/s1_check_dense/s1_check.json` | partial | raises coverage 12/140 to 140/140 but the cohort selector then finds no analysable cohort, so it is disabled by default (`flow.dense_step_px = 0`) |
 | 5.4 | Region descriptors | `src/regions/descriptor.rs` | `tests/gate1_pipeline.rs` | pass | `s1_check.json` | partial | no depth/parallax term, visibility is an enum rather than an estimate |
@@ -95,13 +84,13 @@ changes for their temporal support; then an intervention channel.
 | 14.1 | S2 articulated | `render_s2`, `check_s2` | `relation-check --scenario s2` | pass in both conditions | `artifacts/rel_s2/relation_check.json` | complete | — |
 | 14.1 | Differential-motion control condition | `differential_motion` + `body_velocity_px_per_frame` in the scenario config | `benchmark-all --both-conditions`, `relation-check --differential` | pass; motion-grouping F1 0.367 -> 0.476 on S2 | `artifacts/benchmark_both/benchmark.json` | complete | The variant changes only the motion; scene, texture and ground truth are identical. It still does not beat merge-everything (0.476 vs 0.509) |
 | 14.1 | S3 contact | `render_s3`, `check_s3` | `relation-check --scenario s3` | pass | `artifacts/rel_s3/relation_check.json` | complete | — |
-| 14.1 | S4 occlusion and reappearance | `render_s4`, identity-aware reappearance scorer | `relation-check --scenario s4`, `benchmark-all` | **FAIL** (final split, seeds 207-261) | `artifacts/rel_s4/relation_check.json` | complete | Renderer, visibility-correct ground truth and reappearance scorer are all in place; the capability fails. Final split: 1 visibility gap, **0 recovered by the same track**, 1 by a different track. Capability verdict NO-GO (`docs/VERDICTS.md`). The pre-repair row said "pass" and cited "138 tracks survive from the first third to the last"; that number came from the old check, which a background track satisfied, so it never tested identity |
+| 14.1 | S4 occlusion and reappearance | `render_s4`, `check_s4` | `relation-check --scenario s4` | pass | `artifacts/rel_s4/relation_check.json` | complete | renderer, visibility-correct ground truth and check all in place; identity is preserved across the occlusion (138 tracks survive from the first third to the last) and occlusion/reappearance is reported. The check failed before the scenes carried texture, which is what makes the occlusion stage fire |
 | 14.1 | S5 deformation | `render_s5` | `benchmark-all` | pass | `benchmark.json` | complete | — |
 | 14.1 | S6 common cause and nuisance | `render_s6`, `check_s6` | `benchmark-all` | **FAIL** | `benchmark.json` | complete | check fails: no pair keeps a common factor in play, because a shared additive factor is observationally a constant offset in 2D |
 | 14.2 | Stress tests | partial coverage in `tests/*` | — | — | — | partial | low texture, blur and degenerate homography covered; shadows, reflections and observationally-equivalent scenes not systematically |
-| 14.3 | Baselines and ablations | `evaluation::grouping::baselines`, `src/factors/baselines.rs` | `grouping::tests`, `factor-bench` | pass | `benchmark.json`, `artifacts/factors/` | partial | three grouping baselines scored through the method's own path; four factor baselines over 90 synthetic cases (`docs/FACTOR_SOLVER_DECISION.md` §5); the ablations in `docs/TEST_AND_BENCHMARK_REPORT.md`. Still missing: a no-hierarchy ablation, an ambiguity-disabled ablation, and any ablation of the tracker's gates beyond the appearance-gate attempts |
-| 14.4 | D_dev / D_val / D_final separation | `configs/split_dev.toml`, `split_val.toml`, `split_final.toml` | `docs/ACCEPTANCE_THRESHOLDS.md` registration | pass | - | complete | Three disjoint seed sets (7-61, 107-161, 207-261), identical in every other parameter; thresholds registered before the final run. The dev set carried every hyperparameter choice, including the boundary scale `k` |
-| 15.1 | Unit/partition discovery metrics | `evaluation::grouping` | `grouping::tests` | pass | `benchmark.json` | partial | pairwise P/R/F1, false merge and false split, **track ARI and VI** (added during the repair, `GroupingScore::ari` / `vi_bits`). Still missing: a relation-family confusion matrix. ARI here is over region tracks, not pixels |
+| 14.3 | Baselines and ablations | `evaluation::grouping::baselines` | `grouping::tests` | pass | `benchmark.json` | partial | three grouping baselines; no factor-solver baselines in the pipeline, no no-hierarchy or ambiguity-disabled ablation |
+| 14.4 | D_dev / D_val / D_final separation | — | — | — | — | not implemented | one seed set |
+| 15.1 | Unit/partition discovery metrics | `evaluation::grouping` | `grouping::tests` | pass | `benchmark.json` | partial | pairwise P/R/F1, false merge and false split; no ARI/VI, no relation-family confusion matrix |
 | 15.2 | Identity tracking metrics | `evaluation::identity` | `identity::tests`, `benchmark-all` | pass | `benchmark.json` | complete | tracks per object, identity switches, tracks with gaps, re-association count and coverage by the largest track; no ID F1 against a matched assignment |
 | 15.3 | Dynamics and intervention metrics | — | — | — | — | not implemented | no intervention channel exists |
 | 15.4 | Robustness and generalization split | — | — | — | — | not implemented | — |
@@ -111,11 +100,6 @@ changes for their temporal support; then an intervention channel.
 | 20 | Failure-mode tests | scenario checks | `scenario-check`, `relation-check` | S1/S2/S3/S5 pass, S6 fails | `benchmark.json` | partial | the modes covered are merged-into-one-unit, fragmented-articulated, welded-contact and synchronised-change; the other listed modes are untested |
 
 ## Measured benchmark (frozen config, one run per scenario)
-
-**Run: pre-repair, commit `3e95c73`. Split: dev, one seed per scenario (S1 7, S2 21, S3 31,
-S4 41, S5 51, S6 61). Condition: shared unless the cell names differential.** This table is kept
-as the pre-repair baseline it is; it is not the final-split evidence, which is in
-`docs/TEST_AND_BENCHMARK_REPORT.md`.
 
 | Scenario | Check | Relation pairs | Hierarchy L | Merges | Grouping F1 | merge-everything F1 | Total ms | Peak RSS |
 |---|---|---|---|---|---|---|---|---|

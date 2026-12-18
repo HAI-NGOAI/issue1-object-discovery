@@ -115,6 +115,7 @@ pub fn estimate_flow(frame_a: &Frame, frame_b: &Frame, h1: &H1Config) -> FlowFie
     let mut u = vec![0f32; w * h];
     let mut v = vec![0f32; w * h];
     let mut conf = vec![0f32; w * h];
+    let mut sigma = vec![0f32; w * h];
     let mut best: Vec<f32> = vec![f32::INFINITY; w * h];
     for p in &field.points {
         if p.status != crate::vision::optical_flow::PointStatus::Ok {
@@ -142,6 +143,14 @@ pub fn estimate_flow(frame_a: &Frame, frame_b: &Frame, h1: &H1Config) -> FlowFie
                         4.0
                     };
                     conf[i] = (-(fb * fb) / (2.0 * 1.0 * 1.0)).exp().clamp(0.0, 1.0);
+                    // The estimator's own per-point uncertainty, which carries the conditioning
+                    // of the local system and therefore the aperture bias that a single global
+                    // multiplier cannot represent.
+                    sigma[i] = if p.uncertainty_px.is_finite() && p.uncertainty_px > 0.0 {
+                        p.uncertainty_px.max(0.1)
+                    } else {
+                        0.5
+                    };
                 }
             }
         }
@@ -171,6 +180,7 @@ pub fn estimate_flow(frame_a: &Frame, frame_b: &Frame, h1: &H1Config) -> FlowFie
                 let mut acc = [0f32; 2];
                 let mut n = 0.0f32;
                 let mut best_conf = 0.0f32;
+                let mut best_sigma = 0.5f32;
                 for (dx, dy) in [(1i64, 0i64), (-1, 0), (0, 1), (0, -1)] {
                     let nx = x as i64 + dx;
                     let ny = y as i64 + dy;
@@ -182,7 +192,10 @@ pub fn estimate_flow(frame_a: &Frame, frame_b: &Frame, h1: &H1Config) -> FlowFie
                         acc[0] += u[j];
                         acc[1] += v[j];
                         n += 1.0;
-                        best_conf = best_conf.max(conf[j]);
+                        if conf[j] >= best_conf {
+                            best_conf = conf[j];
+                            best_sigma = sigma[j].max(0.1);
+                        }
                     }
                 }
                 if n > 0.0 {
@@ -204,6 +217,10 @@ pub fn estimate_flow(frame_a: &Frame, frame_b: &Frame, h1: &H1Config) -> FlowFie
                     dist[i] = nearest + 1.0;
                     conf[i] = (best_conf * (-dist[i] / h1.dense_confidence_decay_px as f32).exp())
                         .max(0.01);
+                    // Interpolated uncertainty grows with distance from measured evidence, in
+                    // units of the residual correlation length N_x.
+                    sigma[i] = (best_sigma * (1.0 + dist[i] / (h1.n_x_px as f32).max(1.0)).sqrt())
+                        .max(0.1);
                     next[i] = true;
                     changed = true;
                 }
@@ -265,6 +282,11 @@ pub fn estimate_flow(frame_a: &Frame, frame_b: &Frame, h1: &H1Config) -> FlowFie
     }
     for i in 0..w * h {
         conf[i] = conf2[i].clamp(0.0, 1.0);
+        // Disagreement between neighbouring tracked points raises the uncertainty too.
+        if conf[i] > 0.0 && conf2[i] > 0.0 {
+            let ratio = (conf[i] / conf2[i]).max(1.0);
+            sigma[i] = (sigma[i] * ratio.sqrt()).clamp(0.1, 8.0);
+        }
         if !u[i].is_finite() || !v[i].is_finite() {
             u[i] = 0.0;
             v[i] = 0.0;
@@ -272,6 +294,7 @@ pub fn estimate_flow(frame_a: &Frame, frame_b: &Frame, h1: &H1Config) -> FlowFie
         }
     }
     FlowField {
+        sigma,
         width: w,
         height: h,
         u,

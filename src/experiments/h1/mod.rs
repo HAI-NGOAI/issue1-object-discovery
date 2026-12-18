@@ -72,6 +72,7 @@ pub fn run_one(
         })
         .collect();
     let flow = flows.last().cloned().unwrap_or(types::FlowField {
+        sigma: Vec::new(),
         width: cfg.width,
         height: cfg.height,
         u: vec![0.0; cfg.width * cfg.height],
@@ -112,9 +113,14 @@ pub fn run_one(
                         .iter()
                         .filter(|o| o.valid)
                         .map(|o| {
-                            let c = (o.weight as f64).clamp(1e-9, 1.0);
-                            let fb2 = (-c.ln() * 2.0 * cfg.sigma_fb_px * cfg.sigma_fb_px).max(0.0);
-                            cfg.sigma0_px * cfg.sigma0_px + cfg.kappa * fb2
+                            // Directional per-point Sigma_flow: the propagated per-pixel
+                            // uncertainty at the trajectory's own frames.
+                            let s = flow.sigma_at(
+                                o.x.clamp(0.0, (cfg.width - 1) as f64) as usize,
+                                o.y.clamp(0.0, (cfg.height - 1) as f64) as usize,
+                                cfg.sigma0_px,
+                            );
+                            s * s
                         })
                         .collect();
                     let base = if vars.is_empty() {
@@ -122,7 +128,7 @@ pub fn run_one(
                     } else {
                         vars.iter().sum::<f64>() / vars.len() as f64
                     };
-                    cfg.sigma_inflation * cfg.sigma_inflation * base
+                    base
                 },
                 intensity: [0.0; 3],
                 visible: t.mean_confidence > 0.0,

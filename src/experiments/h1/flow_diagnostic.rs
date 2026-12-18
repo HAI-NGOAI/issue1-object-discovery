@@ -57,7 +57,11 @@ fn quantile(v: &[f64], q: f64) -> f64 {
 fn sigma_at(flow: &FlowField, x: usize, y: usize, cfg: &H1Config) -> f64 {
     let conf = (flow.confidence_at(x, y) as f64).clamp(1e-9, 1.0);
     let fb2 = (-conf.ln() * 2.0 * cfg.sigma_fb_px * cfg.sigma_fb_px).max(0.0);
-    cfg.sigma_inflation * (cfg.sigma0_px * cfg.sigma0_px + cfg.kappa * fb2).sqrt()
+    flow.sigma_at(
+        x,
+        y,
+        (cfg.sigma0_px * cfg.sigma0_px + cfg.kappa * fb2).sqrt(),
+    )
 }
 
 pub fn run(seed: u64, cfg: &H1Config) -> FlowDiagnostic {

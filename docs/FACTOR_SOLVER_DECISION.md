@@ -105,9 +105,6 @@ explanations and never presents a single decomposition as the answer.
 
 ## 4. Measured results (this machine, release build)
 
-**Suite: 18 synthetic families x 5 seeds = 90 cases. This is not a dev/val/final split and no
-split applies: the families are generated, and every case runs all five methods.**
-
 `artifacts/factors/` — 18 scenarios × 5 seeds = **90 cases**, every case run
 through all five methods.
 
@@ -153,8 +150,6 @@ milestone, not a change made here.
 
 ## 5. Baselines (§6.4)
 
-**Same suite as §4: 18 families x 5 seeds, every case run through every method.**
-
 | method | what it is | measured behaviour |
 |---|---|---|
 | measured nuisance regression | weighted LS of each row on an observed nuisance series; residual is `F` | data term exactly 0 on observed entries; `faL ≈ 1.0` — it removes the shared component *and* most of the local change when the two are collinear, which is why it is a control, not a competitor |
@@ -164,9 +159,6 @@ milestone, not a change made here.
 | no separation | `L = F = 0` | reconstruction error 1.0 by construction |
 
 ## 6. Complexity, measured (§6.6)
-
-**Timings only, on this machine in a release build; no split, no seeds. These are not benchmark
-results and carry no threshold.**
 
 Full SVD per primal step (nalgebra, both singular vectors), measured wall clock:
 
