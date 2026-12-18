@@ -103,8 +103,26 @@ pub fn run_one(
                 frame: last,
                 flow: t.mean_flow,
                 weight: t.mean_confidence,
-                variance: cfg.sigma0_px * cfg.sigma0_px
-                    + cfg.kappa * t.mean_fb_error * t.mean_fb_error,
+                // Aggregate of the trajectory's per-frame observation variances, not
+                // mean(1 - confidence) treated as a pixel error. Averaging variances keeps the
+                // trajectory's own measurement noise in the same units as a single observation.
+                variance: {
+                    let vars: Vec<f64> = t
+                        .observations
+                        .iter()
+                        .filter(|o| o.valid)
+                        .map(|o| {
+                            let c = (o.weight as f64).clamp(1e-9, 1.0);
+                            let fb2 = (-c.ln() * 2.0 * cfg.sigma_fb_px * cfg.sigma_fb_px).max(0.0);
+                            cfg.sigma0_px * cfg.sigma0_px + cfg.kappa * fb2
+                        })
+                        .collect();
+                    if vars.is_empty() {
+                        cfg.sigma0_px * cfg.sigma0_px
+                    } else {
+                        vars.iter().sum::<f64>() / vars.len() as f64
+                    }
+                },
                 intensity: [0.0; 3],
                 visible: t.mean_confidence > 0.0,
                 group: k,

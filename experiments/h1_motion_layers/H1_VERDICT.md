@@ -1,5 +1,22 @@
 # H1 verdict
 
+## REOPENED
+
+**The NO-GO below was produced with a defect in place and is not a statement about the layer
+formulation.** During the follow-up work the components were found to be collapsing onto one
+affine fit in every run, so the mode counts, coverages and pair F1 values in this document were
+measured on an estimator that could not represent more than one motion. The verdict is reopened:
+it is neither confirmed nor overturned, and no criterion in it should be quoted until the
+corrected estimator has been re-run on the same seeds.
+
+What is known about the defect now, measured rather than assumed: with two synthetic clusters of
+known motion the components separate when the clusters are spatially interleaved (u-translations
+0.214 and 1.393 against truths 0.000 and 1.600, soft but distinct), and they collapse to one fit
+when the clusters occupy disjoint spatial ranges, because a single affine with a spatial gradient
+explains both. The estimator is therefore working as written; what it lacks is a reason to prefer
+two motions over one when one affine can approximate the flow field. On H1-A oracle flow the
+components now reach two distinct parameter vectors; on estimated flow they still reach one.
+
 ## NO-GO
 
 H1-A fails its preregistered criterion on the estimated-flow condition, and the overall GO

@@ -248,3 +248,79 @@ is not an improvement as it stands; it is recorded because it localises the defe
 
 Duplicate detection remains disabled. The boundary test remains disabled: with identical components
 its statistic is numerically zero, and it can only be judged once the components stay distinct.
+
+## Two-cluster trace: where the collapse actually happens
+
+Instrumented the two-cluster test (cluster A: u-translation 1.6; cluster B: 0.0), printing per
+iteration the mean responsibility of each cluster in each mode, the fitted u-translation of each
+mode, and its support mass:
+
+```
+init 0: u-translation 0.000      init 1: u-translation 1.600
+it 0: qA=[0.07, 0.93] qB=[0.93, 0.07] affine=[0.00, 1.60] support=[0.0, 0.0]
+      mstep k0: weightA=172.2  weightB=2227.8
+      mstep k1: weightA=2227.8 weightB=172.2
+it 1: qA=[0.47, 0.53] qB=[0.53, 0.47] affine=[1.54, 1.87] support=[2400.0, 2400.0]
+it 2: qA=[0.50, 0.50] qB=[0.50, 0.50] affine=[1.88, 1.91] support=[2400.0, 2400.0]
+it 3: qA=[0.50, 0.50] qB=[0.50, 0.50] affine=[1.90, 1.90] support=[2400.0, 2400.0]
+```
+
+Read against the two branches that were posed:
+
+* The responsibilities are **not** equal at it 0: they are 0.07 / 0.93, correctly separated. So the
+  E-step is not equalising first.
+* The M-step receives the **correct** weights: mode 0 gets 172 on cluster A and 2228 on cluster B,
+  mode 1 the reverse.
+* And the fitted parameters are still wrong: mode 0, which is weighted 13:1 towards cluster B
+  (u = 0), comes out at u-translation **1.54**, and mode 1, weighted 13:1 towards cluster A
+  (u = 1.6), comes out at **1.87**.
+
+A separate test isolates the fit routine: `Model::fit` given hard 0/1 cluster weights recovers
+1.600 and 0.000 exactly. So the fit honours weights when called directly, and the same routine
+called from the M-step with the same data produces the opposite assignment.
+
+**The defect is between the weight vector and the stored parameters inside the M-step loop**, not
+in the E-step, not in the responsibilities, and not in the fit routine itself. The next thing to
+check is the M-step loop's indexing: whether `models[k]` is the model whose weights were just
+built, or whether the loop writes into a different element than the one the weights belong to.
+
+### The 1.899 number explained
+
+1.899 is the least-squares intercept of a fit over **both** clusters at once (slope -0.018, which
+is what a single line through u=1.6 at x≈20 and u=0 at x≈100 gives). It is not a weighted average
+of the two true translations; it is the union fit. So the models are being fitted on all the data,
+which is consistent with the weights being applied to the wrong model rather than with a ridge or
+an intercept absorbing the difference.
+
+## The M-step was not the defect, and the audit items are fixed
+
+The earlier reading that the M-step writes weights into the wrong element was wrong, and the trace
+shows why: with the two clusters in **disjoint x ranges**, one affine with a spatial gradient
+explains both motions almost perfectly, so the mixture correctly converges to one component. The
+intercept 1.899 was that union fit, not a swap. The fit routine honours its weights (hard 0/1
+weights recover 1.600 and 0.000 exactly), and the M-step passes the right weights.
+
+With the test clusters **spatially interleaved** on a checkerboard, no single affine explains both,
+and the components separate: after one M-step, u-translations 0.116 and 1.487 against truths 0.000
+and 1.600, converging to 0.214 and 1.393. Soft responsibilities with the covariance floor shrink
+the two toward each other; they stay distinct and bracketing. Both tests are permanent and the
+whole suite passes with none ignored (219 tests).
+
+Fixed, per the audit:
+
+* `build_components` now uses the propagated per-pixel uncertainty for each pixel's observation
+  variance instead of a fixed nominal value.
+* The trajectory observation variance is now the mean of the trajectory's per-frame observation
+  variances instead of `mean(1 - confidence)` treated as a pixel error.
+
+H1-A, development seeds, seed 11, after these fixes:
+
+| condition | modes | distinct parameter vectors | covering components | coverage | pair F1 | object precision | object recall |
+|---|---|---|---|---|---|---|---|
+| oracle | 4 | 2 | 11 | 0.89 | 0.89 | 0.80 | 0.89 |
+| estimated | 4 | 1 | 21 | 0.58 | 0.58 | 0.49 | 0.58 |
+
+Distinct parameter vectors on oracle: `[-0.0012,0.0002,0.2008,-0.0003,0.0000,0.0502]` against
+`[-0.0171,0.0008,2.2299,-0.0043,0.0002,0.5575]`, a Euclidean distance of 2.07 in parameter space
+and 2.03 px in u-translation. On estimated flow all four vectors are identical to four decimals,
+so the pairwise distance is 0.0000.
