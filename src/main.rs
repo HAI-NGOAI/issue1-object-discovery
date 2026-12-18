@@ -144,6 +144,16 @@ enum Command {
         #[arg(long)]
         output: PathBuf,
     },
+    /// H1 diagnostic: how far apart are the two motions in the flow field, relative to the
+    /// per-point uncertainty?
+    H1Separation {
+        #[arg(long, default_value = "h1-b1")]
+        scenario: String,
+        #[arg(long, default_value = "11")]
+        seed: u64,
+        #[arg(long, default_value = "experiments/h1_motion_layers/config.toml")]
+        config: PathBuf,
+    },
     /// H1 experiment: every scenario, both flow conditions, both splits.
     H1Benchmark {
         #[arg(long, default_value = "experiments/h1_motion_layers/config.toml")]
@@ -1116,6 +1126,17 @@ fn main() -> Result<()> {
             let path = output.join("h1_flow_diagnostic.json");
             write_json(&path, &diag)?;
             println!("{}", serde_json::to_string_pretty(&diag)?);
+        }
+        Command::H1Separation {
+            scenario,
+            seed,
+            config,
+        } => {
+            let cfg = issue1::experiments::h1::load_config(&config)?;
+            let sc = issue1::experiments::h1::scenarios::Scenario::parse(&scenario)
+                .ok_or_else(|| anyhow::anyhow!("unknown H1 scenario {scenario}"))?;
+            let rep = issue1::experiments::h1::flow_diagnostic::separation(sc, seed, &cfg);
+            println!("{}", serde_json::to_string_pretty(&rep)?);
         }
         Command::H1Benchmark {
             config,

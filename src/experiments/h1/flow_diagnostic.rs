@@ -273,3 +273,122 @@ pub fn run(seed: u64, cfg: &H1Config) -> FlowDiagnostic {
             .to_string(),
     }
 }
+
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct SeparationReport {
+    pub scenario: String,
+    pub seed: u64,
+    /// Mean flow of the two dominant flow clusters, found without any ground truth.
+    pub cluster_mean_flow: [[f64; 2]; 2],
+    pub cluster_size: [usize; 2],
+    /// Distance between the two cluster mean flows, pixels.
+    pub separation_px: f64,
+    /// Mean per-point sigma within each cluster, pixels.
+    pub cluster_sigma: [f64; 2],
+    /// separation / sqrt(sigma1^2 + sigma2^2): below 1 means the two motions are inside the
+    /// uncertainty of a single observation pair.
+    pub separation_over_sigma: f64,
+    /// Mean |observed flow - own cluster mean| within each cluster, pixels.
+    pub within_cluster_spread: [f64; 2],
+}
+
+/// Are two motions present in the flow field far enough apart to be told apart, given the
+/// per-point uncertainty? Ground truth is not used: the two clusters come from k-means on the
+/// flow vectors themselves.
+pub fn separation(scenario: scenarios::Scenario, seed: u64, cfg: &H1Config) -> SeparationReport {
+    let scene = scenarios::render(scenario, seed, cfg);
+    let est = estimate_flow(&scene.frames[0], &scene.frames[1], cfg);
+    let (w, h) = (cfg.width, cfg.height);
+    let mut pts: Vec<([f64; 2], f64)> = Vec::new();
+    for y in 0..h {
+        for x in 0..w {
+            let c = est.confidence_at(x, y) as f64;
+            if c <= 0.0 {
+                continue;
+            }
+            let [u, v] = est.at(x, y);
+            if !u.is_finite() || !v.is_finite() {
+                continue;
+            }
+            pts.push(([u as f64, v as f64], est.sigma_at(x, y, cfg.sigma0_px)));
+        }
+    }
+    // Deterministic 2-means on the flow vectors.
+    let mut c0 = [f64::INFINITY, 0.0];
+    let mut c1 = [f64::NEG_INFINITY, 0.0];
+    for (f, _) in pts.iter() {
+        if f[0] < c0[0] {
+            c0 = *f;
+        }
+        if f[0] > c1[0] {
+            c1 = *f;
+        }
+    }
+    let mut assign = vec![0usize; pts.len()];
+    for _ in 0..20 {
+        let mut changed = false;
+        for (i, (f, _)) in pts.iter().enumerate() {
+            let d0 = (f[0] - c0[0]).powi(2) + (f[1] - c0[1]).powi(2);
+            let d1 = (f[0] - c1[0]).powi(2) + (f[1] - c1[1]).powi(2);
+            let a = if d0 <= d1 { 0 } else { 1 };
+            if assign[i] != a {
+                assign[i] = a;
+                changed = true;
+            }
+        }
+        for k in 0..2 {
+            let mut s = [0.0, 0.0];
+            let mut n = 0.0;
+            for (i, (f, _)) in pts.iter().enumerate() {
+                if assign[i] == k {
+                    s[0] += f[0];
+                    s[1] += f[1];
+                    n += 1.0;
+                }
+            }
+            if n > 0.0 {
+                let m = [s[0] / n, s[1] / n];
+                if k == 0 {
+                    c0 = m;
+                } else {
+                    c1 = m;
+                }
+            }
+        }
+        if !changed {
+            break;
+        }
+    }
+    let mut sig = [0.0f64; 2];
+    let mut cnt = [0usize; 2];
+    let mut spread = [0.0f64; 2];
+    for (i, (f, s)) in pts.iter().enumerate() {
+        let k = assign[i];
+        let m = if k == 0 { c0 } else { c1 };
+        sig[k] += s;
+        cnt[k] += 1;
+        spread[k] += ((f[0] - m[0]).powi(2) + (f[1] - m[1]).powi(2)).sqrt();
+    }
+    for k in 0..2 {
+        if cnt[k] > 0 {
+            sig[k] /= cnt[k] as f64;
+            spread[k] /= cnt[k] as f64;
+        }
+    }
+    let sep = ((c0[0] - c1[0]).powi(2) + (c0[1] - c1[1]).powi(2)).sqrt();
+    let denom = (sig[0] * sig[0] + sig[1] * sig[1]).sqrt();
+    SeparationReport {
+        scenario: format!("{scenario:?}").to_lowercase(),
+        seed,
+        cluster_mean_flow: [c0, c1],
+        cluster_size: cnt,
+        separation_px: sep,
+        cluster_sigma: sig,
+        separation_over_sigma: if denom > 0.0 {
+            sep / denom
+        } else {
+            f64::INFINITY
+        },
+        within_cluster_spread: spread,
+    }
+}
