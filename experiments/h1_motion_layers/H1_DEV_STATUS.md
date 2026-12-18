@@ -1,4 +1,18 @@
-# H1 development status (development seeds only; the test split has NOT been run)
+# H1 development status
+
+## Stage 0 headline finding
+
+**The evidence can separate the two motions; the likelihood cannot see it.**
+
+| measurement | H1-B1, seed 11 | meaning |
+|---|---|---|
+| separation between the two motion clusters | 3.01 px | the two motions are 3.01 px apart in the estimated flow |
+| separation / tracker-propagated sigma | **0.82** | inside the uncertainty: the criterion correctly selects one motion |
+| separation / within-cluster residual | **1.88** | outside the uncertainty: on the residual the data actually exhibits, the two motions are distinguishable |
+
+The observation model claims 2.0 to 2.9 times more uncertainty than the data exhibits (reported
+sigma 3.01 and 2.13 px against within-cluster spreads of 1.22 and 1.04 px). That gap, not the layer
+formulation and not the criterion, is where H1 currently fails.
 
 ## Long-term point trajectories: implemented, and their contribution measured
 
@@ -597,3 +611,23 @@ Above one. So on the residual the data actually exhibits, the two motions on H1-
 distinguishable, and it is the tracker-derived sigma that hides them. The open question is how to
 use that residual inside the likelihood without making duplicate components indistinguishable,
 which is what the naive substitution did.
+
+## Per-point local model-residual sigma: third construction, tried and reverted
+
+Constructed sigma per (point, mode) from the mean squared residual of the observations near that
+point, evaluated for that mode, accumulated over N_x and floored by the tracker's per-point
+uncertainty. Result on H1-A oracle seed 11: ll 395.271 for M=1, M=2 and M=3 - identical - so the
+criterion again selected M=1 and the canary regressed from 2 modes to 1. Reverted; the canary
+re-reads 2 modes, coverage 0.89, object precision 0.80.
+
+Why it cannot work as built: when two components have identical parameters, their residuals are
+identical at every point, so any sigma that is a function of those residuals is identical for the
+two components too, and the duplicate pair stays exactly indistinguishable - which is the correct
+behaviour for exact duplicates, but it means this construction cannot help the EM separate a pair
+that has not already separated. The separating signal has to come from somewhere that is not a
+function of the fitted modes alone.
+
+Three constructions of sigma have now been tried: the tracker's propagated uncertainty (works, but
+pessimistic by 2.0-2.9x against the residual), a mode-only covariance (duplicates indistinguishable
+by construction), and a per-(point, mode) local residual (duplicates indistinguishable again). Per
+the rule, a fourth construction is not attempted without a decision.

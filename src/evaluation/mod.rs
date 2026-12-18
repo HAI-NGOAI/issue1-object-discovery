@@ -5,7 +5,6 @@
 //! computed here, after predictions have been written, and are labelled as
 //! diagnostics rather than acceptance criteria.
 
-pub mod benchmark_v2;
 pub mod grouping;
 pub mod identity;
 pub mod metrics;
