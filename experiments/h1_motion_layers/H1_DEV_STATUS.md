@@ -404,3 +404,81 @@ hypothesis is not supported by either of the two measurements that would confirm
 Note on the comparison: the oracle row is over all eight development seeds and the estimated row is
 seed 11 alone, because the full estimated run at 320x240 exceeds the execution window. The
 seed-11 oracle at 2x is 2 covering components, coverage 0.96, pair F1 0.98.
+
+## Resolution hypothesis: negative result, closed
+
+At 2x resolution (320x240) the uncalibrated flow error inside the body is 2.74 px against 2.77 at
+1x, and the residual correlation length is N_x = 3 px at both resolutions. The error inside a body
+is therefore a bias that scales with the body's own motion, not a sampling artifact of the pixel
+grid. Resolution is not revisited.
+
+## Stage 0 item 6: what the motion-mode sample set contains
+
+**Inference samples the whole frame.** `flow_observations::from_flow` builds an observation for
+every pixel with non-zero confidence, and the trajectories are seeded on a grid across the whole
+frame (`trajectories::build`, step 2). No object mask, foreground filter or label enters the
+inference input.
+
+**The ground-truth mode count counts only non-zero mode ids.** `metrics::evaluate` builds
+`gt_modes` by filtering `truth.mode_id != 0`, so the static background is excluded.
+
+Consequence, stated plainly: for H1-A the correct oracle reference is **2 modes** (the moving body
+plus the static background as separate observable motion processes), not 1. Every statement in
+earlier reports that "the truth is 1 mode" is wrong, and the measurements read differently:
+
+| H1-A | measured modes (oracle) | measured modes (estimated) | correct reference |
+|---|---|---|---|
+| earlier reports | 2 | 4 | 1 (wrong: background excluded) |
+| corrected reading | 2, **correct** | 4, **two too many** | 2 (body + static background) |
+
+The oracle condition was not under-performing; it was matching the correct reference all along. The
+estimated condition produces four components where two are warranted, and after the mixture
+correction all four share one parameter vector, so it cannot represent even the body/background
+split. The `gt_mode_count` metric itself needs a whole-frame variant before any mode-count
+acceptance rule is stated, and no M=1 or M=2 rule will be applied until it has one.
+
+## Stage 0 items 1 and 3: the mixture likelihood, and the duplicate bonus that was still there
+
+**Formulation chosen: learned weights (Option B), because that is what the code does.** Each
+component's weight is its responsibility mass, `alpha_k = support_k / sum_j support_j`, and
+`log alpha_k` enters the likelihood: `ell_g = logsumexp_k(log alpha_k + ell_gk)`. No additional
+`-ln M` is subtracted anywhere, and the BIC parameter count includes `M - 1` independent weights.
+
+**Parameter count verified from the type, not assumed.** `Model` carries 6 affine coefficients,
+1 residual covariance, and one coefficient per flexible basis pair. So an affine component is
+7 parameters, not 6, and
+
+    p_M = 7M + (M - 1)          BIC = -2 ell + p_M ln(N_eff)
+
+`N_eff` counts independent blocks (`block_px` x `block_px` x `block_frames`) rather than raw
+observations, because neighbouring pixels share a residual correlation length of N_x = 3 px
+(measured) and successive frames of one trajectory are not independent. Ordinary BIC is not valid
+for mixture models (the regularity conditions fail and the likelihood is unbounded for collapsing
+covariances); it is used as a relative comparison across M with the same N_eff, and held-out
+likelihood is reported alongside it.
+
+**The duplicate-component bonus was still present before this change, and it is now gone.** On a
+single-motion dataset (one cluster, u = 1.6, 7200 observations):
+
+| | log-likelihood | BIC | components |
+|---|---|---|---|
+| M = 1 | 2495.330 | -4957.147 | 1 |
+| M = 2, before the fix | 7485.990 | -14900.167 | 2 (both u = 1.6) |
+| M = 2, after the fix | 2495.330 | -4918.847 | 2 (both u = 1.6) |
+
+The before-fix gain is 4990.66, which is exactly `7200 * ln 2`: the duplicate components were being
+paid `ln M` per group for free, precisely the defect the review predicted. After the fix the two
+components give the same likelihood as one (difference 0.000) and BIC prefers M = 1. This is the
+regression test `duplicate_components_get_no_likelihood_bonus`, and it fails on the old code.
+
+## Stage 0 item 6, metric side
+
+`gt_mode_count_whole_frame` is added: object motion modes plus the static background as one further
+observable process. H1-A therefore has a whole-frame reference of 2.
+
+H1-A, seed 11, calibrated sigma, boundary test off, mixture corrected:
+
+| condition | modes | whole-frame reference | covering components | coverage | pair F1 | object precision | object recall |
+|---|---|---|---|---|---|---|---|
+| oracle | 2 | 2 | 2 | 0.94 | 0.95 | 0.79 | 0.94 |
+| estimated | 4 | 2 | 17 | 0.43 | 0.47 | 0.96 | 0.43 |

@@ -270,7 +270,15 @@ pub fn fit_layers(
                 for (slot, k) in keep.iter().enumerate() {
                     let r = models[*k].residual(o, width, height);
                     let var = o.variance + models[*k].covariance.max(cfg.covariance_floor);
-                    acc[g][slot] += -0.5 * ((r[0] * r[0] + r[1] * r[1]) / var + var.ln());
+                    // log alpha_k belongs in the likelihood: without it M identical components
+                    // gain ln M per group for free, which is the duplicate-component bonus.
+                    let alpha = (models[*k].support.max(1e-9))
+                        / (keep
+                            .iter()
+                            .map(|m| models[*m].support.max(1e-9))
+                            .sum::<f64>());
+                    acc[g][slot] +=
+                        alpha.ln() - 0.5 * ((r[0] * r[0] + r[1] * r[1]) / var + var.ln());
                 }
             }
             for a in acc.iter() {
@@ -307,7 +315,13 @@ pub fn fit_layers(
     // BIC with an effective sample size that does not count every pixel as independent.
     let n_eff = effective_sample_size(obs, cfg);
     let effective = fits.len().max(1);
-    let params = fits.iter().map(|f| 6 + f.flexible.len()).sum::<usize>() + effective;
+    // Learned mixture weights (Stage 0 item 1, Option B). Each affine component carries 6 affine
+    // coefficients plus 1 residual covariance; the flexible family adds one coefficient per basis
+    // pair. The mixture has M - 1 independent weights, not M, because they sum to one. The
+    // likelihood already carries log alpha_k in the E-step, so no further log M term is
+    // subtracted anywhere.
+    let params =
+        fits.iter().map(|f| 6 + 1 + f.flexible.len()).sum::<usize>() + effective.saturating_sub(1);
     let bic = -2.0 * ll + params as f64 * n_eff.ln();
     (
         fits,
@@ -315,6 +329,7 @@ pub fn fit_layers(
             modes: effective,
             uncertain_modes: false,
             bic,
+            log_likelihood: ll,
             held_out_log_likelihood: ll,
             iterations,
             converged,
@@ -327,6 +342,17 @@ pub fn fit_layers(
 /// Blocked effective sample size (spec 4.8): pixels inside one block are spatially
 /// correlated and consecutive frames are temporally correlated, so the effective count is
 /// the number of blocks touched, not the number of observations.
+/// Effective sample size for the BIC penalty.
+///
+/// Observations are not independent: neighbouring pixels inside a coherent region share a
+/// residual correlation length of N_x ~ 3 px (measured by the Q3 diagnostic), and successive
+/// frames of the same trajectory are not independent either. N_eff counts independent blocks
+/// (`block_px` x `block_px` x `block_frames`) instead of raw observations, which is the
+/// correction the review asked for. Limitation, stated because it matters: ordinary BIC is not
+/// valid for mixture models at all (the regularity conditions fail, and the likelihood is
+/// unbounded for components with collapsing covariance); it is used here as a relative
+/// comparison across M with the same N_eff, and the held-out likelihood and selection stability
+/// are reported alongside it.
 pub fn effective_sample_size(obs: &[Observation], cfg: &H1Config) -> f64 {
     use std::collections::HashSet;
     let mut blocks: HashSet<(i64, i64, i64)> = HashSet::new();
@@ -695,6 +721,79 @@ mod fit_tests {
     // So the fit routine recovers both known affines at initialisation, and the collapse happens
     // in the EM refit cycle. Ignored so the suite stays green while the defect is real and
     // visible here; remove the ignore when it passes.
+    fn one_cluster() -> (Vec<Observation>, H1Config) {
+        let cfg = H1Config::default();
+        let mut obs = Vec::new();
+        for y in 0..60 {
+            for x in 0..120 {
+                obs.push(Observation {
+                    x: x as f64,
+                    y: y as f64,
+                    frame: 0,
+                    flow: [1.6, 0.0],
+                    weight: 1.0,
+                    variance: 0.25,
+                    intensity: [0.2, 0.6, 0.8],
+                    visible: true,
+                    group: usize::MAX,
+                });
+            }
+        }
+        (obs, cfg)
+    }
+
+    /// Stage 0 item 3: duplicating a component must not buy likelihood. With a correctly
+    /// normalised mixture, two identical components give the same total likelihood as one.
+    #[test]
+    fn duplicate_components_get_no_likelihood_bonus() {
+        // One genuine motion only, so any second component is a duplicate.
+        let (obs, cfg) = one_cluster();
+        let (fits1, res1) = fit_layers(
+            &obs,
+            1,
+            ModelFamily::Affine,
+            &cfg,
+            cfg.width as f64,
+            cfg.height as f64,
+        );
+        let (fits2, res2) = fit_layers(
+            &obs,
+            2,
+            ModelFamily::Affine,
+            &cfg,
+            cfg.width as f64,
+            cfg.height as f64,
+        );
+        println!(
+            "M=1 ll={:.3} bic={:.3} modes={} | M=2 ll={:.3} bic={:.3} modes={} distinct={:?}",
+            res1.log_likelihood,
+            res1.bic,
+            fits1.len(),
+            res2.log_likelihood,
+            res2.bic,
+            fits2.len(),
+            fits2
+                .iter()
+                .map(|f| (f.affine[2] * 1000.0).round() / 1000.0)
+                .collect::<Vec<_>>()
+        );
+        // Two components fitted to one motion are duplicates: the normalised likelihood must not
+        // exceed the single-component likelihood by more than the model-selection margin.
+        assert!(
+            res2.log_likelihood <= res1.log_likelihood + 1.0,
+            "duplicating a component must not gain likelihood: M=1 {:.3} vs M=2 {:.3}",
+            res1.log_likelihood,
+            res2.log_likelihood
+        );
+        // And the BIC penalty must prefer the single component when the second is redundant.
+        assert!(
+            res1.bic < res2.bic,
+            "BIC must penalise the redundant component: M=1 {:.3} vs M=2 {:.3}",
+            res1.bic,
+            res2.bic
+        );
+    }
+
     #[test]
     fn fit_honours_weights() {
         use crate::experiments::h1::motion_models::Model;

@@ -217,6 +217,8 @@ pub struct LayerResult {
     pub modes: usize,
     pub uncertain_modes: bool,
     pub bic: f64,
+    /// In-sample mixture log-likelihood (log-sum-exp over components, including log alpha_k).
+    pub log_likelihood: f64,
     pub held_out_log_likelihood: f64,
     pub iterations: usize,
     pub converged: bool,

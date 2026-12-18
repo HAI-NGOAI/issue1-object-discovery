@@ -51,7 +51,7 @@ n_x_px = 3.0
 # deviation brings median r to 1.01.
 sigma_inflation = 2.8
 boundary_chi2 = 5.991
-use_boundary_test = true
+use_boundary_test = false
 dedupe_duplicate_modes = false
 init_from_flow = true
 

@@ -40,6 +40,11 @@ pub struct ScenarioMetrics {
     pub largest_mode_share: f64,
     pub mode_count: usize,
     pub gt_mode_count: usize,
+    /// Ground-truth mode count for whole-frame sampling: the object's motion modes plus the
+    /// static background as one further observable motion process. Inference samples the whole
+    /// frame (flow_observations::from_flow covers every pixel), so this, not `gt_mode_count`, is
+    /// the reference the mode count should be compared against.
+    pub gt_mode_count_whole_frame: usize,
     pub mode_ari: f64,
 }
 
@@ -395,6 +400,7 @@ pub fn evaluate(
             .collect::<std::collections::BTreeSet<_>>()
             .len(),
         gt_mode_count: gt_modes.len(),
+        gt_mode_count_whole_frame: gt_modes.len() + 1,
         mode_ari: mode_ari,
     }
 }
