@@ -211,3 +211,40 @@ precision 0.79.
 * "If 4 modes survive and the calibration now shows median r near 1, the test statistic or
   threshold is wrong." Not reached: calibration is unchanged at median r 2.77 inside the object,
   because the observation sigma the boundary test uses is still the forward-backward one.
+
+## Data-driven initialisation: components start distinct and collapse inside EM
+
+Initialisation now clusters the observed flow field and fits one affine model per cluster
+(`init_from_flow`), instead of starting every component at the same global solution.
+
+Initial per-component parameters, H1-A estimated, seed 11, one restart, four candidate modes:
+
+```
+init mode 0: affine=[ 0.000,-0.000, 0.059,-0.001,-0.000,-0.006] cov=0.250
+init mode 1: affine=[-0.002,-0.001, 1.053,-0.003, 0.000, 0.452] cov=0.250
+init mode 2: affine=[-0.000,-0.002, 0.773,-0.001, 0.001,-0.604] cov=0.250
+init mode 3: affine=[ 0.000, 0.001,-0.458,-0.001, 0.000, 0.507] cov=0.250
+```
+
+Final parameters of the same run:
+
+```
+mode 0: affine=[0.001,-0.000,0.156,-0.003,-0.001,0.215] cov=0.250 support=388.5
+mode 1: affine=[0.001,-0.000,0.156,-0.003,-0.001,0.215] cov=0.250 support=388.5
+mode 2: affine=[0.001,-0.000,0.156,-0.003,-0.001,0.215] cov=0.250 support=388.5
+mode 3: affine=[0.001,-0.000,0.156,-0.003,-0.001,0.215] cov=0.250 support=388.5
+```
+
+So the components **start distinct and collapse during EM**, not at initialisation. The collapse is
+not in the assignment either: the group assignment counts split at the first iterations
+(`[2602, 2059]`, then `[812, 2397, 1452]`), so different groups do go to different modes, and the
+parameters still converge to the same values. That places the defect in the refit/convergence
+cycle — the weighted least-squares step and the covariance update — rather than in the
+initialisation or the E-step.
+
+Metrics after the change, H1-A estimated, seed 11: 4 modes, 19 covering components, coverage 0.62,
+pair F1 0.66, object precision 0.23, object recall 0.62. Precision fell from 0.40, so this variant
+is not an improvement as it stands; it is recorded because it localises the defect.
+
+Duplicate detection remains disabled. The boundary test remains disabled: with identical components
+its statistic is numerically zero, and it can only be judged once the components stay distinct.

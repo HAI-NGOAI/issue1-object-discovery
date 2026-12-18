@@ -10,6 +10,9 @@ use super::types::{ModelFamily, Observation};
 pub struct Model {
     pub family: ModelFamily,
     pub affine: [f64; 6],
+    /// Total responsibility mass assigned to this mode in the last E-step, used as its mixture
+    /// weight. Without a mixture weight, M identical components gain ln M per group for free.
+    pub support: f64,
     /// Residual variance this mode cannot explain, estimated from its own weighted
     /// residuals rather than fixed in advance. Honest per-mode noise is what stops a
     /// body's flow noise from paying for extra modes.
@@ -24,6 +27,7 @@ impl Model {
             family: ModelFamily::Affine,
             affine: [1.0, 0.0, 0.0, 0.0, 1.0, 0.0],
             covariance: 0.0,
+            support: 0.0,
             flexible: Vec::new(),
         }
     }

@@ -49,6 +49,7 @@ n_x_px = 3.0
 boundary_chi2 = 5.991
 use_boundary_test = false
 dedupe_duplicate_modes = false
+init_from_flow = true
 
 # Support components and ambiguity (spec 6)
 min_component_px = 30

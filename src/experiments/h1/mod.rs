@@ -128,9 +128,11 @@ pub fn run_one(
         cfg.height as f64,
     );
     let mut layer = layer;
+    // Distinct parameter vectors are printed on every run, so identical components can never
+    // hide behind a mode count again.
     for f in &fits {
-        eprintln!(
-            "h1 mode {}: affine=[{:.3},{:.3},{:.3},{:.3},{:.3},{:.3}] cov={:.3} support={:.1}",
+        println!(
+            "h1 mode {}: affine=[{:.4},{:.4},{:.4},{:.4},{:.4},{:.4}] cov={:.4} support={:.1}",
             f.mode,
             f.affine[0],
             f.affine[1],
@@ -142,6 +144,24 @@ pub fn run_one(
             f.support
         );
     }
+    let mut distinct = 0usize;
+    for i in 0..fits.len() {
+        let mut dup = false;
+        for j in 0..i {
+            if (0..6).all(|c| (fits[i].affine[c] - fits[j].affine[c]).abs() < 1e-3) {
+                dup = true;
+                break;
+            }
+        }
+        if !dup {
+            distinct += 1;
+        }
+    }
+    println!(
+        "h1 distinct parameter vectors: {} of {}",
+        distinct,
+        fits.len()
+    );
     let fits = if cfg.use_boundary_test {
         let (merged, stats) =
             em::boundary_test_merge(&fits, &obs, cfg, cfg.width as f64, cfg.height as f64);
@@ -157,6 +177,7 @@ pub fn run_one(
             family: f.family,
             affine: f.affine,
             covariance: f.covariance,
+            support: f.support,
             flexible: f.flexible.clone(),
         })
         .collect();

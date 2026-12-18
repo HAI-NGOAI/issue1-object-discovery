@@ -66,6 +66,9 @@ pub struct H1Config {
     /// implementation over-collapsed (see H1_DEV_STATUS.md), and it stays off until the
     /// collapse criterion is right.
     pub dedupe_duplicate_modes: bool,
+    /// Initialise components by clustering the observed flow, instead of starting every
+    /// component at the same global solution.
+    pub init_from_flow: bool,
 
     /// Support components and ambiguity (spec 6).
     pub min_component_px: usize,
@@ -116,6 +119,7 @@ impl Default for H1Config {
             boundary_chi2: 5.991,
             use_boundary_test: false,
             dedupe_duplicate_modes: false,
+            init_from_flow: true,
             min_component_px: 30,
             ambiguity_margin: 0.15,
             tau_overlap: 0.2,
