@@ -1,0 +1,132 @@
+# Benchmark V2 scene set — versioned, deterministic.
+#
+# This file defines the eight registered scenes: the geometry, motion and depth
+# of every body. A dataset is a pure function of this file plus a seed, so a
+# frame can be reproduced exactly. Thresholds are NOT here; they live in
+# configs/benchmark_v2_thresholds.toml, which is registered separately.
+#
+# Nothing in the perception path reads this file. See docs/BENCHMARK_V2.md.
+
+version = 1
+scene_set_id = "issue1-benchmark-v2/v1"
+width = 160
+height = 120
+fps = 30
+supersample = 3
+noise_sigma = 0.01
+# How far a cast shadow darkens the background. Kept below 0.5 so a shadow is a
+# clear brightness change but never as dark as a body's own colour.
+shadow_strength = 0.45
+
+# S1 — two separate bodies, different motion, one shared appearance.
+# Appearance is identical by construction, so a correct grouping here has used
+# motion. BEN-01: in v1 every body shared one global translation.
+[scene_1]
+frames = 24
+radius_px = [12.0, 11.0]
+start_a = [44.0, 46.0]
+start_b = [112.0, 74.0]
+velocity_a = [1.10, 0.10]
+velocity_b = [0.40, -0.30]
+wobble_b_px = 1.6
+wobble_period_frames = 7.0
+
+# S2 — two separate bodies, identical motion, a gap that never closes.
+# The false-merge direction: motion and appearance both say "one thing", and
+# only the gap says otherwise.
+[scene_2]
+frames = 24
+radius_px = [11.0, 11.0]
+start_a = [40.0, 60.0]
+start_b = [96.0, 60.0]
+velocity = [0.90, 0.00]
+min_gap_px = 12.0
+
+# S3 — two touching bodies with independent motion. B slides around A, so they
+# overlap on every frame and never move together.
+[scene_3]
+frames = 24
+radius_a_px = [14.0, 13.0]
+radius_b_px = [11.0, 10.0]
+overlap_px = 1.5
+carrier_velocity = [1.00, 0.05]
+slide_omega_rad_per_frame = 0.09
+slide_phase_rad = 0.0
+
+# S4 — one articulated body: torso plus two limbs swinging about pivots.
+[scene_4]
+frames = 24
+torso_radii_px = [16.0, 14.0]
+limb_length_px = 22.0
+limb_radius_px = 4.5
+limb_pivot_px = [14.0, 5.0]
+limb_omega_rad_per_frame = [0.10, -0.08]
+limb_phase_rad = [0.15, 3.35]
+carrier_velocity = [0.90, 0.00]
+
+# S5 — one body deforming non-rigidly while it translates. Outside the discovery
+# denominator (D-5): one body means merge-everything scores 1.000 by construction.
+[scene_5]
+frames = 24
+start = [80.0, 60.0]
+radii_px = [18.0, 15.0]
+velocity = [0.70, 0.15]
+harmonic_amplitudes = [0.10, 0.07, 0.04]
+deform_omega_rad_per_frame = 0.18
+
+# S6 — camera motion with depth variation. Two bodies are static in the world at
+# depths 1.0 and 2.6; the camera pans, dollies and zooms; one body really moves.
+# A single global translation cannot explain the frame.
+[scene_6]
+frames = 30
+pan_px_per_frame = [1.00, 0.0]
+dolly_px_per_frame = [0.80, 0.0]
+zoom_per_frame = 0.004
+background_depth = 4.0
+static_near = [52.0, 50.0]
+static_near_depth = 1.0
+static_far = [92.0, 66.0]
+static_far_depth = 2.6
+mover = [80.0, 86.0]
+mover_depth = 1.6
+mover_world_velocity = [-0.90, 0.15]
+body_radius_px = [14.0, 13.0]
+
+# S7 — one occluded body and a similar distractor. The target oscillates through
+# a static bar (five interior gaps of three frames per run, each a transit: it
+# exits one side and returns on the other). The distractor passes the exit point
+# while the target is hidden, moving the same way.
+[scene_7]
+frames = 60
+body_radius_px = [9.0, 9.0]
+target_center_x = 80.0
+target_center_y = 52.0
+target_amplitude_px = 44.0
+target_period_frames = 20.0
+target_depth = 2.0
+occluder_center_x = 80.0
+occluder_half_width_px = 24.0
+occluder_top_y = 12.0
+occluder_bottom_y = 108.0
+occluder_depth = 0.3
+distractor_start_x = 140.0
+distractor_center_y = 71.0
+distractor_velocity_x = -1.20
+distractor_depth = 2.0
+min_gap_frames = 2
+
+# S8 — changing illumination and cast shadows. Both bodies cast a shadow that
+# swings as the light rotates, and the global gain ramps across the run.
+[scene_8]
+frames = 24
+radius_a_px = [13.0, 12.0]
+radius_b_px = [11.0, 10.0]
+start_a = [56.0, 50.0]
+start_b = [104.0, 64.0]
+velocity_a = [0.90, 0.20]
+velocity_b = [0.50, -0.30]
+shadow_length_px = 22.0
+light_phase_rad = 0.6
+light_omega_rad_per_frame = 0.09
+illumination_start = 0.85
+illumination_end = 1.15

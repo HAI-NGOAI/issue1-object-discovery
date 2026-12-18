@@ -1,0 +1,149 @@
+# Benchmark V2 acceptance thresholds — REGISTERED BEFORE ANY RUN.
+#
+# Registered at 2026-12-18T16:05:00+02:00, before a single confirmatory frame of
+# Benchmark V2 was measured. This is the V2 analogue of
+# docs/ACCEPTANCE_THRESHOLDS.md, which was registered before the v1 final split.
+# Every number below is fixed: a threshold may not move after a result is known.
+#
+# V2 is a new registration with its own thresholds. The v1 final split (S1 207,
+# S2 221, S3 231, S4 241, S5 251, S6 261) stays on record as executed once and is
+# not rewritten, and no v1 number is re-labelled as if it had been measured on V2.
+#
+# The scene set this file pins is defined in configs/benchmark_v2.toml. The
+# digest below is recomputed from the generators before any run
+# (`issue1 benchmark-v2 verify-registration`); if a generator changed, the run
+# refuses to start until this file is re-registered.
+
+version = 1
+registration_id = "issue1-benchmark-v2/thresholds/v1"
+registered_at = "2026-12-18T16:05:00+02:00"
+registered_before_any_run = true
+scene_set_id = "issue1-benchmark-v2/v1"
+scene_set_digest = "fnv1a128:8bd8eedf16ba7da19b458d871b9e5ea5"
+
+[historical]
+v1_thresholds_doc = "docs/ACCEPTANCE_THRESHOLDS.md (registered 2026-12-18 09:27 EET, executed once)"
+v1_final_split_seeds = [207, 221, 231, 241, 251, 261]
+rule = "Historical results are preserved. No v1 measurement is recomputed, relabelled or reused as a V2 number. V2 seeds are disjoint from every v1 split."
+
+[seeds]
+# D-6: three seeds is the development minimum, not a sufficient number.
+dev = [1001, 1002, 1003, 1004]
+val = [1101, 1102, 1103, 1104]
+confirmatory = [2001, 2002, 2003, 2004, 2005, 2006, 2007, 2008, 2009, 2010, 2011, 2012, 2013, 2014, 2015, 2016, 2017, 2018, 2019, 2020, 2021, 2022, 2023, 2024]
+confirmatory_n = 24
+
+[power]
+# n = (z_(1-alpha/2) + z_(1-beta))^2 * sigma^2 / delta^2
+#   = (1.96 + 1.28)^2 * 0.15^2 / 0.10^2
+#   = 10.4976 * 0.0225 / 0.01
+#   = 23.62  ->  24 confirmatory seeds per scene
+alpha = 0.05
+power = 0.80
+delta_pair_f1 = 0.10
+sigma_pair_f1 = 0.15
+z_alpha_two_sided = 1.96
+z_power = 1.28
+n_required = 23.62
+n_registered = 24
+multiplicity = "Holm-Bonferroni across the eight registered scene claims at family-wise alpha = 0.05"
+report = "Report the median and the full range across seeds, never the mean alone."
+
+[denominators]
+# D-5: S5 stays for tracking and identity but leaves the discovery denominator,
+# which becomes 5 of 5: S1-S4 and S6.
+discovery = ["S1", "S2", "S3", "S4", "S6"]
+
+[denominators.excluded]
+S5 = "One body: merge-everything scores 1.000 by construction. S5 is kept for tracking, identity and persistence, not for discovery (D-5)."
+S7 = "Identity scene: the target, a similar distractor and a static occluder do not make a well-posed multi-body partition claim. Its metric is the identity recovery rate."
+S8 = "Illumination scene: a partition claim would be dominated by the shadow class. Its metrics are shadow-false-body and illumination-false-unit rates."
+
+[thresholds.S1]
+capability = "separation"
+metric = "balanced_pair_f1"
+direction = "at_least"
+threshold = 0.75
+also_required = ["ari >= 0.60"]
+note = "Two bodies, different motion, one shared appearance. Appearance gives nothing, so a pass means motion was used."
+
+[thresholds.S2]
+capability = "false-merge resistance"
+metric = "false_merge_rate"
+direction = "at_most"
+threshold = 0.10
+also_required = ["balanced_pair_f1 >= 0.70"]
+note = "Two bodies, identical motion, permanent gap. Merging them is the failure this scene exists to catch."
+
+[thresholds.S3]
+capability = "contact is not membership"
+metric = "balanced_pair_f1"
+direction = "at_least"
+threshold = 0.75
+also_required = ["ari >= 0.60", "contact_area_px > 0 on every frame"]
+note = "The bodies overlap on every frame and never move together. Grouping by adjacency fails here."
+
+[thresholds.S4]
+capability = "part-whole organisation"
+metric = "tracks_per_body_mean"
+direction = "at_most"
+threshold = 2.00
+also_required = ["ari >= 0.60"]
+note = "One body in three parts with relative part motion. The body must stay one unit; the parent-link metric is Stage 7 work and is not gated here."
+
+[thresholds.S5]
+capability = "persistence through deformation"
+metric = "identity_switches"
+direction = "at_most"
+threshold = 0.00
+also_required = ["coverage_by_largest_track >= 0.80"]
+note = "One body whose outline changes every frame. Identity must survive the shape change."
+
+[thresholds.S6]
+capability = "camera motion vs world motion"
+metric = "camera_induced_false_positive_rate"
+direction = "at_most"
+threshold = 0.10
+also_required = ["balanced_pair_f1 >= 0.70"]
+note = "Two bodies static in the world at depths 1.0 and 2.6, one body really moving. A confident independent-motion claim on a static body is the failure."
+
+[thresholds.S7]
+capability = "identity across occlusion"
+metric = "same_track_recovery_rate"
+direction = "at_least"
+threshold = 0.50
+also_required = ["gap_events_per_run >= 3", "distractor_at_exit_present == true"]
+note = "Six interior gaps per run with a similar distractor sitting where the target was last seen. D-3 and D-7."
+
+[thresholds.S8]
+capability = "illumination change is not matter"
+metric = "shadow_false_body_rate"
+direction = "at_most"
+threshold = 0.05
+also_required = ["illumination_false_unit_rate <= 0.10"]
+note = "A moving shadow plus a global gain ramp. B-4 must not be dropped."
+
+[capability_rules.discovery]
+rule = "GO only if at least 4 of the 5 registered discovery scenes pass their registered thresholds on the confirmatory split AND S2 passes. S2 is mandatory: it is the only scene that tests the false-merge direction."
+scenes = ["S1", "S2", "S3", "S4", "S6"]
+note = "Discovery denominator is 5 of 5 (D-5). S5, S7 and S8 are outside it for the reasons recorded above."
+
+[capability_rules.identity]
+rule = "GO only if the same-track recovery rate is >= 0.50 over all gap events of the confirmatory split, with a 95% Wilson lower bound above 0.30, and at least 3 gaps per run."
+scenes = ["S7"]
+note = "n per run is fixed by the scene (six interior gaps), so the power requirement applies to seeds, not to gaps."
+
+[capability_rules.persistence]
+rule = "GO only if no identity switch is counted on any confirmatory run and the largest track covers >= 0.80 of the body's visible frames."
+scenes = ["S5"]
+note = "S5 carries no discovery claim."
+
+[capability_rules.illumination]
+rule = "GO only if no predicted unit is mostly shadow and no unit is created by the illumination ramp."
+scenes = ["S8"]
+note = "B-4 is not dropped: the scene is registered and gated."
+
+[capability_rules.hierarchy]
+rule = "Registered, NOT gated in Stage 4. The scene supplies parent/child ground truth; the parent-link scorer is Stage 7 work. No hierarchy verdict may be claimed until that scorer exists."
+scenes = ["S4"]
+note = "A registered metric without an implementation is reported as unmeasured, never as a pass."

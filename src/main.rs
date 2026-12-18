@@ -55,6 +55,26 @@ enum Command {
         #[arg(long)]
         output: PathBuf,
     },
+    /// Benchmark V2 (Stage 4). `--action generate` renders one scene or all
+    /// eight with their ground truth; `--action digest` prints the digest to
+    /// register; `--action verify-registration` refuses if the generators no
+    /// longer match the registered digest.
+    BenchmarkV2 {
+        #[arg(long, default_value = "generate")]
+        action: String,
+        /// Scene id (S1..S8). Omit to act on all eight.
+        #[arg(long)]
+        scene: Option<String>,
+        #[arg(long, default_value = "configs/benchmark_v2.toml")]
+        config: PathBuf,
+        #[arg(long, default_value = "configs/benchmark_v2_thresholds.toml")]
+        thresholds: PathBuf,
+        /// Seed to render. Defaults to the first registered dev seed.
+        #[arg(long)]
+        seed: Option<u64>,
+        #[arg(long, default_value = "artifacts/benchmark_v2")]
+        output: PathBuf,
+    },
     /// Run S1 and assert the actual outcome: not a single merged unit, with the
     /// competing explanations preserved. Exits non-zero if the check fails.
     ScenarioCheck {
@@ -168,6 +188,74 @@ enum Command {
 fn main() -> Result<()> {
     let cli = Cli::parse();
     match cli.command {
+        Command::BenchmarkV2 {
+            action,
+            scene,
+            config,
+            thresholds,
+            seed,
+            output,
+        } => {
+            use issue1::evaluation::benchmark_v2 as v2;
+            let cfg = v2::BenchmarkV2Config::load(&config)?;
+            let registered = v2::BenchmarkV2Thresholds::load(&thresholds)?;
+            if registered.scene_set_id != cfg.scene_set_id {
+                anyhow::bail!(
+                    "thresholds name scene set {:?} but the config is {:?}",
+                    registered.scene_set_id,
+                    cfg.scene_set_id
+                );
+            }
+            match action.as_str() {
+                "digest" => {
+                    let digest = v2::scene_set_digest(&cfg, &registered.seeds.dev)?;
+                    println!("{digest}");
+                }
+                "verify-registration" => {
+                    let digest = v2::scene_set_digest(&cfg, &registered.seeds.dev)?;
+                    if digest == registered.scene_set_digest {
+                        println!(
+                            "registration verified: {} ({} dev seeds, {} scenes)",
+                            digest,
+                            registered.seeds.dev.len(),
+                            v2::SceneId::all().len()
+                        );
+                    } else {
+                        anyhow::bail!(
+                            "registration mismatch: generators produce {digest}, registered {}; re-register before any run",
+                            registered.scene_set_digest
+                        );
+                    }
+                }
+                "generate" => {
+                    let seed = seed.unwrap_or(*registered.seeds.dev.first().unwrap_or(&1001));
+                    let scenes: Vec<v2::SceneId> = match &scene {
+                        Some(s) => vec![v2::SceneId::parse(s)
+                            .ok_or_else(|| anyhow::anyhow!("unknown scene {s:?}; expected S1..S8"))?],
+                        None => v2::SceneId::all().to_vec(),
+                    };
+                    for id in scenes {
+                        let dir = output.join(format!("{}_{}", id.id(), seed));
+                        let manifest = v2::write_scene(&dir, id, &cfg, seed)?;
+                        println!(
+                            "{} seed {} -> {} ({} frames, {} bodies in frame 0)",
+                            manifest.scene,
+                            manifest.seed,
+                            dir.display(),
+                            manifest.frames,
+                            v2::load_scene_gt(&dir)?
+                                .frame_gt
+                                .first()
+                                .map(|f| f.bodies.len())
+                                .unwrap_or(0)
+                        );
+                    }
+                }
+                other => anyhow::bail!(
+                    "unknown benchmark-v2 action {other:?}; expected generate, digest or verify-registration"
+                ),
+            }
+        }
         Command::RenderS1 { out, config } => {
             let cfg = Config::load(&config)?;
             ensure_dir(&out)?;

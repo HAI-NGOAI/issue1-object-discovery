@@ -1621,3 +1621,32 @@ first time in any formulation (0.165 at k=8). But the ceiling is 0.345 and the t
 against each other, so the boundary statistic is a usable boundary strength, not a sufficient one.
 Config default stays k=2.0 (the conservative sensor-scale value); k=8 is recorded as an ablation and is a
 hyperparameter for the dev split, not a per-scene setting.
+
+--- Benchmark V2: eight scenes, ground truth, registered thresholds (2026-12-18) ---
+Change: Stage 4 of the master closure file. Benchmark V2 replaces the single shared-translation scene
+family with eight registered scenes: S1 two bodies, different motion, one shared appearance; S2 two
+bodies, identical motion, a permanent gap; S3 two touching bodies with independent motion; S4 one
+articulated body in three parts; S5 one deforming body; S6 camera motion with depth layers; S7 one
+occluded body with a similar distractor; S8 changing illumination and cast shadows.
+Renderer: 2.5-D, depth-ordered compositing, visibility-correct masks, cast shadows recorded separately
+from bodies, analytic silhouettes (ellipse, capsule, radial-harmonic blob). No third-party renderer.
+Ground truth: bodies and parts with RLE masks, measured image velocity, world velocity, depth, a
+camera-induced flag, contact area, shadow mask, illumination, and gap events with the nearest other body
+at exit and at entry. V2SequenceGt::as_v1_frames() feeds the existing v1 scorers unchanged.
+Metrics: balanced pair F1 (D-2), with ARI, false merge/split, and the v1 pair F1 and merge-everything
+columns reported beside it. Merge-everything scores 0 on the registered metric by construction.
+Denominators: discovery is 5 of 5 (S1-S4, S6); S5 stays for tracking and identity (D-5); S7 and S8 carry
+their own metrics.
+Seeds: dev 1001-1004, val 1101-1104, confirmatory 2001-2024 (n=24 from the power calculation at
+delta=0.10, sigma=0.15, alpha=0.05, power=0.80). Disjoint from every v1 split.
+Registration: configs/benchmark_v2_thresholds.toml, digest fnv1a128:8bd8eedf16ba7da19b458d871b9e5ea5
+over the eight scenes at the four dev seeds. `benchmark-v2 verify-registration` refuses to run if the
+generators change.
+Reading: no measurement was run in this stage, by design. What is established is that each scene contains
+the evidence its capability needs, asserted by tests rather than by prose: S1 identical appearance with
+different motion, S2 identical motion with a positive gap on every frame, S3 contact on every frame, S4
+three parts under one body, S5 a silhouette that moves while the area holds, S6 two camera-induced bodies
+at different depths plus a mover, S7 five interior gaps with the distractor at the exit, S8 shadows that
+are never body pixels. Which v1 verdicts become testable under V2, and what stays untestable (A-5 until
+B-29, A-4 until the Stage 7 scorer), is recorded in docs/BENCHMARK_V2.md. V1 results and the v1 final
+split are untouched.
