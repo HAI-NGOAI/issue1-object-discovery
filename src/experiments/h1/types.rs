@@ -212,6 +212,18 @@ pub struct LayerFit {
     pub covariance: f64,
 }
 
+/// The three mode counts, kept separate on purpose. `modes_declared` is what was fitted;
+/// `modes_effective` counts components that actually hold support; `modes_predictively_distinct`
+/// counts motion patterns whose predictions differ on a fixed common grid.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct ModeCounts {
+    pub modes_declared: usize,
+    pub modes_effective: usize,
+    pub modes_predictively_distinct: usize,
+    /// Diagnostic only. Never alters the selected model and never merges supports.
+    pub parameter_distance_diagnostic: usize,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct LayerResult {
     pub modes: usize,
@@ -223,6 +235,9 @@ pub struct LayerResult {
     pub iterations: usize,
     pub converged: bool,
     pub restarts: usize,
+    /// Three separate mode counts (Stage 0 item 5 / E-5). A declared count alone hides
+    /// duplicates.
+    pub mode_counts: ModeCounts,
     /// Mahalanobis statistics of the boundary evidence test, one per adjacent mode pair.
     #[serde(default)]
     pub boundary_statistics: Vec<f64>,

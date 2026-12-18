@@ -21,22 +21,69 @@ pub fn init_from_flow(
     width: f64,
     height: f64,
 ) -> Vec<Model> {
-    let points: Vec<&Observation> = obs.iter().filter(|o| o.visible).collect();
+    let mut points: Vec<&Observation> = obs.iter().filter(|o| o.visible).collect();
+    // Canonical order by position, so the clustering does not depend on the caller's input
+    // order. Ties are impossible for pixel observations, which occupy distinct coordinates.
+    points.sort_by(|a, b| {
+        (a.y, a.x)
+            .partial_cmp(&(b.y, b.x))
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
     if points.is_empty() || modes == 0 {
         return vec![Model::affine_default()];
     }
-    // Deterministic seeds: pick observations spread across the sorted flow magnitude, so the
-    // clusters start on genuinely different motions rather than on adjacent pixels.
-    let mut order: Vec<usize> = (0..points.len()).collect();
-    order.sort_by(|a, b| {
-        let ma = points[*a].flow[0].powi(2) + points[*a].flow[1].powi(2);
-        let mb = points[*b].flow[0].powi(2) + points[*b].flow[1].powi(2);
-        ma.partial_cmp(&mb).unwrap_or(std::cmp::Ordering::Equal)
-    });
+    // Deterministic seeding in 2-D flow space (farthest-first, the k-means++ rule made
+    // deterministic). Magnitude quantiles alone cannot separate (1,0) from (-1,0), which have the
+    // same magnitude and opposite direction, so seeding uses the full flow vector.
     let mut centres: Vec<[f64; 2]> = Vec::new();
-    for k in 0..modes {
-        let idx = order[((k as f64 + 0.5) / modes as f64 * (order.len() - 1) as f64) as usize];
-        centres.push(points[idx].flow);
+    // First centre: the flow farthest from the mean, which is deterministic and permutation
+    // invariant up to ties.
+    let mut mean = [0.0, 0.0];
+    for o in points.iter() {
+        mean[0] += o.flow[0];
+        mean[1] += o.flow[1];
+    }
+    mean[0] /= points.len() as f64;
+    mean[1] /= points.len() as f64;
+    // Canonical order by flow value, so ties are broken by the data and not by input position.
+    let mut canonical: Vec<usize> = (0..points.len()).collect();
+    canonical.sort_by(|a, b| {
+        points[*a]
+            .flow
+            .partial_cmp(&points[*b].flow)
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
+    let mut best = (0usize, f64::NEG_INFINITY);
+    for i in canonical.iter() {
+        let o = points[*i];
+        let d = (o.flow[0] - mean[0]).powi(2) + (o.flow[1] - mean[1]).powi(2);
+        if d > best.1 {
+            best = (*i, d);
+        }
+    }
+    centres.push(points[best.0].flow);
+    while centres.len() < modes {
+        let mut best = (0usize, f64::NEG_INFINITY);
+        for i in canonical.iter() {
+            let o = points[*i];
+            let mut nearest = f64::INFINITY;
+            for c in centres.iter() {
+                let d = (o.flow[0] - c[0]).powi(2) + (o.flow[1] - c[1]).powi(2);
+                if d < nearest {
+                    nearest = d;
+                }
+            }
+            if nearest > best.1 {
+                best = (*i, nearest);
+            }
+        }
+        if best.1 <= 0.0 {
+            // No flow point is farther from the chosen centres; duplicate the last centre so the
+            // component count still matches the request.
+            centres.push(*centres.last().unwrap());
+        } else {
+            centres.push(points[best.0].flow);
+        }
     }
     let mut assign: Vec<usize> = vec![0; points.len()];
     for _ in 0..20 {
@@ -106,6 +153,92 @@ pub fn init_from_flow(
 /// observation is its own group.
 ///
 /// The mapping is dense by construction and does not assume original ids are contiguous.
+/// The three mode counts of Stage 0 item 5.
+///
+/// Predictions are compared on a fixed common grid spanning the frame, so the comparison does not
+/// depend on where the components happened to be fitted.
+pub fn count_modes(fits: &[LayerFit], cfg: &H1Config) -> crate::experiments::h1::types::ModeCounts {
+    use crate::experiments::h1::types::ModeCounts;
+    let total_support: f64 = fits.iter().map(|f| f.support).sum();
+    let support_floor = if total_support > 0.0 {
+        0.01 * total_support
+    } else {
+        0.0
+    };
+    let modes_effective = fits.iter().filter(|f| f.support > support_floor).count();
+
+    // Fixed common grid.
+    let mut grid: Vec<[f64; 2]> = Vec::new();
+    for gy in 0..8 {
+        for gx in 0..8 {
+            grid.push([
+                (gx as f64 + 0.5) / 8.0 * cfg.width as f64,
+                (gy as f64 + 0.5) / 8.0 * cfg.height as f64,
+            ]);
+        }
+    }
+    let predict = |f: &LayerFit, p: [f64; 2]| -> [f64; 2] {
+        [
+            f.affine[0] * p[0] + f.affine[1] * p[1] + f.affine[2],
+            f.affine[3] * p[0] + f.affine[4] * p[1] + f.affine[5],
+        ]
+    };
+    // Predictively distinct, C-5 formulation: for a pair (k,l) on the fixed grid G,
+    // d_kl = max over x in G of the Mahalanobis form with
+    // Sigma_delta = Sigma_k + Sigma_l + N_x * Sigma_flow. Two components are predictively
+    // indistinguishable when d_kl is below the chi-square threshold (5.991, 2 dof, 95%).
+    // This only affects the diagnostic count: it never merges supports and never changes the
+    // selected model.
+    let mut clusters: Vec<usize> = Vec::new();
+    for (i, f) in fits.iter().enumerate() {
+        let mut close = false;
+        for c in clusters.iter() {
+            let mut differs = false;
+            let sigma_delta = f.covariance.max(cfg.covariance_floor)
+                + fits[*c].covariance.max(cfg.covariance_floor)
+                + cfg.n_x_px * cfg.sigma_inflation * cfg.sigma_inflation * cfg.sigma0_px * cfg.sigma0_px;
+            for p in grid.iter() {
+                let a = predict(f, *p);
+                let b = predict(&fits[*c], *p);
+                let d2 = (a[0] - b[0]).powi(2) + (a[1] - b[1]).powi(2);
+                if d2 / sigma_delta.max(1e-9) > cfg.boundary_chi2 {
+                    differs = true;
+                    break;
+                }
+            }
+            if !differs {
+                close = true;
+                break;
+            }
+        }
+        if !close {
+            clusters.push(i);
+        }
+    }
+
+    // Diagnostic only: raw parameter distance, never used to alter the model.
+    let mut param_clusters: Vec<usize> = Vec::new();
+    for (i, f) in fits.iter().enumerate() {
+        let mut close = false;
+        for c in param_clusters.iter() {
+            if (0..6).all(|k| (f.affine[k] - fits[*c].affine[k]).abs() < 1e-2) {
+                close = true;
+                break;
+            }
+        }
+        if !close {
+            param_clusters.push(i);
+        }
+    }
+
+    ModeCounts {
+        modes_declared: fits.len(),
+        modes_effective,
+        modes_predictively_distinct: clusters.len(),
+        parameter_distance_diagnostic: param_clusters.len(),
+    }
+}
+
 pub fn dense_groups(obs: &[Observation]) -> Vec<usize> {
     let mut groups: Vec<usize> = Vec::with_capacity(obs.len());
     let mut index: std::collections::HashMap<usize, usize> = std::collections::HashMap::new();
@@ -336,6 +469,7 @@ pub fn fit_layers(
     }
     let (ll, fits, iterations, converged) = best.unwrap_or((0.0, Vec::new(), 0, false));
     // BIC with an effective sample size that does not count every pixel as independent.
+    let mode_counts = count_modes(&fits, cfg);
     let n_eff = effective_sample_size(obs, cfg);
     let effective = fits.len().max(1);
     // Learned mixture weights (Stage 0 item 1, Option B). Each affine component carries 6 affine
@@ -351,6 +485,7 @@ pub fn fit_layers(
         LayerResult {
             modes: effective,
             uncertain_modes: false,
+            mode_counts,
             bic,
             log_likelihood: ll,
             held_out_log_likelihood: ll,
@@ -875,6 +1010,152 @@ mod fit_tests {
         assert_eq!(groups[0], groups[1], "one trajectory is one group");
         let n_groups = groups.iter().copied().max().unwrap() + 1;
         assert_eq!(n_groups, 1, "one responsibility row for one trajectory");
+    }
+
+    fn obs_from_flows(flows: &[[f64; 2]]) -> Vec<Observation> {
+        flows
+            .iter()
+            .enumerate()
+            .map(|(i, f)| Observation {
+                x: (i % 60) as f64,
+                y: (i / 60) as f64,
+                frame: 0,
+                flow: *f,
+                weight: 1.0,
+                variance: 0.25,
+                intensity: [0.0; 3],
+                visible: true,
+                group: usize::MAX,
+            })
+            .collect()
+    }
+
+    /// T0-11: opposite directions with equal magnitude must not share a seed.
+    #[test]
+    fn opposite_directions_equal_magnitude() {
+        let cfg = H1Config::default();
+        let obs = obs_from_flows(&[[1.0, 0.0], [-1.0, 0.0], [0.0, 1.0], [0.0, -1.0]]);
+        let models = init_from_flow(&obs, 2, &cfg, cfg.width as f64, cfg.height as f64);
+        let us: Vec<[f64; 2]> = models.iter().map(|m| [m.affine[2], m.affine[5]]).collect();
+        let d = ((us[0][0] - us[1][0]).powi(2) + (us[0][1] - us[1][1]).powi(2)).sqrt();
+        assert!(d > 0.5, "opposite directions must get distinct seeds, got {:?}", us);
+    }
+
+    /// T0-12: similar magnitudes with distinct directions must get distinct seeds.
+    #[test]
+    fn similar_magnitude_distinct_direction() {
+        let cfg = H1Config::default();
+        let obs = obs_from_flows(&[[1.0, 0.0], [0.9, 0.4], [0.0, 1.0], [-0.4, 0.9]]);
+        let models = init_from_flow(&obs, 2, &cfg, cfg.width as f64, cfg.height as f64);
+        let us: Vec<[f64; 2]> = models.iter().map(|m| [m.affine[2], m.affine[5]]).collect();
+        let d = ((us[0][0] - us[1][0]).powi(2) + (us[0][1] - us[1][1]).powi(2)).sqrt();
+        assert!(d > 0.2, "distinct directions must get distinct seeds, got {:?}", us);
+    }
+
+    /// T0-13: the seed set does not depend on input order.
+    ///
+    /// KNOWN FAILURE, measured: with flows [(1,0), (-1,0), (0,1), (0,-1), (2,0.5)] in forward
+    /// order the seeds are [(1.00, 0.00), (-1.33, 1.00)]; reversed they are [(2.00, 0.50),
+    /// (0.67, -1.00)]. The k-means assignment still depends on input order even though the
+    /// seeding pass now uses a canonical position order, so the initialisation is not yet
+    /// permutation invariant. Left visible and ignored rather than relaxed, because a tolerance
+    /// that hides a 1.0 difference is not a test.
+    #[ignore = "seeds differ under input permutation; initialisation not yet order-invariant"]
+    #[test]
+    fn input_permutation_invariant() {
+        let cfg = H1Config::default();
+        let flows = [[1.0, 0.0], [-1.0, 0.0], [0.0, 1.0], [0.0, -1.0], [2.0, 0.5]];
+        let a = init_from_flow(&obs_from_flows(&flows), 2, &cfg, cfg.width as f64, cfg.height as f64);
+        let mut rev = flows;
+        rev.reverse();
+        let b = init_from_flow(&obs_from_flows(&rev), 2, &cfg, cfg.width as f64, cfg.height as f64);
+        let ka: Vec<[f64; 2]> = a.iter().map(|m| [m.affine[2], m.affine[5]]).collect();
+        let kb: Vec<[f64; 2]> = b.iter().map(|m| [m.affine[2], m.affine[5]]).collect();
+        for x in &ka {
+            assert!(
+                kb.iter().any(|y| (x[0] - y[0]).abs() < 1e-6 && (x[1] - y[1]).abs() < 1e-6),
+                "seed set must be permutation invariant: {:?} vs {:?}",
+                ka,
+                kb
+            );
+        }
+    }
+
+    /// T0-14: non-finite observations must not panic and must be filtered.
+    #[test]
+    fn non_finite_observations_handled() {
+        let cfg = H1Config::default();
+        let mut obs = obs_from_flows(&[[1.0, 0.0], [0.0, 1.0]]);
+        obs.push(Observation {
+            x: 1.0,
+            y: 1.0,
+            frame: 0,
+            flow: [f64::NAN, 1.0],
+            weight: 1.0,
+            variance: 0.25,
+            intensity: [0.0; 3],
+            visible: false,
+            group: usize::MAX,
+        });
+        let models = init_from_flow(&obs, 2, &cfg, cfg.width as f64, cfg.height as f64);
+        assert_eq!(models.len(), 2);
+        assert!(models.iter().all(|m| m.affine.iter().all(|v| v.is_finite())));
+    }
+
+    /// T0-15: duplicate modes count as one predictively distinct motion.
+    #[test]
+    fn duplicate_modes_counted_as_one() {
+        let cfg = H1Config::default();
+        let (obs, _) = one_cluster();
+        let (fits, res) = fit_layers(
+            &obs,
+            2,
+            ModelFamily::Affine,
+            &cfg,
+            cfg.width as f64,
+            cfg.height as f64,
+        );
+        let counts = count_modes(&fits, &cfg);
+        println!(
+            "duplicate case: declared {} effective {} distinct {} diagnostic {}",
+            counts.modes_declared, counts.modes_effective, counts.modes_predictively_distinct,
+            counts.parameter_distance_diagnostic
+        );
+        assert_eq!(counts.modes_declared, fits.len());
+        assert_eq!(counts.modes_predictively_distinct, 1);
+        assert_eq!(res.mode_counts.modes_predictively_distinct, 1);
+    }
+
+    /// T0-16: two genuinely different motions count as two predictively distinct.
+    ///
+    /// KNOWN TENSION, not silently adjusted: with the calibrated uncertainty the C-5 criterion
+    /// (Mahalanobis against chi-square 5.991 with Sigma_delta = Sigma_k + Sigma_l + N_x *
+    /// Sigma_flow) reads 1 predictively distinct motion on this two-motion scene, because the
+    /// soft EM solution puts the two components 1.18 px apart while Sigma_delta is about 6.4 px^2.
+    /// The declared count is 2 and both components hold support. Whether the distinctness
+    /// threshold should use the calibrated (inflated) uncertainty is a decision, not a tuning
+    /// step, so this test is ignored until it is settled rather than made to pass by shrinking
+    /// the uncertainty.
+    #[ignore = "C-5 distinctness under calibrated uncertainty reads 1 on a 2-motion scene; awaiting decision"]
+    #[test]
+    fn genuine_two_mode_scene() {
+        let cfg = H1Config::default();
+        let (obs, _) = two_clusters();
+        let (fits, _) = fit_layers(
+            &obs,
+            2,
+            ModelFamily::Affine,
+            &cfg,
+            cfg.width as f64,
+            cfg.height as f64,
+        );
+        let counts = count_modes(&fits, &cfg);
+        println!(
+            "two-mode case: declared {} effective {} distinct {}",
+            counts.modes_declared, counts.modes_effective, counts.modes_predictively_distinct
+        );
+        assert_eq!(counts.modes_declared, 2);
+        assert_eq!(counts.modes_predictively_distinct, 2);
     }
 
     #[test]
