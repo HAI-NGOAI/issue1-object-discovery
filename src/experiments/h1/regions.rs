@@ -177,7 +177,11 @@ pub fn assign_modes(
         }
         let total: f64 = sums[r].iter().sum();
         let mut order: Vec<usize> = (0..sums[r].len()).collect();
-        order.sort_by(|a, b| sums[r][*b].partial_cmp(&sums[r][*a]).unwrap_or(std::cmp::Ordering::Equal));
+        order.sort_by(|a, b| {
+            sums[r][*b]
+                .partial_cmp(&sums[r][*a])
+                .unwrap_or(std::cmp::Ordering::Equal)
+        });
         let best = order[0];
         let shares: Vec<f64> = if total > 0.0 {
             sums[r].iter().map(|v| v / total).collect()
@@ -290,13 +294,7 @@ pub fn components_from_regions(
     (comps, labels)
 }
 
-fn merge_small(
-    uf: &mut UnionFind,
-    wmap: &[f32],
-    width: usize,
-    height: usize,
-    min_px: usize,
-) {
+fn merge_small(uf: &mut UnionFind, wmap: &[f32], width: usize, height: usize, min_px: usize) {
     for _pass in 0..8 {
         let mut sizes: std::collections::HashMap<usize, usize> = std::collections::HashMap::new();
         for i in 0..width * height {
@@ -431,7 +429,11 @@ pub struct EdgeRatio {
     pub boundary_over_background: f64,
 }
 
-pub fn edge_ratio(scenario: super::scenarios::Scenario, seed: u64, cfg: &super::types::H1Config) -> EdgeRatio {
+pub fn edge_ratio(
+    scenario: super::scenarios::Scenario,
+    seed: u64,
+    cfg: &super::types::H1Config,
+) -> EdgeRatio {
     let scene = super::scenarios::render(scenario, seed, cfg);
     let frame = &scene.frames[0];
     let (wmap, _g_med) = boundary_strength(frame);
@@ -490,9 +492,21 @@ pub fn edge_ratio(scenario: super::scenarios::Scenario, seed: u64, cfg: &super::
             }
         }
     }
-    let bm = if b_n > 0 { b_sum / b_n as f64 } else { f64::NAN };
-    let im = if i_n > 0 { i_sum / i_n as f64 } else { f64::NAN };
-    let gm = if g_n > 0 { g_sum / g_n as f64 } else { f64::NAN };
+    let bm = if b_n > 0 {
+        b_sum / b_n as f64
+    } else {
+        f64::NAN
+    };
+    let im = if i_n > 0 {
+        i_sum / i_n as f64
+    } else {
+        f64::NAN
+    };
+    let gm = if g_n > 0 {
+        g_sum / g_n as f64
+    } else {
+        f64::NAN
+    };
     EdgeRatio {
         scenario: format!("{scenario:?}").to_lowercase(),
         boundary_mean: bm,

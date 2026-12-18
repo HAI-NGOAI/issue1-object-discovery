@@ -267,7 +267,9 @@ pub fn ln_gamma(x: f64) -> f64 {
         1.505_632_735_149_311_6e-7,
     ];
     if x < 0.5 {
-        return std::f64::consts::PI.ln() - (std::f64::consts::PI * x).sin().abs().ln() - ln_gamma(1.0 - x);
+        return std::f64::consts::PI.ln()
+            - (std::f64::consts::PI * x).sin().abs().ln()
+            - ln_gamma(1.0 - x);
     }
     let x = x - 1.0;
     let mut a = G[0];
@@ -300,8 +302,8 @@ fn log_post(p: &Particle, c: &RigidCluster, s_floor: f64, nu: f64) -> f64 {
     let pred = predict(c, p);
     let motion = -student_t_logpdf([p.v[0] - pred[0], p.v[1] - pred[1]], p.sigma, nu);
     let s = c.s.max(s_floor);
-    let spatial = ((p.x - c.mu[0]).powi(2) + (p.y - c.mu[1]).powi(2)) / (2.0 * s * s)
-        + (s / s_floor).ln();
+    let spatial =
+        ((p.x - c.mu[0]).powi(2) + (p.y - c.mu[1]).powi(2)) / (2.0 * s * s) + (s / s_floor).ln();
     c.weight.max(1e-9).ln() - motion - spatial
 }
 

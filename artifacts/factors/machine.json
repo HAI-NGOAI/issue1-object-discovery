@@ -5,5 +5,5 @@
   "logical_cores": 1,
   "mem_total_mb": 1992,
   "os": "linux Ubuntu 22.04.5 LTS \\n \\l",
-  "rustc": "rustc unavailable in PATH"
+  "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)"
 }

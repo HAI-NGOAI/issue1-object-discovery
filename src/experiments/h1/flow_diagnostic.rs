@@ -659,9 +659,7 @@ pub fn motion_check(scenario: scenarios::Scenario, seed: u64, cfg: &H1Config) ->
         let n = bg_flows.len() as f64;
         (bg_flows
             .iter()
-            .map(|f| {
-                (f[0] - bg_mean[0]).powi(2) + (f[1] - bg_mean[1]).powi(2)
-            })
+            .map(|f| (f[0] - bg_mean[0]).powi(2) + (f[1] - bg_mean[1]).powi(2))
             .sum::<f64>()
             / n)
             .sqrt()
@@ -1120,14 +1118,34 @@ pub fn owl_check(
     OwlCheck {
         scenario: format!("{scenario:?}").to_lowercase(),
         condition: condition.to_string(),
-        body_looming_mean_abs: if body.0 > 0 { body.1 / body.0 as f64 } else { f64::NAN },
+        body_looming_mean_abs: if body.0 > 0 {
+            body.1 / body.0 as f64
+        } else {
+            f64::NAN
+        },
         body_looming_max_abs: body.2,
-        body_omega_mean_abs: if body.0 > 0 { body.3 / body.0 as f64 } else { f64::NAN },
+        body_omega_mean_abs: if body.0 > 0 {
+            body.3 / body.0 as f64
+        } else {
+            f64::NAN
+        },
         body_omega_max_abs: body.4,
-        body_fraction_nonzero: if body.0 > 0 { body.5 as f64 / body.0 as f64 } else { f64::NAN },
+        body_fraction_nonzero: if body.0 > 0 {
+            body.5 as f64 / body.0 as f64
+        } else {
+            f64::NAN
+        },
         body_pixels: body.0,
-        background_looming_mean_abs: if bg.0 > 0 { bg.1 / bg.0 as f64 } else { f64::NAN },
-        background_omega_mean_abs: if bg.0 > 0 { bg.2 / bg.0 as f64 } else { f64::NAN },
+        background_looming_mean_abs: if bg.0 > 0 {
+            bg.1 / bg.0 as f64
+        } else {
+            f64::NAN
+        },
+        background_omega_mean_abs: if bg.0 > 0 {
+            bg.2 / bg.0 as f64
+        } else {
+            f64::NAN
+        },
         interior_pixels: interior.0,
         interior_fraction_nonzero: if interior.0 > 0 {
             interior.1 as f64 / interior.0 as f64

@@ -13,10 +13,10 @@ pub mod em;
 pub mod flow_diagnostic;
 pub mod flow_observations;
 pub mod metrics;
+pub mod motion_models;
 pub mod outputs;
 pub mod regions;
 pub mod rig_check;
-pub mod motion_models;
 pub mod scenarios;
 pub mod support_components;
 pub mod trajectories;
@@ -295,7 +295,12 @@ pub fn run_one(
                 min_px,
             )
         };
-        let region_count = rlabel.iter().copied().max().map(|m| m as usize + 1).unwrap_or(0);
+        let region_count = rlabel
+            .iter()
+            .copied()
+            .max()
+            .map(|m| m as usize + 1)
+            .unwrap_or(0);
         let (recs, region_mode, amb) = regions::assign_modes(
             &rlabel,
             region_count,
@@ -405,9 +410,11 @@ pub fn run_one(
             .unwrap_or(u32::MAX)
     };
     let mut unit_pixels: std::collections::HashMap<u32, usize> = std::collections::HashMap::new();
-    let mut unit_obj: std::collections::HashMap<(u32, u16), usize> = std::collections::HashMap::new();
+    let mut unit_obj: std::collections::HashMap<(u32, u16), usize> =
+        std::collections::HashMap::new();
     let mut obj_pixels: std::collections::HashMap<u16, usize> = std::collections::HashMap::new();
-    let mut obj_unit: std::collections::HashMap<(u16, u32), usize> = std::collections::HashMap::new();
+    let mut obj_unit: std::collections::HashMap<(u16, u32), usize> =
+        std::collections::HashMap::new();
     for l in &labels {
         if l.support_component_id == u32::MAX {
             continue;
@@ -461,7 +468,6 @@ pub fn run_one(
         }));
     }
 
-
     let mut comp_of_pixel: Vec<i32> = vec![-1; cfg.width * cfg.height];
     let mut mode_of_pixel: Vec<i32> = vec![-1; cfg.width * cfg.height];
     for l in &labels {
@@ -496,7 +502,8 @@ pub fn run_one(
             let mut stack = vec![start];
             seen[start] = true;
             let mut size = 0usize;
-            let mut obj_counts: std::collections::HashMap<u16, usize> = std::collections::HashMap::new();
+            let mut obj_counts: std::collections::HashMap<u16, usize> =
+                std::collections::HashMap::new();
             while let Some(i) = stack.pop() {
                 size += 1;
                 let oid = scene.truth[last].object_id[i];
@@ -588,7 +595,8 @@ pub fn run_one(
     // cost argmin (i.e. whether the ICM or something later moved it).
     let mut trace: Vec<serde_json::Value> = Vec::new();
     if std::env::var("H1_TRACE").is_ok() {
-        let mut comp_to_unit: std::collections::HashMap<u32, u32> = std::collections::HashMap::new();
+        let mut comp_to_unit: std::collections::HashMap<u32, u32> =
+            std::collections::HashMap::new();
         for (c, u) in &out_units.unit_of_component {
             comp_to_unit.insert(*c, *u);
         }

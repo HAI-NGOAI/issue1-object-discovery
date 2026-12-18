@@ -10,8 +10,8 @@
 //! estimated field's own gradient, which is measurable at inference time; truth is used here to
 //! establish the relationship, which is calibration, not leakage.
 
-use super::super::types::{FlowField, H1Config};
 use super::super::scenarios::{self, Scenario};
+use super::super::types::{FlowField, H1Config};
 
 /// Magnitude of the flow field's spatial gradient, `sqrt(ux^2 + uy^2 + vx^2 + vy^2)`, in
 /// pixels per frame per pixel, from central differences on the estimated field.
@@ -232,7 +232,8 @@ pub fn run(
     corrected: bool,
 ) -> (Vec<CalibBin>, Vec<CalibBin>) {
     let scene = scenarios::render(scenario, seed, cfg);
-    let est = super::super::flow_observations::estimate_flow(&scene.frames[0], &scene.frames[1], cfg);
+    let est =
+        super::super::flow_observations::estimate_flow(&scene.frames[0], &scene.frames[1], cfg);
     let truth = &scene.truth[0].true_flow;
     let g = gradient_magnitude(&est);
     let d = boundary_distance(&scene.truth[0].object_id, cfg.width, cfg.height);

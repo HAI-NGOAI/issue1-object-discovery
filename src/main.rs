@@ -1371,9 +1371,7 @@ fn main() -> Result<()> {
                 let mut reps = Vec::new();
                 let mut nus = Vec::new();
                 for k in 1..=max_clusters {
-                    let prof = v2::profile_nu(
-                        &particles, k, 40, rotation, chi2, s_floor, &init,
-                    );
+                    let prof = v2::profile_nu(&particles, k, 40, rotation, chi2, s_floor, &init);
                     let bestp = prof
                         .iter()
                         .max_by(|x, y| {
@@ -1428,7 +1426,9 @@ fn main() -> Result<()> {
                     r.k,
                 );
                 for (ci, c) in r.clusters.iter().enumerate() {
-                    let idx: Vec<usize> = (0..particles.len()).filter(|i| fit.assign[*i] == ci).collect();
+                    let idx: Vec<usize> = (0..particles.len())
+                        .filter(|i| fit.assign[*i] == ci)
+                        .collect();
                     let rd = v2::rotation_diagnostics(&particles, &idx, c, step as f64);
                     println!(
                         "  c{} t=({:.3},{:.3}) theta={:.6} stat={:.3} acc={} mu=({:.1},{:.1}) s={:.2} diam={:.1} n={} xi={:.1} n_eff={:.1} T_eff={:.3} bf={:.3}",
@@ -1452,13 +1452,20 @@ fn main() -> Result<()> {
             }
             let best = reports
                 .iter()
-                .min_by(|a, b| a.bic.partial_cmp(&b.bic).unwrap_or(std::cmp::Ordering::Equal))
+                .min_by(|a, b| {
+                    a.bic
+                        .partial_cmp(&b.bic)
+                        .unwrap_or(std::cmp::Ordering::Equal)
+                })
                 .map(|r| r.k)
                 .unwrap_or(1);
-            let nu_hat = nu_by_k
-                .as_ref()
-                .map(|v| v[best - 1])
-                .unwrap_or_else(|| if nu == "gauss" { 1e6 } else { nu.parse().unwrap_or(1e6) });
+            let nu_hat = nu_by_k.as_ref().map(|v| v[best - 1]).unwrap_or_else(|| {
+                if nu == "gauss" {
+                    1e6
+                } else {
+                    nu.parse().unwrap_or(1e6)
+                }
+            });
             println!("best_k={} nu={}", best, nu_hat);
             let fit = run(best, nu_hat);
             let comp = v2::composition(
@@ -1554,7 +1561,10 @@ fn main() -> Result<()> {
                 corrected
             );
             println!("-- by flow gradient magnitude (px/frame per px) --");
-            println!("{:>14} {:>6} {:>8} {:>8} {:>8} {:>7} {:>7}", "bin", "n", "err_p50", "err_p90", "sig_p50", "sig/err", "w1sig");
+            println!(
+                "{:>14} {:>6} {:>8} {:>8} {:>8} {:>7} {:>7}",
+                "bin", "n", "err_p50", "err_p90", "sig_p50", "sig/err", "w1sig"
+            );
             for b in &by_grad {
                 println!(
                     "{:>14} {:>6} {:>8.3} {:>8.3} {:>8.3} {:>7.2} {:>7.3}",
@@ -1568,7 +1578,10 @@ fn main() -> Result<()> {
                 );
             }
             println!("-- by distance to nearest object boundary (px) --");
-            println!("{:>14} {:>6} {:>8} {:>8} {:>8} {:>7} {:>7}", "bin", "n", "err_p50", "err_p90", "sig_p50", "sig/err", "w1sig");
+            println!(
+                "{:>14} {:>6} {:>8} {:>8} {:>8} {:>7} {:>7}",
+                "bin", "n", "err_p50", "err_p90", "sig_p50", "sig/err", "w1sig"
+            );
             for b in &by_dist {
                 println!(
                     "{:>14} {:>6} {:>8.3} {:>8.3} {:>8.3} {:>7.2} {:>7.3}",

@@ -88,7 +88,10 @@ pub fn build_components(
                         frame: 0,
                         flow: [u as f64, v as f64],
                         weight: conf,
-                        variance: cfg.sigma_inflation * cfg.sigma_inflation * cfg.sigma0_px * cfg.sigma0_px,
+                        variance: cfg.sigma_inflation
+                            * cfg.sigma_inflation
+                            * cfg.sigma0_px
+                            * cfg.sigma0_px,
                         intensity: [0.0; 3],
                         visible: true,
                         group: usize::MAX,
