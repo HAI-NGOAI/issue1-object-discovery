@@ -7,7 +7,9 @@
 
 use issue1::config::EgoMotionConfig;
 use issue1::geometry::image_transform::{Affine2D, ImageMotionModel};
-use issue1::geometry::pose_3d::{se3_from_calibrated_depth, se3_from_image_motion, NotAvailableReason, Se3Status};
+use issue1::geometry::pose_3d::{
+    se3_from_calibrated_depth, se3_from_image_motion, NotAvailableReason, Se3Status,
+};
 use issue1::motion::ego_motion::estimate_flow_model;
 use issue1::vision::optical_flow::{FlowField, FlowPoint, FlowStats, PointStatus};
 
@@ -119,7 +121,8 @@ fn model_selection_reports_both_fits_and_a_reason() {
     assert!(!e.selection_reason.is_empty());
     // Selection is a stated decision, not a silent default.
     assert!(
-        e.selection_reason.contains("affine retained") || e.selection_reason.contains("only the affine"),
+        e.selection_reason.contains("affine retained")
+            || e.selection_reason.contains("only the affine"),
         "{}",
         e.selection_reason
     );
@@ -193,6 +196,10 @@ fn identity_ambiguity_is_preserved_in_the_tracker() {
         ambiguity_margin: 0.08,
         max_occlusion_frames: 4,
         reassoc_min_score: 0.5,
+        reassoc_max_distance_px: 10.0,
+        w_predicted_position: 2.0,
+        motion_consistency_base_px: 3.0,
+        motion_consistency_speed_slack: 1.5,
         occlusion_covered_fraction: 0.6,
         split_overlap_min: 0.25,
     });

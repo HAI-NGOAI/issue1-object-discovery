@@ -183,11 +183,7 @@ pub fn srgb_to_lab(c: [f32; 3]) -> [f32; 3] {
         }
     }
     let (fx, fy, fz) = (f(x), f(y), f(z));
-    [
-        116.0 * fy - 16.0,
-        500.0 * (fx - fy),
-        200.0 * (fy - fz),
-    ]
+    [116.0 * fy - 16.0, 500.0 * (fx - fy), 200.0 * (fy - fz)]
 }
 
 /// Integer-factor-free box down-sample: each destination pixel averages the
@@ -220,11 +216,7 @@ pub fn downsample_box_rgb(src: &RgbImageU8, dst_w: usize, dst_h: usize) -> RgbIm
             out.set(
                 dx,
                 dy,
-                [
-                    (acc[0] / n) as u8,
-                    (acc[1] / n) as u8,
-                    (acc[2] / n) as u8,
-                ],
+                [(acc[0] / n) as u8, (acc[1] / n) as u8, (acc[2] / n) as u8],
             );
         }
     }
@@ -388,11 +380,7 @@ pub struct WorkingFrame {
 /// Build the working-scale frame: the largest reduction that keeps both
 /// dimensions inside the configured working cap, never below `min_scale`.
 pub fn build_working_frame(img: &RawImage, cfg: &WorkingConfig) -> WorkingFrame {
-    let rgb_full = RgbImageU8::from_rgb8(
-        img.width as usize,
-        img.height as usize,
-        img.to_rgb8(),
-    );
+    let rgb_full = RgbImageU8::from_rgb8(img.width as usize, img.height as usize, img.to_rgb8());
     let sw = rgb_full.width as f32;
     let sh = rgb_full.height as f32;
     let sx = cfg.max_width as f32 / sw;

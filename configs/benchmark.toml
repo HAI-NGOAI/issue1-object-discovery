@@ -100,7 +100,11 @@ w_time = 0.05
 residual_scale_px = 1.5
 ambiguity_margin = 0.08
 max_occlusion_frames = 8
-reassoc_min_score = 0.55
+reassoc_min_score = 0.5
+reassoc_max_distance_px = 10.0
+w_predicted_position = 2.0
+motion_consistency_base_px = 3.0
+motion_consistency_speed_slack = 1.55
 occlusion_covered_fraction = 0.6
 split_overlap_min = 0.25
 
@@ -148,6 +152,7 @@ overlay_residual_min_px = 0.4
 overlay_bridge_px = 40
 overlay_scale = 3
 write_jsonl = true
+attach_reasoning = true
 
 [scenario_s1]
 seed = 7
@@ -232,3 +237,60 @@ bits_per_parameter = 0.5
 dynamics_bits_per_family = 1.0
 dynamics_params_per_unit = 4.0
 ambiguity_margin = 0.05
+
+[scenario_s4]
+seed = 41
+width = 160
+height = 120
+frames = 24
+fps = 30
+supersample = 3
+body_radius_px = [15.0, 15.0]
+limb_radius_px = [6.0, 6.0]
+limb_omega_rad_per_frame = [0.0, 0.0]
+limb_pivot_px = [0.0, 0.0]
+translation_px_per_frame = [1.4, 0.0]
+gap_px = 0.0
+noise_sigma = 0.01
+background_mode = "gradient_blobs"
+depth_mode = "none"
+differential_motion = false
+body_velocity_px_per_frame = [[0.6, 0.1], [-0.5, 0.3], [0.2, -0.5]]
+
+[scenario_s5]
+seed = 51
+width = 160
+height = 120
+frames = 24
+fps = 30
+supersample = 3
+body_radius_px = [16.0, 13.0]
+limb_radius_px = [6.0, 6.0]
+limb_omega_rad_per_frame = [0.12, 0.0]
+limb_pivot_px = [0.0, 0.0]
+translation_px_per_frame = [1.0, 0.1]
+gap_px = 0.0
+noise_sigma = 0.01
+background_mode = "gradient_blobs"
+depth_mode = "none"
+differential_motion = false
+body_velocity_px_per_frame = [[0.6, 0.1], [-0.5, 0.3], [0.2, -0.5]]
+
+[scenario_s6]
+seed = 61
+width = 160
+height = 120
+frames = 24
+fps = 30
+supersample = 3
+body_radius_px = [13.0, 12.0]
+limb_radius_px = [6.0, 6.0]
+limb_omega_rad_per_frame = [0.0, 0.0]
+limb_pivot_px = [0.0, 0.0]
+translation_px_per_frame = [1.1, 0.2]
+gap_px = 0.0
+noise_sigma = 0.01
+background_mode = "gradient_blobs"
+depth_mode = "none"
+differential_motion = false
+body_velocity_px_per_frame = [[0.6, 0.1], [-0.5, 0.3], [0.2, -0.5]]

@@ -58,10 +58,7 @@ fn normalise(points: &[[f64; 2]]) -> ([[f64; 3]; 3], f64) {
     } else {
         1.0
     };
-    (
-        [[s, 0.0, -s * mx], [0.0, s, -s * my], [0.0, 0.0, 1.0]],
-        s,
-    )
+    ([[s, 0.0, -s * mx], [0.0, s, -s * my], [0.0, 0.0, 1.0]], s)
 }
 
 fn apply3(m: &[[f64; 3]; 3], p: [f64; 2]) -> [f64; 2] {
@@ -111,12 +108,8 @@ pub fn fit_homography_dlt(pairs: &[PointPair]) -> Option<(Homography2D, f64)> {
     for i in 0..pairs.len() {
         let (x, y) = (ns[i][0], ns[i][1]);
         let (u, v) = (nd[i][0], nd[i][1]);
-        let r0 = [
-            -x, -y, -1.0, 0.0, 0.0, 0.0, u * x, u * y, u,
-        ];
-        let r1 = [
-            0.0, 0.0, 0.0, -x, -y, -1.0, v * x, v * y, v,
-        ];
+        let r0 = [-x, -y, -1.0, 0.0, 0.0, 0.0, u * x, u * y, u];
+        let r1 = [0.0, 0.0, 0.0, -x, -y, -1.0, v * x, v * y, v];
         for (j, val) in r0.iter().enumerate() {
             a[(i * 2, j)] = *val;
         }
@@ -247,10 +240,12 @@ mod tests {
         };
         let pairs: Vec<PointPair> = sample_grid(5)
             .into_iter()
-            .map(|p| (p, {
-                let (x, y) = truth.apply(p[0], p[1]);
-                [x, y]
-            }))
+            .map(|p| {
+                (p, {
+                    let (x, y) = truth.apply(p[0], p[1]);
+                    [x, y]
+                })
+            })
             .collect();
         let fit = fit_affine_lsq(&pairs).expect("fit");
         assert!((fit.a - truth.a).abs() < 1e-9);
@@ -265,15 +260,16 @@ mod tests {
 
     #[test]
     fn homography_recovers_known_transform() {
-        let truth = Homography2D::from_row_major([
-            1.05, 0.02, 2.0, -0.01, 0.97, -1.0, 0.0004, 0.0001, 1.0,
-        ]);
+        let truth =
+            Homography2D::from_row_major([1.05, 0.02, 2.0, -0.01, 0.97, -1.0, 0.0004, 0.0001, 1.0]);
         let pairs: Vec<PointPair> = sample_grid(5)
             .into_iter()
-            .map(|p| (p, {
-                let (x, y) = truth.apply(p[0], p[1]).unwrap();
-                [x, y]
-            }))
+            .map(|p| {
+                (p, {
+                    let (x, y) = truth.apply(p[0], p[1]).unwrap();
+                    [x, y]
+                })
+            })
             .collect();
         let (fit, cond) = fit_homography_dlt(&pairs).expect("fit");
         assert!(cond.is_finite() && cond > 0.0);
@@ -294,7 +290,9 @@ mod tests {
 
     #[test]
     fn collinear_points_have_near_zero_spread() {
-        let pts: Vec<[f64; 2]> = (0..10).map(|i| [i as f64 * 3.0, 2.0 * i as f64 * 3.0]).collect();
+        let pts: Vec<[f64; 2]> = (0..10)
+            .map(|i| [i as f64 * 3.0, 2.0 * i as f64 * 3.0])
+            .collect();
         assert!(point_spread(&pts) < 1e-6);
         let grid = sample_grid(4);
         assert!(point_spread(&grid) > 5.0);

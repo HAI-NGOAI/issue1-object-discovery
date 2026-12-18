@@ -8,3 +8,4 @@ pub mod pose_3d;
 
 pub use image_transform::{Affine2D, Homography2D, ImageMotionModel};
 pub use pose_3d::{NotAvailableReason, Se3Status};
+pub mod tolerance;

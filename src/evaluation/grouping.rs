@@ -27,6 +27,16 @@ pub struct GroupingScore {
     pub false_merge_rate: f64,
     pub groups: usize,
     pub gt_objects: usize,
+    /// Adjusted Rand Index over the same scored tracks. Chance-corrected: a single
+    /// group scores about zero, not a high value, so collapsing everything cannot look
+    /// good. Pair F1 is dominated by the majority class (most pairs are background
+    /// pairs), which is why this is reported alongside it.
+    #[serde(default)]
+    pub ari: f64,
+    /// Variation of information in bits over the same tracks: 0 for identical
+    /// partitions, higher when they disagree.
+    #[serde(default)]
+    pub vi_bits: f64,
 }
 
 /// Majority ground-truth object label for each track, from the last frame it
@@ -134,6 +144,17 @@ pub fn score_partition(
             }
         }
     }
+    // Adjusted Rand Index and Variation of Information over the same scored tracks.
+    let mut items: Vec<(u32, u32)> = Vec::new();
+    for (t, l) in labels {
+        if *l == 0 {
+            continue;
+        }
+        if let Some(g) = group_of(*t) {
+            items.push((*l, g));
+        }
+    }
+    let (ari, vi_bits) = ari_vi(&items);
     let precision = if tp + fp > 0.0 { tp / (tp + fp) } else { 0.0 };
     let recall = if tp + fn_ > 0.0 { tp / (tp + fn_) } else { 0.0 };
     let f1 = if precision + recall > 0.0 {
@@ -151,14 +172,69 @@ pub fn score_partition(
         false_merge_rate: if diff_gt > 0.0 { fp / diff_gt } else { 0.0 },
         groups: 0,
         gt_objects: 0,
+        ari,
+        vi_bits,
     }
 }
 
+/// Adjusted Rand Index and Variation of Information for a list of
+/// (ground-truth label, predicted group) pairs.
+pub fn ari_vi(items: &[(u32, u32)]) -> (f64, f64) {
+    use std::collections::HashMap;
+    let n = items.len();
+    if n < 2 {
+        return (0.0, 0.0);
+    }
+    let mut joint: HashMap<(u32, u32), usize> = HashMap::new();
+    let mut a: HashMap<u32, usize> = HashMap::new();
+    let mut b: HashMap<u32, usize> = HashMap::new();
+    for (l, g) in items {
+        *joint.entry((*l, *g)).or_insert(0) += 1;
+        *a.entry(*l).or_insert(0) += 1;
+        *b.entry(*g).or_insert(0) += 1;
+    }
+    let comb2 = |x: usize| (x as f64) * (x as f64 - 1.0) / 2.0;
+    let sum_joint: f64 = joint.values().map(|v| comb2(*v)).sum();
+    let sum_a: f64 = a.values().map(|v| comb2(*v)).sum();
+    let sum_b: f64 = b.values().map(|v| comb2(*v)).sum();
+    let total = comb2(n);
+    let expected = if total > 0.0 {
+        sum_a * sum_b / total
+    } else {
+        0.0
+    };
+    let max_index = 0.5 * (sum_a + sum_b);
+    let ari = if (max_index - expected).abs() > 1e-12 {
+        (sum_joint - expected) / (max_index - expected)
+    } else {
+        0.0
+    };
+    // Variation of information in bits.
+    let nf = n as f64;
+    let entropy = |counts: &HashMap<u32, usize>| -> f64 {
+        counts
+            .values()
+            .map(|v| {
+                let p = *v as f64 / nf;
+                -p * p.log2()
+            })
+            .sum()
+    };
+    let h_a = entropy(&a);
+    let h_b = entropy(&b);
+    let mut mi = 0.0;
+    for ((l, g), nij) in &joint {
+        let pij = *nij as f64 / nf;
+        let pi = *a.get(l).unwrap() as f64 / nf;
+        let pj = *b.get(g).unwrap() as f64 / nf;
+        mi += pij * (pij / (pi * pj)).log2();
+    }
+    let vi = (h_a + h_b - 2.0 * mi).max(0.0);
+    (ari, vi)
+}
+
 /// Baselines that share the same raw input and the same scoring path (V2 14.3).
-pub fn baselines(
-    groups: &[MotionGroup],
-    labels: &[(u64, u32)],
-) -> Vec<GroupingScore> {
+pub fn baselines(groups: &[MotionGroup], labels: &[(u64, u32)]) -> Vec<GroupingScore> {
     let mut out = Vec::new();
     // Over-segmentation only: every track is its own unit.
     let over = score_partition("over_segmentation_only", labels, &|t| Some(t as u32));
@@ -190,6 +266,20 @@ pub fn baselines(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn ari_and_vi_behave_as_chance_corrected_measures() {
+        // Identical partitions: ARI 1, VI 0.
+        let same = vec![(0u32, 0u32), (0, 0), (1, 1), (1, 1)];
+        let (ari, vi) = ari_vi(&same);
+        assert!((ari - 1.0).abs() < 1e-9, "{ari}");
+        assert!(vi.abs() < 1e-9, "{vi}");
+        // One group over two true classes: ARI at chance (0), not a high score.
+        let collapsed = vec![(0u32, 0u32), (0, 0), (1, 0), (1, 0)];
+        let (ari_c, vi_c) = ari_vi(&collapsed);
+        assert!(ari_c.abs() < 1e-9, "{ari_c}");
+        assert!(vi_c > 0.0);
+    }
 
     #[test]
     fn perfect_partition_scores_one() {

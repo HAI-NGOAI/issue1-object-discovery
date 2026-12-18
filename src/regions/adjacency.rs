@@ -26,10 +26,7 @@ pub fn build(seg: &Segmentation) -> Adjacency {
     let mut counts: Vec<(u32, u32, usize)> = Vec::new();
     let push = |a: u32, b: u32, counts: &mut Vec<(u32, u32, usize)>| {
         let (lo, hi) = if a < b { (a, b) } else { (b, a) };
-        match counts
-            .iter_mut()
-            .find(|(x, y, _)| *x == lo && *y == hi)
-        {
+        match counts.iter_mut().find(|(x, y, _)| *x == lo && *y == hi) {
             Some(e) => e.2 += 1,
             None => counts.push((lo, hi, 1)),
         }

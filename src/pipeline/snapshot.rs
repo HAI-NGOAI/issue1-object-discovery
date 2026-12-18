@@ -207,6 +207,19 @@ pub struct WindowSnapshot {
     /// Candidate unit hypotheses and the verdict for this window. Absent when
     /// the analysis could not run at all.
     pub units: Option<crate::units::UnitAnalysis>,
+    /// Long-term trajectory summary over the run's history (mission 4.1-4.3). The
+    /// full per-sample trajectories are not stored per snapshot; this records what
+    /// the representation contains so a reader can see it was built.
+    #[serde(default)]
+    pub trajectories: Option<crate::trajectory::TrajectorySummary>,
+    /// Relation hypotheses over the run's track history. Computed once at the end
+    /// of the run, because a relation needs more than one window of evidence, and
+    /// attached to the final snapshot.
+    #[serde(default)]
+    pub relations: Vec<crate::relations::PairComparison>,
+    /// Hierarchy hypotheses, MDL scores and ambiguity sets over the same history.
+    #[serde(default)]
+    pub hierarchy: Option<crate::hierarchy::HierarchyReport>,
     /// Common-factor separation (V2 6). `None` when the factor solver was not
     /// run for this window. When present, the record carries the solver's own
     /// status verbatim, including `unresolved`, plus the diagnostics that made

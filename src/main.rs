@@ -130,8 +130,8 @@ fn main() -> Result<()> {
         }
         Command::ValidateInput { input, config } => {
             let cfg = Config::load(&config)?;
-            let packets = load_stream(&input)
-                .with_context(|| format!("decoding {}", input.display()))?;
+            let packets =
+                load_stream(&input).with_context(|| format!("decoding {}", input.display()))?;
             let report = validate_stream(&packets, &cfg.input);
             println!("{}", serde_json::to_string_pretty(&report)?);
             if !report.ok() {
@@ -145,8 +145,8 @@ fn main() -> Result<()> {
         } => {
             let cfg = Config::load(&config)?;
             ensure_dir(&output)?;
-            let packets = load_stream(&input)
-                .with_context(|| format!("decoding {}", input.display()))?;
+            let packets =
+                load_stream(&input).with_context(|| format!("decoding {}", input.display()))?;
             let (summary, _artifacts) = run(&packets, &cfg, &config, &input, &output)?;
             println!("{}", serde_json::to_string_pretty(&summary)?);
         }
@@ -157,21 +157,30 @@ fn main() -> Result<()> {
             output,
         } => {
             let mut cfg = Config::load(&config)?;
+            let scenario_id = issue1::evaluation::scenarios::Scenario::parse(&scenario)
+                .ok_or_else(|| {
+                    anyhow::anyhow!(
+                        "unknown scenario \"{scenario}\"; expected one of s1, s2, s3, s4, s5, s6"
+                    )
+                })?;
             if differential {
+                cfg.scenario_s1.differential_motion = true;
                 cfg.scenario_s2.differential_motion = true;
                 cfg.scenario_s3.differential_motion = true;
+                cfg.scenario_s4.differential_motion = true;
+                cfg.scenario_s5.differential_motion = true;
+                cfg.scenario_s6.differential_motion = true;
             }
             ensure_dir(&output)?;
             let dataset_dir = output.join("dataset");
             ensure_dir(&dataset_dir)?;
-            let manifest =
-                issue1::evaluation::scenarios::write_multi_dataset(&dataset_dir, &scenario, {
-                    if scenario.eq_ignore_ascii_case("s3") {
-                        &cfg.scenario_s3
-                    } else {
-                        &cfg.scenario_s2
-                    }
-                })?;
+            let manifest = issue1::evaluation::scenarios::write_multi_dataset(
+                &dataset_dir,
+                scenario_id.id(),
+                scenario_id.multi_config(&cfg).ok_or_else(|| {
+                    anyhow::anyhow!("scenario {} has no multi-body config", scenario_id.id())
+                })?,
+            )?;
             let frames_dir = PathBuf::from(&manifest.frames_dir);
             let packets = load_stream(&frames_dir)?;
             let run_dir = output.join("run");
@@ -179,16 +188,67 @@ fn main() -> Result<()> {
             let (_summary, artifacts) = run(&packets, &cfg, &config, &frames_dir, &run_dir)?;
             let report = issue1::relations::analyse(&artifacts.snapshots, &cfg.relations);
             let hierarchy = issue1::hierarchy::analyse(&report.pairs, &cfg.hierarchy);
-            let mut check = if scenario.eq_ignore_ascii_case("s3") {
-                issue1::relations::check_s3(report, &cfg.relations)
-            } else if scenario.eq_ignore_ascii_case("s4") {
-                issue1::relations::check_s4(&artifacts.snapshots, report)
-            } else if scenario.eq_ignore_ascii_case("s6") {
-                issue1::relations::check_s6(report, &hierarchy)
-            } else {
-                issue1::relations::check_s2(report, &cfg.relations)
+            // Each scenario has its own check. There is no generic fallback: the
+            // dispatch is exhaustive over the Scenario type.
+            let mut check = match scenario_id {
+                issue1::evaluation::scenarios::Scenario::S2 => {
+                    issue1::relations::check_s2(report, &cfg.relations)
+                }
+                issue1::evaluation::scenarios::Scenario::S3 => {
+                    issue1::relations::check_s3(report, &cfg.relations)
+                }
+                issue1::evaluation::scenarios::Scenario::S4 => {
+                    let identity = issue1::evaluation::identity::score_reappearance(
+                        &artifacts.frame_views,
+                        &load_gt(&dataset_dir)?,
+                        manifest.width as usize,
+                        manifest.height as usize,
+                        2,
+                        &artifacts.snapshots,
+                    );
+                    issue1::relations::check_s4_with_identity(
+                        &artifacts.snapshots,
+                        report,
+                        Some(&identity),
+                    )
+                }
+                issue1::evaluation::scenarios::Scenario::S5 => {
+                    issue1::relations::check_s5(report, &cfg.relations)
+                }
+                issue1::evaluation::scenarios::Scenario::S6 => {
+                    let trajectories = issue1::trajectory::build(&artifacts.snapshots);
+                    let dcfg = issue1::discovery::DiscoveryConfig::default();
+                    let be = artifacts
+                        .snapshots
+                        .last()
+                        .map(issue1::discovery::boundary_evidence)
+                        .unwrap_or_default();
+                    let discovery = issue1::discovery::discover(&trajectories, &be, &dcfg);
+                    let assignment = discovery
+                        .selected
+                        .map(|i| discovery.hypotheses[i].assignment.clone())
+                        .or_else(|| {
+                            discovery
+                                .hypotheses
+                                .iter()
+                                .find(|h| h.name == "multi_signal_strict")
+                                .map(|h| h.assignment.clone())
+                        })
+                        .unwrap_or_default();
+                    let series = issue1::discovery::entity_series(&trajectories, &assignment);
+                    let freport = issue1::factors::absolute::analyse(
+                        &series,
+                        &issue1::factors::absolute::AbsoluteFactorConfig::default(),
+                    );
+                    issue1::relations::check_s6_with_factor(report, &hierarchy, Some(&freport))
+                }
+                issue1::evaluation::scenarios::Scenario::S1 => {
+                    return Err(anyhow::anyhow!(
+                        "scenario s1 is checked by `scenario-check`, not by relation-check"
+                    ));
+                }
             };
-            check.scenario = scenario.to_uppercase();
+            check.scenario = scenario_id.id().to_uppercase();
             let hpath = output.join("hierarchy.json");
             issue1::logging::artifacts::write_json(&hpath, &hierarchy)?;
             println!(
@@ -259,7 +319,11 @@ fn main() -> Result<()> {
                     );
                     if let (Some(ta), Some(tb)) = (ta, tb) {
                         let key = if ta < tb { (ta, tb) } else { (tb, ta) };
-                        let across = if ta < tb { b.across_normal } else { -b.across_normal };
+                        let across = if ta < tb {
+                            b.across_normal
+                        } else {
+                            -b.across_normal
+                        };
                         boundary.insert(key, (across, b.uncertainty_px));
                     }
                 }
@@ -306,19 +370,15 @@ fn main() -> Result<()> {
                 let best_coupling = p
                     .ranked
                     .iter()
-                    .filter(|s| {
-                        issue1::units::merge::is_coupling_kind(s.kind)
-                    })
+                    .filter(|s| issue1::units::merge::is_coupling_kind(s.kind))
                     .min_by(|x, y| {
-                        x.score.partial_cmp(&y.score).unwrap_or(std::cmp::Ordering::Equal)
+                        x.score
+                            .partial_cmp(&y.score)
+                            .unwrap_or(std::cmp::Ordering::Equal)
                     });
                 if let Some(bc) = best_coupling {
-                    let (delta, gain, penalty) = issue1::hierarchy::merge_delta(
-                        &cfg.hierarchy,
-                        bc.kind,
-                        bc.score,
-                        indep,
-                    );
+                    let (delta, gain, penalty) =
+                        issue1::hierarchy::merge_delta(&cfg.hierarchy, bc.kind, bc.score, indep);
                     diag.push(serde_json::json!({
                         "a": p.a,
                         "b": p.b,
@@ -372,6 +432,43 @@ fn main() -> Result<()> {
             );
             merged_score.groups = merged.stats.groups;
             scores.push(merged_score);
+            // Discovery hypotheses, scored on the same pairs as every baseline.
+            let trajectories = issue1::trajectory::build(&artifacts.snapshots);
+            let dcfg = issue1::discovery::DiscoveryConfig::default();
+            let boundary_evidence =
+                issue1::discovery::boundary_evidence_aggregated(&artifacts.snapshots);
+            let discovery = issue1::discovery::discover(&trajectories, &boundary_evidence, &dcfg);
+            for h in &discovery.hypotheses {
+                let mut sc = issue1::evaluation::grouping::score_partition(
+                    &format!("discovery_{}", h.name),
+                    &labels,
+                    &|t| {
+                        h.assignment
+                            .iter()
+                            .find(|(id, _)| *id == t)
+                            .map(|(_, g)| *g)
+                    },
+                );
+                sc.groups = h.groups;
+                scores.push(sc);
+            }
+            if let Some(sel) = discovery.selected {
+                let h = &discovery.hypotheses[sel];
+                let mut sc = issue1::evaluation::grouping::score_partition(
+                    "discovery_selected",
+                    &labels,
+                    &|t| {
+                        h.assignment
+                            .iter()
+                            .find(|(id, _)| *id == t)
+                            .map(|(_, g)| *g)
+                    },
+                );
+                sc.groups = h.groups;
+                scores.push(sc);
+            }
+            let dpath2 = output.join("discovery.json");
+            issue1::logging::artifacts::write_json(&dpath2, &discovery)?;
             let gpath = output.join("grouping_metrics.json");
             issue1::logging::artifacts::write_json(&gpath, &scores)?;
             for sc in &scores {
@@ -407,119 +504,262 @@ fn main() -> Result<()> {
                 vec![("shared", false)]
             };
             for (condition, differential) in conditions {
-            let mut cfg = cfg.clone();
-            cfg.scenario_s2.differential_motion = differential;
-            cfg.scenario_s3.differential_motion = differential;
-            for scenario in ["s1", "s2", "s3", "s5", "s6"] {
-                let dir = output.join(format!("{scenario}_{condition}"));
-                ensure_dir(&dir)?;
-                let dataset_dir = dir.join("dataset");
-                ensure_dir(&dataset_dir)?;
-                let manifest = if scenario == "s1" {
-                    write_s1_dataset(&dataset_dir, &cfg.scenario_s1)?
-                } else {
-                    let multi = match scenario {
-                        "s3" => &cfg.scenario_s3,
-                        "s5" => &cfg.scenario_s2,
-                        "s6" => &cfg.scenario_s2,
-                        _ => &cfg.scenario_s2,
-                    };
-                    issue1::evaluation::scenarios::write_multi_dataset(&dataset_dir, scenario, multi)?
-                };
-                let frames_dir = PathBuf::from(&manifest.frames_dir);
-                let packets = load_stream(&frames_dir)?;
-                let run_dir = dir.join("run");
-                ensure_dir(&run_dir)?;
-                let (summary, artifacts) = run(&packets, &cfg, &config, &frames_dir, &run_dir)?;
-                let gt = load_gt(&dataset_dir)?;
-                let labels = issue1::evaluation::grouping::track_labels(
-                    &artifacts.frame_views,
-                    &gt,
-                    manifest.width as usize,
-                    manifest.height as usize,
-                );
-                let track_series = issue1::relations::build_track_series(&artifacts.snapshots);
-                let report = issue1::relations::analyse(&artifacts.snapshots, &cfg.relations);
-                let hierarchy = issue1::hierarchy::analyse(&report.pairs, &cfg.hierarchy);
-                let scores = issue1::evaluation::grouping::baselines(&report.groups, &labels);
-                let identity = issue1::evaluation::identity::score_identity(
-                    &artifacts.frame_views,
-                    &gt,
-                    manifest.width as usize,
-                    manifest.height as usize,
-                );
-                let mut frame_ms: Vec<f64> = artifacts
-                    .snapshots
-                    .iter()
-                    .map(|w| w.timings_ms.total_ms)
-                    .collect();
-                frame_ms.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
-                let pct = |p: f64| -> f64 {
-                    if frame_ms.is_empty() {
-                        0.0
+                let mut cfg = cfg.clone();
+                for m in [
+                    &mut cfg.scenario_s2,
+                    &mut cfg.scenario_s3,
+                    &mut cfg.scenario_s4,
+                    &mut cfg.scenario_s5,
+                    &mut cfg.scenario_s6,
+                ] {
+                    m.differential_motion = differential;
+                }
+                // S1 has its own config type. It was missing from this list, so its
+                // differential run rendered exactly the same frames as its shared run.
+                cfg.scenario_s1.differential_motion = differential;
+                // Every scenario in the closed set, each with its own config, renderer
+                // and check. S4 is included; nothing falls through to another scenario.
+                for scenario_id in issue1::evaluation::scenarios::Scenario::all() {
+                    let scenario = scenario_id.id();
+                    let dir = output.join(format!("{scenario}_{condition}"));
+                    ensure_dir(&dir)?;
+                    let dataset_dir = dir.join("dataset");
+                    ensure_dir(&dataset_dir)?;
+                    let manifest = if scenario_id == issue1::evaluation::scenarios::Scenario::S1 {
+                        write_s1_dataset(&dataset_dir, &cfg.scenario_s1)?
                     } else {
-                        frame_ms[((frame_ms.len() as f64 - 1.0) * p).round() as usize]
+                        issue1::evaluation::scenarios::write_multi_dataset(
+                            &dataset_dir,
+                            scenario,
+                            scenario_id
+                                .multi_config(&cfg)
+                                .expect("non-S1 scenario has a multi-body config"),
+                        )?
+                    };
+                    let frames_dir = PathBuf::from(&manifest.frames_dir);
+                    let packets = load_stream(&frames_dir)?;
+                    let run_dir = dir.join("run");
+                    ensure_dir(&run_dir)?;
+                    let (summary, artifacts) = run(&packets, &cfg, &config, &frames_dir, &run_dir)?;
+                    let gt = load_gt(&dataset_dir)?;
+                    let labels = issue1::evaluation::grouping::track_labels(
+                        &artifacts.frame_views,
+                        &gt,
+                        manifest.width as usize,
+                        manifest.height as usize,
+                    );
+                    let track_series = issue1::relations::build_track_series(&artifacts.snapshots);
+                    let report = issue1::relations::analyse(&artifacts.snapshots, &cfg.relations);
+                    let hierarchy = issue1::hierarchy::analyse(&report.pairs, &cfg.hierarchy);
+                    let mut scores =
+                        issue1::evaluation::grouping::baselines(&report.groups, &labels);
+                    // Competing discovery hypotheses, scored on exactly the same
+                    // track pairs as every baseline above.
+                    let trajectories = issue1::trajectory::build(&artifacts.snapshots);
+                    let dcfg = issue1::discovery::DiscoveryConfig::default();
+                    let boundary_evidence =
+                        issue1::discovery::boundary_evidence_aggregated(&artifacts.snapshots);
+                    let discovery =
+                        issue1::discovery::discover(&trajectories, &boundary_evidence, &dcfg);
+                    for h in &discovery.hypotheses {
+                        let mut sc = issue1::evaluation::grouping::score_partition(
+                            &format!("discovery_{}", h.name),
+                            &labels,
+                            &|t| {
+                                h.assignment
+                                    .iter()
+                                    .find(|(id, _)| *id == t)
+                                    .map(|(_, g)| *g)
+                            },
+                        );
+                        sc.groups = h.groups;
+                        scores.push(sc);
                     }
-                };
-                let check = match scenario {
-                    "s1" => {
-                        let units = artifacts
-                            .snapshots
-                            .last()
-                            .and_then(|w| w.units.clone());
-                        let verdict = units
-                            .as_ref()
-                            .map(|u| format!("{:?}", u.verdict))
-                            .unwrap_or_else(|| "not_analysed".to_string());
-                        let passed = units
-                            .as_ref()
-                            .map(|u| u.verdict != issue1::units::Verdict::NotAnalysed)
-                            .unwrap_or(false);
-                        serde_json::json!({"verdict": verdict, "passed": passed})
+                    {
+                        // Discriminative control: the same absolute model, on every
+                        // scenario. A model that reports "supported" everywhere is not
+                        // measuring a shared cause, it is measuring shared translation.
+                        let assignment = discovery
+                            .selected
+                            .map(|i| discovery.hypotheses[i].assignment.clone())
+                            .or_else(|| {
+                                discovery
+                                    .hypotheses
+                                    .iter()
+                                    .find(|h| h.name == "multi_signal_strict")
+                                    .map(|h| h.assignment.clone())
+                            })
+                            .unwrap_or_default();
+                        let series = issue1::discovery::entity_series(&trajectories, &assignment);
+                        let f = issue1::factors::absolute::analyse(
+                            &series,
+                            &issue1::factors::absolute::AbsoluteFactorConfig::default(),
+                        );
+                        println!(
+                            "absolute factor: entities={} supported={} improvement={:.4} held_out={:.4} gain_spread={:.3} delay_spread={} verdict={:?}",
+                            series.len(),
+                            f.support_entities,
+                            f.improvement,
+                            f.held_out_improvement,
+                            f.gain_spread,
+                            f.delay_spread,
+                            f.verdict
+                        );
                     }
-                    "s3" => {
-                        let c = issue1::relations::check_s3(report.clone(), &cfg.relations);
-                        all_passed &= c.passed;
-                        serde_json::json!({"verdict": c.conclusion, "passed": c.passed, "failures": c.failures})
+                    println!(
+                        "discovery: {} trajectories, {} pairs, selected={:?}, margin={:.4}, hypotheses=[{}]",
+                        discovery.trajectories_considered,
+                        discovery.pairs.len(),
+                        discovery.selected,
+                        discovery.ambiguity_margin,
+                        discovery
+                            .hypotheses
+                            .iter()
+                            .map(|h| format!("{}:g{}:o{:.4}", h.name, h.groups, h.objective))
+                            .collect::<Vec<_>>()
+                            .join(" ")
+                    );
+                    if let Some(sel) = discovery.selected {
+                        let h = &discovery.hypotheses[sel];
+                        let mut sc = issue1::evaluation::grouping::score_partition(
+                            "discovery_selected",
+                            &labels,
+                            &|t| {
+                                h.assignment
+                                    .iter()
+                                    .find(|(id, _)| *id == t)
+                                    .map(|(_, g)| *g)
+                            },
+                        );
+                        sc.groups = h.groups;
+                        scores.push(sc);
                     }
-                    "s6" => {
-                        let c = issue1::relations::check_s6(report.clone(), &hierarchy);
-                        all_passed &= c.passed;
-                        serde_json::json!({"verdict": c.conclusion, "passed": c.passed, "failures": c.failures})
-                    }
-                    _ => {
-                        let c = issue1::relations::check_s2(report.clone(), &cfg.relations);
-                        all_passed &= c.passed;
-                        serde_json::json!({"verdict": c.conclusion, "passed": c.passed, "failures": c.failures})
-                    }
-                };
-                let timings = artifacts
-                    .snapshots
-                    .last()
-                    .map(|w| serde_json::to_value(&w.timings_ms).unwrap_or_default())
-                    .unwrap_or_default();
-                rows.push(serde_json::json!({
-                    "scenario": scenario.to_uppercase(),
-                    "condition": condition,
-                    "frames": summary.frames,
-                    "windows": summary.windows,
-                    "total_ms": summary.total_ms,
-                    "peak_rss_mb": summary.peak_rss_kb.map(|k| k as f64 / 1024.0),
-                    "input_hash": summary.input_hash,
-                    "config_hash": summary.config_hash,
-                    "track_series": track_series.len(),
-                    "relation_pairs": report.pairs.len(),
-                    "hierarchy_total": hierarchy.best_score.total,
-                    "hierarchy_merges": hierarchy.best.merges.len(),
-                    "ambiguity_sets": hierarchy.ambiguity_sets.len(),
-                    "grouping": scores,
-                    "identity": identity,
-                    "frame_ms_p50": pct(0.50),
-                    "frame_ms_p95": pct(0.95),
-                    "check": check,
-                    "timings_ms": timings,
-                }));
-            }
+                    let identity = issue1::evaluation::identity::score_identity(
+                        &artifacts.frame_views,
+                        &gt,
+                        manifest.width as usize,
+                        manifest.height as usize,
+                    );
+                    let mut frame_ms: Vec<f64> = artifacts
+                        .snapshots
+                        .iter()
+                        .map(|w| w.timings_ms.total_ms)
+                        .collect();
+                    frame_ms.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+                    let pct = |p: f64| -> f64 {
+                        if frame_ms.is_empty() {
+                            0.0
+                        } else {
+                            frame_ms[((frame_ms.len() as f64 - 1.0) * p).round() as usize]
+                        }
+                    };
+                    let check = match scenario_id {
+                        issue1::evaluation::scenarios::Scenario::S1 => {
+                            let units = artifacts.snapshots.last().and_then(|w| w.units.clone());
+                            let verdict = units
+                                .as_ref()
+                                .map(|u| format!("{:?}", u.verdict))
+                                .unwrap_or_else(|| "not_analysed".to_string());
+                            let passed = units
+                                .as_ref()
+                                .map(|u| u.verdict != issue1::units::Verdict::NotAnalysed)
+                                .unwrap_or(false);
+                            serde_json::json!({"check": "unit_analysis", "verdict": verdict, "passed": passed})
+                        }
+                        issue1::evaluation::scenarios::Scenario::S2 => {
+                            let c = issue1::relations::check_s2(report.clone(), &cfg.relations);
+                            all_passed &= c.passed;
+                            serde_json::json!({"check": "check_s2", "verdict": c.conclusion, "passed": c.passed, "failures": c.failures})
+                        }
+                        issue1::evaluation::scenarios::Scenario::S3 => {
+                            let c = issue1::relations::check_s3(report.clone(), &cfg.relations);
+                            all_passed &= c.passed;
+                            serde_json::json!({"check": "check_s3", "verdict": c.conclusion, "passed": c.passed, "failures": c.failures})
+                        }
+                        issue1::evaluation::scenarios::Scenario::S4 => {
+                            let reappearance = issue1::evaluation::identity::score_reappearance(
+                                &artifacts.frame_views,
+                                &gt,
+                                manifest.width as usize,
+                                manifest.height as usize,
+                                2,
+                                &artifacts.snapshots,
+                            );
+                            let c = issue1::relations::check_s4_with_identity(
+                                &artifacts.snapshots,
+                                report.clone(),
+                                Some(&reappearance),
+                            );
+                            all_passed &= c.passed;
+                            serde_json::json!({"check": "check_s4", "verdict": c.conclusion, "passed": c.passed, "failures": c.failures, "reappearance": reappearance})
+                        }
+                        issue1::evaluation::scenarios::Scenario::S5 => {
+                            let c = issue1::relations::check_s5(report.clone(), &cfg.relations);
+                            all_passed &= c.passed;
+                            serde_json::json!({"check": "check_s5", "verdict": c.conclusion, "passed": c.passed, "failures": c.failures})
+                        }
+                        issue1::evaluation::scenarios::Scenario::S6 => {
+                            let trajectories = issue1::trajectory::build(&artifacts.snapshots);
+                            let dcfg = issue1::discovery::DiscoveryConfig::default();
+                            let be = artifacts
+                                .snapshots
+                                .last()
+                                .map(issue1::discovery::boundary_evidence)
+                                .unwrap_or_default();
+                            let discovery = issue1::discovery::discover(&trajectories, &be, &dcfg);
+                            let assignment = discovery
+                                .selected
+                                .map(|i| discovery.hypotheses[i].assignment.clone())
+                                .or_else(|| {
+                                    discovery
+                                        .hypotheses
+                                        .iter()
+                                        .find(|h| h.name == "multi_signal_strict")
+                                        .map(|h| h.assignment.clone())
+                                })
+                                .unwrap_or_default();
+                            let series =
+                                issue1::discovery::entity_series(&trajectories, &assignment);
+                            let freport = issue1::factors::absolute::analyse(
+                                &series,
+                                &issue1::factors::absolute::AbsoluteFactorConfig::default(),
+                            );
+                            let c = issue1::relations::check_s6_with_factor(
+                                report.clone(),
+                                &hierarchy,
+                                Some(&freport),
+                            );
+                            all_passed &= c.passed;
+                            serde_json::json!({"check": "check_s6", "verdict": c.conclusion, "passed": c.passed, "failures": c.failures})
+                        }
+                    };
+                    let timings = artifacts
+                        .snapshots
+                        .last()
+                        .map(|w| serde_json::to_value(&w.timings_ms).unwrap_or_default())
+                        .unwrap_or_default();
+                    rows.push(serde_json::json!({
+                        "scenario": scenario.to_uppercase(),
+                        "condition": condition,
+                        "frames": summary.frames,
+                        "windows": summary.windows,
+                        "total_ms": summary.total_ms,
+                        "peak_rss_mb": summary.peak_rss_kb.map(|k| k as f64 / 1024.0),
+                        "input_hash": summary.input_hash,
+                        "config_hash": summary.config_hash,
+                        "track_series": track_series.len(),
+                        "relation_pairs": report.pairs.len(),
+                        "hierarchy_total": hierarchy.best_score.total,
+                        "hierarchy_merges": hierarchy.best.merges.len(),
+                        "ambiguity_sets": hierarchy.ambiguity_sets.len(),
+                        "grouping": scores,
+                        "identity": identity,
+                        "frame_ms_p50": pct(0.50),
+                        "frame_ms_p95": pct(0.95),
+                        "check": check,
+                        "timings_ms": timings,
+                    }));
+                }
             }
             let manifest = serde_json::json!({
                 "schema": "issue1.benchmark.v1",
@@ -570,11 +810,7 @@ fn main() -> Result<()> {
                 } else {
                     &cfg.scenario_s2
                 };
-                issue1::evaluation::scenarios::write_multi_dataset(
-                    &dataset_dir,
-                    &scenario,
-                    multi,
-                )?
+                issue1::evaluation::scenarios::write_multi_dataset(&dataset_dir, &scenario, multi)?
             };
             let frames_dir = PathBuf::from(&manifest.frames_dir);
             let packets = load_stream(&frames_dir)?;
@@ -625,7 +861,9 @@ fn main() -> Result<()> {
             let diagnostics = if no_diagnostics {
                 None
             } else {
-                Some(issue1::factors::diagnose_factor_identifiability(&input, &result, &fcfg))
+                Some(issue1::factors::diagnose_factor_identifiability(
+                    &input, &result, &fcfg,
+                ))
             };
             let energy_f: f64 = result.f.iter().map(|v| v * v).sum();
             let energy_l: f64 = result.l.iter().map(|v| v * v).sum();
@@ -633,7 +871,10 @@ fn main() -> Result<()> {
             let (d_status, d_reasons, d_rank, d_kappa, d_incoh, d_sens) = match &diagnostics {
                 Some(d) => (
                     format!("{:?}", d.factor_status),
-                    d.status_reasons.iter().map(|r| format!("{:?}", r)).collect(),
+                    d.status_reasons
+                        .iter()
+                        .map(|r| format!("{:?}", r))
+                        .collect(),
                     d.effective_rank as f64,
                     d.kappa,
                     d.support_incoherence,
@@ -641,7 +882,11 @@ fn main() -> Result<()> {
                 ),
                 None => (
                     format!("{:?}", result.factor_status),
-                    result.status_reasons.iter().map(|r| format!("{:?}", r)).collect(),
+                    result
+                        .status_reasons
+                        .iter()
+                        .map(|r| format!("{:?}", r))
+                        .collect(),
                     0.0,
                     f64::NAN,
                     f64::NAN,
@@ -732,12 +977,15 @@ fn main() -> Result<()> {
                 ));
             }
             if !analysis.hypotheses.iter().any(|h| h.id == "H0_single_unit") {
-                failures.push("FAIL: the single-unit alternative was not even considered".to_string());
+                failures
+                    .push("FAIL: the single-unit alternative was not even considered".to_string());
             }
             if !analysis.hypotheses.iter().any(|h| h.units.len() >= 2) {
                 failures.push("FAIL: no multi-unit alternative was proposed".to_string());
             }
-            if analysis.verdict == issue1::units::Verdict::Unresolved && analysis.ambiguity_sets.is_empty() {
+            if analysis.verdict == issue1::units::Verdict::Unresolved
+                && analysis.ambiguity_sets.is_empty()
+            {
                 failures.push("FAIL: unresolved without an ambiguity set".to_string());
             }
             for set in &analysis.ambiguity_sets {
@@ -813,8 +1061,7 @@ fn main() -> Result<()> {
                 let packets = load_stream(&frames_dir)?;
                 let run_dir = seed_dir.join("run");
                 ensure_dir(&run_dir)?;
-                let (summary, artifacts) =
-                    run(&packets, &run_cfg, &config, &frames_dir, &run_dir)?;
+                let (summary, artifacts) = run(&packets, &run_cfg, &config, &frames_dir, &run_dir)?;
                 // Ground truth is loaded only now, after predictions are written.
                 let gt = load_gt(&dataset_dir)?;
                 let metrics = score_s1(

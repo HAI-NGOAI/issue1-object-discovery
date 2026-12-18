@@ -26,16 +26,36 @@ pub struct OverlayInput<'a> {
 
 /// 5x7 digits, one byte per row, bit 4 is the leftmost pixel.
 const DIGITS: [[u8; 7]; 10] = [
-    [0b01110, 0b10001, 0b10011, 0b10101, 0b11001, 0b10001, 0b01110],
-    [0b00100, 0b01100, 0b00100, 0b00100, 0b00100, 0b00100, 0b01110],
-    [0b01110, 0b10001, 0b00001, 0b00010, 0b00100, 0b01000, 0b11111],
-    [0b11111, 0b00010, 0b00100, 0b00010, 0b00001, 0b10001, 0b01110],
-    [0b00010, 0b00110, 0b01010, 0b10010, 0b11111, 0b00010, 0b00010],
-    [0b11111, 0b10000, 0b11110, 0b00001, 0b00001, 0b10001, 0b01110],
-    [0b00110, 0b01000, 0b10000, 0b11110, 0b10001, 0b10001, 0b01110],
-    [0b11111, 0b00001, 0b00010, 0b00100, 0b01000, 0b01000, 0b01000],
-    [0b01110, 0b10001, 0b10001, 0b01110, 0b10001, 0b10001, 0b01110],
-    [0b01110, 0b10001, 0b10001, 0b01111, 0b00001, 0b00010, 0b01100],
+    [
+        0b01110, 0b10001, 0b10011, 0b10101, 0b11001, 0b10001, 0b01110,
+    ],
+    [
+        0b00100, 0b01100, 0b00100, 0b00100, 0b00100, 0b00100, 0b01110,
+    ],
+    [
+        0b01110, 0b10001, 0b00001, 0b00010, 0b00100, 0b01000, 0b11111,
+    ],
+    [
+        0b11111, 0b00010, 0b00100, 0b00010, 0b00001, 0b10001, 0b01110,
+    ],
+    [
+        0b00010, 0b00110, 0b01010, 0b10010, 0b11111, 0b00010, 0b00010,
+    ],
+    [
+        0b11111, 0b10000, 0b11110, 0b00001, 0b00001, 0b10001, 0b01110,
+    ],
+    [
+        0b00110, 0b01000, 0b10000, 0b11110, 0b10001, 0b10001, 0b01110,
+    ],
+    [
+        0b11111, 0b00001, 0b00010, 0b00100, 0b01000, 0b01000, 0b01000,
+    ],
+    [
+        0b01110, 0b10001, 0b10001, 0b01110, 0b10001, 0b10001, 0b01110,
+    ],
+    [
+        0b01110, 0b10001, 0b10001, 0b01111, 0b00001, 0b00010, 0b01100,
+    ],
 ];
 
 fn track_color(track_id: u64) -> [u8; 3] {
@@ -44,7 +64,12 @@ fn track_color(track_id: u64) -> [u8; 3] {
     let hue = (h as f32 / 65535.0) * 6.0;
     let sector = hue.floor() as i32 % 6;
     let f = hue - hue.floor();
-    let (v, p, q, t) = (255.0f32, 40.0f32, 40.0f32 + 180.0 * (1.0 - f), 40.0f32 + 180.0 * f);
+    let (v, p, q, t) = (
+        255.0f32,
+        40.0f32,
+        40.0f32 + 180.0 * (1.0 - f),
+        40.0f32 + 180.0 * f,
+    );
     let (r, g, b) = match sector {
         0 => (v, t, p),
         1 => (q, v, p),
@@ -69,7 +94,12 @@ fn draw_line(img: &mut RgbImageU8, x0: f32, y0: f32, x1: f32, y1: f32, c: [u8; 3
     let steps = dx.abs().max(dy.abs()).ceil().max(1.0) as i32;
     for i in 0..=steps {
         let t = i as f32 / steps as f32;
-        set_px(img, (x0 + dx * t).round() as i32, (y0 + dy * t).round() as i32, c);
+        set_px(
+            img,
+            (x0 + dx * t).round() as i32,
+            (y0 + dy * t).round() as i32,
+            c,
+        );
     }
 }
 
@@ -108,7 +138,9 @@ pub fn render(input: &OverlayInput<'_>) -> RgbImageU8 {
     let mut region_track: Vec<Option<u64>> = vec![None; input.seg.region_count];
     for t in input.tracks {
         if let Some(r) = t.region_id {
-            if (r as usize) < region_track.len() && t.state != crate::tracking::track_state::TrackState::Occluded {
+            if (r as usize) < region_track.len()
+                && t.state != crate::tracking::track_state::TrackState::Occluded
+            {
                 region_track[r as usize] = Some(t.track_id);
             }
         }
@@ -199,8 +231,22 @@ pub fn render(input: &OverlayInput<'_>) -> RgbImageU8 {
                 let x = (occ.predicted_centroid[0] as f32 * scale as f32) as i32;
                 let y = (occ.predicted_centroid[1] as f32 * scale as f32) as i32;
                 let c = track_color(t.track_id);
-                draw_line(&mut img, (x - 4) as f32, y as f32, (x + 4) as f32, y as f32, c);
-                draw_line(&mut img, x as f32, (y - 4) as f32, x as f32, (y + 4) as f32, c);
+                draw_line(
+                    &mut img,
+                    (x - 4) as f32,
+                    y as f32,
+                    (x + 4) as f32,
+                    y as f32,
+                    c,
+                );
+                draw_line(
+                    &mut img,
+                    x as f32,
+                    (y - 4) as f32,
+                    x as f32,
+                    (y + 4) as f32,
+                    c,
+                );
             }
         }
     }
@@ -501,7 +547,12 @@ pub fn render_units(input: &UnitOverlayInput<'_>) -> RgbImageU8 {
     if let Some(h) = hypothesis {
         for (ui, unit) in h.units.iter().enumerate() {
             lines.push((
-                format!("{}  AREA {}  PX  {} MEMBERS", unit.id, unit.area_px, unit.member_tracks.len()),
+                format!(
+                    "{}  AREA {}  PX  {} MEMBERS",
+                    unit.id,
+                    unit.area_px,
+                    unit.member_tracks.len()
+                ),
                 unit_colour(ui),
             ));
         }
@@ -521,7 +572,10 @@ pub fn render_units(input: &UnitOverlayInput<'_>) -> RgbImageU8 {
         lines.push((
             format!(
                 "{}  L={:.2}  UNITS={}  {}",
-                h.id, h.description_length, h.units.len(), mark
+                h.id,
+                h.description_length,
+                h.units.len(),
+                mark
             ),
             colour,
         ));

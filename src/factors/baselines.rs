@@ -23,12 +23,10 @@
 //! that ratio is reported with every result. A tuned `lambda_1` would make the
 //! comparison flattering to the baseline and is deliberately not done here.
 
-use super::model::{
-    FactorConfig, FactorInput, Matrix, SolverStatus, SpatialGroups,
-};
+use super::model::{FactorConfig, FactorInput, Matrix, SolverStatus, SpatialGroups};
 use super::objective::{
-    factor_objective_with_nuclear, singular_value_threshold_with_cost, temporal_difference,
-    group_temporal_norm, smooth_part,
+    factor_objective_with_nuclear, group_temporal_norm, singular_value_threshold_with_cost,
+    smooth_part, temporal_difference,
 };
 use super::pdhg::{solve_with_penalty, DualPenalty};
 use serde::{Deserialize, Serialize};
@@ -78,7 +76,11 @@ fn reconstruction_error(e: &FactorInput, l: &Matrix, f: &Matrix) -> f64 {
 }
 
 /// Baseline 4: no separation at all.
-pub fn no_separation(e: &FactorInput, groups: &SpatialGroups, cfg: &FactorConfig) -> BaselineOutput {
+pub fn no_separation(
+    e: &FactorInput,
+    groups: &SpatialGroups,
+    cfg: &FactorConfig,
+) -> BaselineOutput {
     let l = Matrix::zeros(e.rows(), e.cols());
     let f = Matrix::zeros(e.rows(), e.cols());
     BaselineOutput {
@@ -184,14 +186,8 @@ pub fn nuisance_regression(
             };
         }
     }
-    let objective = factor_objective_with_nuclear(
-        e,
-        &l,
-        &f,
-        groups,
-        cfg,
-        super::objective::nuclear_norm(&l).0,
-    );
+    let objective =
+        factor_objective_with_nuclear(e, &l, &f, groups, cfg, super::objective::nuclear_norm(&l).0);
     BaselineOutput {
         method: "measured_nuisance_regression".into(),
         reconstruction_error: reconstruction_error(e, &l, &f),
@@ -209,7 +205,11 @@ pub fn nuisance_regression(
 }
 
 /// Baseline 2: low-rank only, by proximal gradient with the same SVT.
-pub fn low_rank_only(e: &FactorInput, groups: &SpatialGroups, cfg: &FactorConfig) -> BaselineOutput {
+pub fn low_rank_only(
+    e: &FactorInput,
+    groups: &SpatialGroups,
+    cfg: &FactorConfig,
+) -> BaselineOutput {
     let start = Instant::now();
     let (m, t) = e.e.shape();
     let mut l = Matrix::zeros(m, t);
@@ -231,7 +231,8 @@ pub fn low_rank_only(e: &FactorInput, groups: &SpatialGroups, cfg: &FactorConfig
             }
         }
         let trial = &l - &grad * step;
-        let (new_l, cost) = singular_value_threshold_with_cost(&trial, step * cfg.lambda_star, cfg.rank_tolerance);
+        let (new_l, cost) =
+            singular_value_threshold_with_cost(&trial, step * cfg.lambda_star, cfg.rank_tolerance);
         nuclear = cost.nuclear_norm;
         l = new_l;
         let objective = factor_objective_with_nuclear(e, &l, &f, groups, cfg, nuclear);
@@ -411,7 +412,11 @@ mod tests {
     fn low_rank_only_fits_the_shared_part_and_leaves_the_local_step_in_the_residual() {
         let (inp, groups, _) = case();
         let out = low_rank_only(&inp, &groups, &FactorConfig::default());
-        assert!(out.reconstruction_error < 0.6, "{}", out.reconstruction_error);
+        assert!(
+            out.reconstruction_error < 0.6,
+            "{}",
+            out.reconstruction_error
+        );
         assert!(out.f.iter().all(|v| *v == 0.0));
     }
 

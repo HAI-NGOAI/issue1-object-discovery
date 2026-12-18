@@ -71,7 +71,10 @@ pub fn describe(
             if seg.label_at(x, y) != proposal.id {
                 continue;
             }
-            let c = rgb.pixel_f(x.min(rgb.width.saturating_sub(1)), y.min(rgb.height.saturating_sub(1)));
+            let c = rgb.pixel_f(
+                x.min(rgb.width.saturating_sub(1)),
+                y.min(rgb.height.saturating_sub(1)),
+            );
             sum[0] += c[0] as f64;
             sum[1] += c[1] as f64;
             sum[2] += c[2] as f64;
@@ -91,8 +94,8 @@ pub fn describe(
     let color_std = var_luma.max(0.0).sqrt();
 
     let perimeter = proposal.perimeter.max(1) as f32;
-    let compactness =
-        (4.0 * std::f32::consts::PI * proposal.area as f32 / (perimeter * perimeter)).clamp(0.0, 1.0);
+    let compactness = (4.0 * std::f32::consts::PI * proposal.area as f32 / (perimeter * perimeter))
+        .clamp(0.0, 1.0);
     let bw = proposal.bbox.width().max(1) as f32;
     let bh = proposal.bbox.height().max(1) as f32;
     let aspect = bw.min(bh) / bw.max(bh);

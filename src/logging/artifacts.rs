@@ -64,11 +64,13 @@ pub fn machine_description() -> MachineInfo {
     let mem_total_mb = std::fs::read_to_string("/proc/meminfo")
         .ok()
         .and_then(|text| {
-            text.lines().find(|l| l.starts_with("MemTotal")).and_then(|l| {
-                l.split_whitespace()
-                    .nth(1)
-                    .and_then(|v| v.parse::<u64>().ok())
-            })
+            text.lines()
+                .find(|l| l.starts_with("MemTotal"))
+                .and_then(|l| {
+                    l.split_whitespace()
+                        .nth(1)
+                        .and_then(|v| v.parse::<u64>().ok())
+                })
         })
         .map(|kb| kb / 1024)
         .unwrap_or(0);
@@ -80,7 +82,11 @@ pub fn machine_description() -> MachineInfo {
         .filter(|s| !s.is_empty())
         .unwrap_or_else(|| "rustc unavailable in PATH".to_string());
     MachineInfo {
-        os: format!("{} {}", std::env::consts::OS, read_first_line("/etc/issue").unwrap_or_default()),
+        os: format!(
+            "{} {}",
+            std::env::consts::OS,
+            read_first_line("/etc/issue").unwrap_or_default()
+        ),
         arch: std::env::consts::ARCH.to_string(),
         cpu_model,
         logical_cores: std::thread::available_parallelism()

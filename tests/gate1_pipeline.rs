@@ -42,20 +42,39 @@ fn s1_runs_end_to_end_and_writes_every_artifact() {
     let packets = load_stream(&frames).unwrap();
     let out = dir.join("run");
     std::fs::create_dir_all(&out).unwrap();
-    let (summary, artifacts) = run(&packets, &cfg, Path::new("configs/default.toml"), &frames, &out).unwrap();
+    let (summary, artifacts) = run(
+        &packets,
+        &cfg,
+        Path::new("configs/default.toml"),
+        &frames,
+        &out,
+    )
+    .unwrap();
 
     assert_eq!(summary.frames, 6);
     assert_eq!(summary.windows, 6);
     assert!(summary.validation_ok);
-    assert!(summary.final_region_count > 3, "regions: {}", summary.final_region_count);
+    assert!(
+        summary.final_region_count > 3,
+        "regions: {}",
+        summary.final_region_count
+    );
     assert!(summary.final_track_count > 3);
-    assert!(summary.mean_flow_ok > 5.0, "flow ok: {}", summary.mean_flow_ok);
+    assert!(
+        summary.mean_flow_ok > 5.0,
+        "flow ok: {}",
+        summary.mean_flow_ok
+    );
 
     // Every window wrote a snapshot and an overlay.
     assert_eq!(summary.snapshot_paths.len(), 6);
     // One superpixel overlay plus one unit-level overlay per window.
     assert_eq!(summary.overlay_paths.len(), 12);
-    for p in summary.snapshot_paths.iter().chain(summary.overlay_paths.iter()) {
+    for p in summary
+        .snapshot_paths
+        .iter()
+        .chain(summary.overlay_paths.iter())
+    {
         assert!(Path::new(p).exists(), "missing {p}");
         assert!(std::fs::metadata(p).unwrap().len() > 0);
     }
@@ -63,11 +82,17 @@ fn s1_runs_end_to_end_and_writes_every_artifact() {
 
     // Schema and evidence fields are present.
     let json: serde_json::Value =
-        serde_json::from_str(&std::fs::read_to_string(&summary.snapshot_paths[5]).unwrap()).unwrap();
+        serde_json::from_str(&std::fs::read_to_string(&summary.snapshot_paths[5]).unwrap())
+            .unwrap();
     assert_eq!(json["schema_version"], "issue1.snapshot.v1");
     assert_eq!(json["input_hash"], summary.input_hash.as_str());
     assert!(json["segmentation"]["energy"]["total"].as_f64().unwrap() > 0.0);
-    assert!(json["segmentation"]["energy"]["boundary_edges"].as_u64().unwrap() > 0);
+    assert!(
+        json["segmentation"]["energy"]["boundary_edges"]
+            .as_u64()
+            .unwrap()
+            > 0
+    );
     assert!(json["regions"].as_array().unwrap().len() > 3);
     assert!(json["tracks"].as_array().unwrap().len() > 3);
     assert!(json["graph"]["d_total"].as_u64().unwrap() >= json["graph"]["d_loc"].as_u64().unwrap());
@@ -90,8 +115,16 @@ fn s1_runs_end_to_end_and_writes_every_artifact() {
 
     // The ambiguity channel exists and is explicit about resolvability.
     for a in json["ambiguity_sets"].as_array().unwrap() {
-        assert!(a["missing_observation"].as_str().unwrap().contains("intervention")
-            || a["missing_observation"].as_str().unwrap().contains("viewpoint"));
+        assert!(
+            a["missing_observation"]
+                .as_str()
+                .unwrap()
+                .contains("intervention")
+                || a["missing_observation"]
+                    .as_str()
+                    .unwrap()
+                    .contains("viewpoint")
+        );
     }
     let _ = artifacts;
 }
@@ -142,4 +175,46 @@ fn strict_validation_stops_a_broken_stream_before_any_output() {
     let err = run(&packets, &cfg, Path::new("c"), Path::new("f"), &out);
     assert!(err.is_err());
     assert!(format!("{}", err.err().unwrap()).contains("timestamp_reversal"));
+}
+
+/// The reasoning stages must be reachable from the normal pipeline, not only from
+/// the check commands. The last snapshot carries the relation hypotheses, the
+/// hierarchy report and the common-factor record.
+#[test]
+fn reasoning_stages_reach_the_normal_pipeline_snapshot() {
+    let cfg = issue1::config::Config::load(std::path::Path::new("configs/default.toml")).unwrap();
+    let out = std::env::temp_dir().join("issue1_reasoning_wiring");
+    let _ = std::fs::remove_dir_all(&out);
+    std::fs::create_dir_all(&out).unwrap();
+    let dataset = out.join("dataset");
+    std::fs::create_dir_all(&dataset).unwrap();
+    let manifest =
+        issue1::evaluation::scenarios::write_s1_dataset(&dataset, &cfg.scenario_s1).unwrap();
+    let packets =
+        issue1::input::decoder::load_stream(std::path::Path::new(&manifest.frames_dir)).unwrap();
+    let run_dir = out.join("run");
+    std::fs::create_dir_all(&run_dir).unwrap();
+    let (_summary, artifacts) = issue1::pipeline::runner::run(
+        &packets,
+        &cfg,
+        std::path::Path::new("configs/default.toml"),
+        std::path::Path::new(&manifest.frames_dir),
+        &run_dir,
+    )
+    .unwrap();
+    let last = artifacts.snapshots.last().expect("at least one window");
+    assert!(
+        !last.relations.is_empty(),
+        "the normal pipeline produced no relation hypotheses"
+    );
+    assert!(
+        last.hierarchy.is_some(),
+        "the normal pipeline produced no hierarchy report"
+    );
+    let factor = last
+        .factor
+        .as_ref()
+        .expect("the normal pipeline produced no factor record");
+    assert!(factor.rows > 1 && factor.columns > 0);
+    assert!((0.0..=1.0).contains(&factor.share_absorbed_by_f));
 }

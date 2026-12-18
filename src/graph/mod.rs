@@ -142,8 +142,9 @@ fn signature_bucket(node: &NodeSignals, bins: u32) -> u32 {
     let norm_angle = (angle + std::f32::consts::PI) / (2.0 * std::f32::consts::PI);
     let mag = (node.residual_mean[0].powi(2) + node.residual_mean[1].powi(2)).sqrt();
     let norm_mag = (mag / 4.0).clamp(0.0, 0.999);
-    let luma = (0.299 * node.mean_color[0] + 0.587 * node.mean_color[1] + 0.114 * node.mean_color[2])
-        .clamp(0.0, 0.999);
+    let luma =
+        (0.299 * node.mean_color[0] + 0.587 * node.mean_color[1] + 0.114 * node.mean_color[2])
+            .clamp(0.0, 0.999);
     let b = bins as u32;
     let a_bin = (norm_angle * bins) as u32;
     let m_bin = (norm_mag * bins) as u32;
@@ -172,8 +173,11 @@ pub fn build(
             }
         }
     }
-    let index_of: std::collections::HashMap<u64, usize> =
-        nodes.iter().enumerate().map(|(i, n)| (n.track_id, i)).collect();
+    let index_of: std::collections::HashMap<u64, usize> = nodes
+        .iter()
+        .enumerate()
+        .map(|(i, n)| (n.track_id, i))
+        .collect();
 
     let mut edges: Vec<CandidateEdge> = Vec::new();
 
@@ -259,7 +263,8 @@ pub fn build(
                 continue;
             }
             probed += 1;
-            if let Some((lag, value)) = best_lagged_association(z[i].as_ref().unwrap(), z[j].as_ref().unwrap(), cfg.tau_max)
+            if let Some((lag, value)) =
+                best_lagged_association(z[i].as_ref().unwrap(), z[j].as_ref().unwrap(), cfg.tau_max)
             {
                 if value.abs() >= cfg.min_abs_association {
                     per_node_best[i].push((j, value, lag));
@@ -274,10 +279,8 @@ pub fn build(
     let mut degree = local_degree.clone();
     let mut nonlocal_kept = 0usize;
     let mut nonlocal_dropped = 0usize;
-    let mut seen: std::collections::HashSet<(u64, u64)> = edges
-        .iter()
-        .map(|e| (e.a.min(e.b), e.a.max(e.b)))
-        .collect();
+    let mut seen: std::collections::HashSet<(u64, u64)> =
+        edges.iter().map(|e| (e.a.min(e.b), e.a.max(e.b))).collect();
     for i in 0..m {
         let mut cand = per_node_best[i].clone();
         let had_candidates = !cand.is_empty();
@@ -297,7 +300,10 @@ pub fn build(
                 nonlocal_dropped += 1;
                 continue;
             }
-            let key = (nodes[i].track_id.min(nodes[j].track_id), nodes[i].track_id.max(nodes[j].track_id));
+            let key = (
+                nodes[i].track_id.min(nodes[j].track_id),
+                nodes[i].track_id.max(nodes[j].track_id),
+            );
             if seen.contains(&key) {
                 continue;
             }
@@ -342,7 +348,11 @@ pub fn build(
         }
     }
 
-    let total_pairs = if m >= 2 { (m as u64) * (m as u64 - 1) / 2 } else { 0 };
+    let total_pairs = if m >= 2 {
+        (m as u64) * (m as u64 - 1) / 2
+    } else {
+        0
+    };
     let nodes_with_series = z.iter().filter(|v| v.is_some()).count();
     let possible_probes = (nodes_with_series as u64) * (cfg.q_max as u64);
 
@@ -447,7 +457,9 @@ mod tests {
     fn caps_are_enforced_and_reported() {
         let mut nodes = Vec::new();
         for i in 0..10u64 {
-            let s: Vec<f32> = (0..8).map(|k| ((k as f32) * (i as f32 + 1.0)).sin()).collect();
+            let s: Vec<f32> = (0..8)
+                .map(|k| ((k as f32) * (i as f32 + 1.0)).sin())
+                .collect();
             nodes.push(node(i + 1, s));
         }
         let adj: Vec<(u64, u64)> = (1..10u64).map(|i| (i, i + 1)).collect();

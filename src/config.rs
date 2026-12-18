@@ -33,6 +33,9 @@ pub struct Config {
     pub scenario_s1: ScenarioS1Config,
     pub scenario_s2: ScenarioMultiConfig,
     pub scenario_s3: ScenarioMultiConfig,
+    pub scenario_s4: ScenarioMultiConfig,
+    pub scenario_s5: ScenarioMultiConfig,
+    pub scenario_s6: ScenarioMultiConfig,
 }
 
 /// Parameters shared by the multi-body scenarios S2 (articulated) and S3
@@ -253,6 +256,24 @@ pub struct TrackingConfig {
     pub ambiguity_margin: f64,
     pub max_occlusion_frames: u32,
     pub reassoc_min_score: f64,
+    /// Maximum predicted-centroid distance, in pixels, at which a dormant track may
+    /// be re-associated with a reappearing region. The effective gate grows as
+    /// `reassoc_max_distance_px * sqrt(windows_since_update)`, because a track that
+    /// has been unobserved for several windows has a proportionally less certain
+    /// predicted position. Without this a reappearing object whose visible part is
+    /// small fails the overlap test and is adopted by a new track.
+    pub reassoc_max_distance_px: f64,
+    /// Weight of the predicted-position term in the assignment cost, applied to
+    /// tracks that missed at least one observation. It is the only evidence that is
+    /// not stale for a dormant track.
+    pub w_predicted_position: f64,
+    /// Motion-consistency gate for a track that is currently observed. A region whose
+    /// centroid is further from the track's own camera-compensated prediction than
+    /// `base + slack * own_speed` is not that track's object: the object is hidden and
+    /// the region is background. Rejecting the adoption is what lets the track go
+    /// dormant instead of drifting, which is what S4 exposed.
+    pub motion_consistency_base_px: f64,
+    pub motion_consistency_speed_slack: f64,
     pub occlusion_covered_fraction: f64,
     pub split_overlap_min: f64,
 }
@@ -330,6 +351,11 @@ pub struct OutputConfig {
     /// behind another unit still draws as one outline.
     pub overlay_bridge_px: u32,
     pub write_jsonl: bool,
+    /// Attach the reasoning stages (relations, hierarchy, common-factor) to the
+    /// last snapshot of every run. Without this they are reachable only through
+    /// the separate check commands, which is how they came to be disconnected from
+    /// the pipeline in the first place.
+    pub attach_reasoning: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -637,7 +663,13 @@ impl Config {
         if !matches!(s.depth_mode.as_str(), "none" | "planar") {
             bail!("scenario_s1.depth_mode must be \"none\" or \"planar\"");
         }
-        for (name, m) in [("scenario_s2", &self.scenario_s2), ("scenario_s3", &self.scenario_s3)] {
+        for (name, m) in [
+            ("scenario_s2", &self.scenario_s2),
+            ("scenario_s3", &self.scenario_s3),
+            ("scenario_s4", &self.scenario_s4),
+            ("scenario_s5", &self.scenario_s5),
+            ("scenario_s6", &self.scenario_s6),
+        ] {
             if m.frames < 2 {
                 bail!("{name}.frames must be >= 2");
             }

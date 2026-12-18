@@ -109,6 +109,11 @@ pub struct Tracker {
     frame_index: u32,
     prev_seg: Option<Segmentation>,
     prev_pixels: Vec<Vec<(u32, u32)>>,
+    /// Each track's own last observed mask, keyed by track id. A dormant track has
+    /// no entry in `prev_pixels` (which only holds the previous frame), so without
+    /// this its prediction has nothing to warp and it cannot compete in the cost
+    /// matrix at all.
+    track_pixels: std::collections::HashMap<u64, Vec<(u32, u32)>>,
 }
 
 impl Tracker {
@@ -120,6 +125,7 @@ impl Tracker {
             frame_index: 0,
             prev_seg: None,
             prev_pixels: Vec::new(),
+            track_pixels: std::collections::HashMap::new(),
         }
     }
 
@@ -130,7 +136,12 @@ impl Tracker {
     pub fn active_track_count(&self) -> usize {
         self.tracks
             .iter()
-            .filter(|t| matches!(t.state, TrackState::Active | TrackState::Split | TrackState::Unresolved))
+            .filter(|t| {
+                matches!(
+                    t.state,
+                    TrackState::Active | TrackState::Split | TrackState::Unresolved
+                )
+            })
             .count()
     }
 
@@ -158,14 +169,22 @@ impl Tracker {
         let mut cand: Vec<usize> = (0..self.tracks.len())
             .filter(|i| {
                 let t = &self.tracks[*i];
-                matches!(t.state, TrackState::Active | TrackState::Occluded | TrackState::Split | TrackState::Unresolved)
-                    && t.region_id.is_some()
+                matches!(
+                    t.state,
+                    TrackState::Active
+                        | TrackState::Occluded
+                        | TrackState::Split
+                        | TrackState::Unresolved
+                ) && t.region_id.is_some()
                     && t.frames_since_update < cfg.max_occlusion_frames
             })
             .collect();
         cand.sort_by_key(|i| {
             let t = &self.tracks[*i];
-            let area = t.region_id.map(|r| proposals.get(r as usize).map(|p| p.area).unwrap_or(0)).unwrap_or(0);
+            let area = t
+                .region_id
+                .map(|r| proposals.get(r as usize).map(|p| p.area).unwrap_or(0))
+                .unwrap_or(0);
             (Reverse(area), t.track_id)
         });
         cand.truncate(cfg.max_tracks as usize);
@@ -183,14 +202,42 @@ impl Tracker {
                 Some(r) => r as usize,
                 None => continue,
             };
-            let pixels = match self.prev_pixels.get(region) {
-                Some(p) => p,
-                None => continue,
+            let tid = self.tracks[*ti].track_id;
+            let dormant = self.tracks[*ti].frames_since_update >= 1;
+            let owned;
+            let pixels: &Vec<(u32, u32)> = if dormant {
+                match self.track_pixels.get(&tid) {
+                    Some(p) => p,
+                    None => match self.prev_pixels.get(region) {
+                        Some(p) => p,
+                        None => continue,
+                    },
+                }
+            } else {
+                owned = match self.prev_pixels.get(region) {
+                    Some(p) => p.clone(),
+                    None => continue,
+                };
+                &owned
             };
-            let (mapped, centroid, in_frame) =
-                predict_pixels(pixels, model, seg.width, seg.height);
+            let (mapped, centroid, in_frame) = predict_pixels(pixels, model, seg.width, seg.height);
             let counts = coverage_counts(&mapped, seg);
-            predicted_centroids[row] = centroid;
+            // Constant-velocity extrapolation over the unobserved time. Warping the
+            // last observed pixels by the camera model alone leaves a dormant track
+            // frozen where it was last seen, which is why a returning object 30 px
+            // away failed every re-association gate.
+            let mut predicted = centroid;
+            let t = &self.tracks[*ti];
+            if t.frames_since_update >= 1 {
+                if let Some(d) = &t.descriptor {
+                    let k = t.frames_since_update as f64;
+                    predicted = [
+                        centroid[0] + d.residual_mean[0] as f64 * k,
+                        centroid[1] + d.residual_mean[1] as f64 * k,
+                    ];
+                }
+            }
+            predicted_centroids[row] = predicted;
             predicted_in_frame[row] = in_frame;
             for (col, r) in region_order.iter().enumerate() {
                 overlap[row][col] = counts.get(*r as usize).copied().unwrap_or(0);
@@ -198,17 +245,13 @@ impl Tracker {
         }
 
         // ---- cost matrix ----------------------------------------------------
-        let weight_sum = (cfg.w_overlap + cfg.w_residual + cfg.w_shape + cfg.w_appearance + cfg.w_time)
-            .max(1e-9);
+        let weight_sum =
+            (cfg.w_overlap + cfg.w_residual + cfg.w_shape + cfg.w_appearance + cfg.w_time)
+                .max(1e-9);
         let mut cost = vec![vec![cfg.gating_cost; region_order.len()]; cand.len()];
         for (row, ti) in cand.iter().enumerate() {
             let t = &self.tracks[*ti];
-            let prev_area = t
-                .descriptor
-                .as_ref()
-                .map(|d| d.area)
-                .unwrap_or(1)
-                .max(1);
+            let prev_area = t.descriptor.as_ref().map(|d| d.area).unwrap_or(1).max(1);
             for (col, r) in region_order.iter().enumerate() {
                 let cur = &descriptors[*r as usize];
                 let inter = overlap[row][col];
@@ -235,19 +278,78 @@ impl Tracker {
                     Some(pd) => pd.appearance_distance(cur),
                     None => 0.5,
                 };
-                let time_cost = (t.frames_since_update as f64 / cfg.max_occlusion_frames.max(1) as f64)
+                let time_cost = (t.frames_since_update as f64
+                    / cfg.max_occlusion_frames.max(1) as f64)
                     .clamp(0.0, 1.0);
+                // Predicted-position term. For a dormant track the appearance and
+                // overlap evidence is stale by construction, so the question is
+                // whether the region is where the track's motion says it should be.
+                // The gate grows as sqrt of the unobserved time, because a longer
+                // gap means a less certain prediction.
+                let gap = t.frames_since_update.max(1) as f64;
+                let gate = cfg.reassoc_max_distance_px * gap.sqrt();
+                let pc = predicted_centroids[row];
+                let pred_cost = if pc[0].is_finite() && pc[1].is_finite() {
+                    let dx = pc[0] - cur.centroid[0];
+                    let dy = pc[1] - cur.centroid[1];
+                    ((dx * dx + dy * dy).sqrt() / gate.max(1e-9)).clamp(0.0, 1.0)
+                } else {
+                    1.0
+                };
+                let w_pred = if t.frames_since_update >= 1 {
+                    cfg.w_predicted_position
+                } else {
+                    0.0
+                };
                 let c = (cfg.w_overlap * overlap_cost as f64
                     + cfg.w_residual * residual_cost as f64
                     + cfg.w_shape * shape_cost as f64
                     + cfg.w_appearance * appearance_cost as f64
-                    + cfg.w_time * time_cost)
-                    / weight_sum;
-                cost[row][col] = c;
+                    + cfg.w_time * time_cost
+                    + w_pred * pred_cost)
+                    / (weight_sum + w_pred);
+                // Motion consistency. A track that is still being observed may not
+                // adopt a region that its own established motion does not predict:
+                // that is identity drift, and it is what stops a track from ever
+                // going dormant when its object is hidden. The allowance scales with
+                // the track's own speed, because a faster object legitimately moves
+                // further per frame.
+                let speed = match &t.descriptor {
+                    Some(pd) => {
+                        let r = pd.residual_mean;
+                        ((r[0] * r[0] + r[1] * r[1]) as f64).sqrt()
+                    }
+                    None => 0.0,
+                };
+                let motion_gate =
+                    cfg.motion_consistency_base_px + cfg.motion_consistency_speed_slack * speed;
+                // A drift target is not just displaced, it is the wrong size: the
+                // occluder or a background patch has a different area from the track's
+                // own established object. Requiring both conditions keeps legitimate
+                // fast associations, which a position-only gate rejected.
+                let area_ratio = cur.area as f64 / prev_area.max(1) as f64;
+                let area_ok = (0.6..=1.6).contains(&area_ratio);
+                let motion_ok = if pc[0].is_finite() && pc[1].is_finite() {
+                    let dx = pc[0] - cur.centroid[0];
+                    let dy = pc[1] - cur.centroid[1];
+                    (dx * dx + dy * dy).sqrt() <= motion_gate
+                } else {
+                    true
+                };
+                let motion_ok = motion_ok || area_ok;
+                // A dormant track whose prediction is far outside the gate cannot
+                // take the region however stale-consistent its appearance is.
+                let in_gate = (t.frames_since_update < 1 && motion_ok)
+                    || (t.frames_since_update >= 1 && pred_cost < 1.0);
+                cost[row][col] = if in_gate { c } else { cfg.gating_cost };
             }
         }
 
-        let solution: AssignmentResult = solve(&cost, cfg.gating_cost, cfg.max_tracks.max(cfg.max_regions) as usize);
+        let solution: AssignmentResult = solve(
+            &cost,
+            cfg.gating_cost,
+            cfg.max_tracks.max(cfg.max_regions) as usize,
+        );
 
         // ---- apply assignments ---------------------------------------------
         let mut frame_tracks: Vec<RegionTrackState> = Vec::new();
@@ -269,10 +371,19 @@ impl Tracker {
             matched_rows[row] = true;
             matched_cols[col] = true;
             let c = cost[row][col];
-            let prev_area = self.tracks[ti].descriptor.as_ref().map(|d| d.area).unwrap_or(1).max(1);
+            let prev_area = self.tracks[ti]
+                .descriptor
+                .as_ref()
+                .map(|d| d.area)
+                .unwrap_or(1)
+                .max(1);
             let inter = overlap[row][col];
             let union = prev_area + descriptors[region as usize].area.max(1) - inter;
-            let iou = if union > 0 { inter as f32 / union as f32 } else { 0.0 };
+            let iou = if union > 0 {
+                inter as f32 / union as f32
+            } else {
+                0.0
+            };
             let visible = (inter as f32 / prev_area as f32).clamp(0.0, 1.0);
 
             // Second-best column for the same row: if it is nearly as good, the
@@ -356,7 +467,8 @@ impl Tracker {
         for (row, col) in solution.matches.iter().copied() {
             column_track[col] = Some(self.tracks[cand[row]].track_id);
         }
-        let unmatched_track_rows: Vec<usize> = (0..cand.len()).filter(|r| !matched_rows[*r]).collect();
+        let unmatched_track_rows: Vec<usize> =
+            (0..cand.len()).filter(|r| !matched_rows[*r]).collect();
 
         for (col, region) in region_order.iter().copied().enumerate() {
             if matched_cols[col] {
@@ -365,14 +477,39 @@ impl Tracker {
             let region_area = descriptors[region as usize].area.max(1);
             // (a) reappearance of an occluded track?
             let mut candidates: Vec<(usize, f32)> = Vec::new();
+            let region_centroid = descriptors[region as usize].centroid;
             for row in &unmatched_track_rows {
                 let t = &self.tracks[cand[*row]];
-                if t.state != TrackState::Occluded {
+                // Any track that missed at least one observation is a re-association
+                // candidate, not only one the occlusion stage happened to mark as
+                // Occluded. A track that goes unobserved without a detected occluder
+                // is still the best explanation for its own region returning.
+                let dormant = t.state == TrackState::Occluded || t.frames_since_update >= 1;
+                if !dormant {
                     continue;
                 }
                 let frac = overlap[*row][col] as f32 / region_area as f32;
                 if frac >= cfg.reassoc_min_score as f32 {
                     candidates.push((*row, frac));
+                    continue;
+                }
+                // Predicted-position gate. An object that returns with only part of
+                // itself visible can fail the overlap fraction while still being
+                // exactly where the dormant track predicted it. The gate grows with
+                // the square root of the unobserved time, because the predicted
+                // position is less certain the longer the track went unobserved.
+                let pc = predicted_centroids[*row];
+                if !pc[0].is_finite() || !pc[1].is_finite() {
+                    continue;
+                }
+                let dx = pc[0] - region_centroid[0];
+                let dy = pc[1] - region_centroid[1];
+                let dist = (dx * dx + dy * dy).sqrt();
+                let gate =
+                    cfg.reassoc_max_distance_px * (t.frames_since_update.max(1) as f64).sqrt();
+                if dist <= gate {
+                    let score = (1.0 - dist / gate.max(1e-9)) as f32;
+                    candidates.push((*row, score.max(frac)));
                 }
             }
             candidates.sort_by(|a, b| {
@@ -380,7 +517,9 @@ impl Tracker {
                     .unwrap_or(std::cmp::Ordering::Equal)
                     .then(a.0.cmp(&b.0))
             });
-            if candidates.len() >= 2 && (candidates[0].1 - candidates[1].1) < cfg.ambiguity_margin as f32 {
+            if candidates.len() >= 2
+                && (candidates[0].1 - candidates[1].1) < cfg.ambiguity_margin as f32
+            {
                 // Two occluded tracks explain this region almost equally. Keep
                 // both as parents of an unresolved track instead of choosing.
                 let id = self.alloc_id();
@@ -467,7 +606,11 @@ impl Tracker {
             let id = self.alloc_id();
             let t = RegionTrackState {
                 track_id: id,
-                state: if best_parent.is_some() { TrackState::Split } else { TrackState::Active },
+                state: if best_parent.is_some() {
+                    TrackState::Split
+                } else {
+                    TrackState::Active
+                },
                 age: 1,
                 frames_since_update: 0,
                 first_seen_frame: frame,
@@ -537,14 +680,39 @@ impl Tracker {
                 if frac_self >= cfg.occlusion_covered_fraction as f32
                     && frac_target >= cfg.split_overlap_min as f32
                 {
-                    column_track.get(col).and_then(|t| *t)
+                    // The region's owner may be a track created this frame rather
+                    // than an established one, when the surviving track did not adopt
+                    // the merged region itself. A merge is a real event either way.
+                    column_track.get(col).and_then(|t| *t).or_else(|| {
+                        let rid = *region_order.get(col)?;
+                        frame_tracks
+                            .iter()
+                            .find(|t| t.region_id == Some(rid))
+                            .map(|t| t.track_id)
+                            .or_else(|| {
+                                new_tracks.iter().copied().find(|id| {
+                                    self.tracks
+                                        .iter()
+                                        .find(|t| t.track_id == *id)
+                                        .map(|t| t.region_id == Some(rid))
+                                        .unwrap_or(false)
+                                })
+                            })
+                    })
                 } else {
                     None
                 }
             });
             if let Some(target_id) = merged_into {
-                let prev_area = self.tracks[ti].descriptor.as_ref().map(|d| d.area).unwrap_or(1).max(1);
-                let frac = best.map(|(_c, n)| n as f32 / prev_area as f32).unwrap_or(0.0);
+                let prev_area = self.tracks[ti]
+                    .descriptor
+                    .as_ref()
+                    .map(|d| d.area)
+                    .unwrap_or(1)
+                    .max(1);
+                let frac = best
+                    .map(|(_c, n)| n as f32 / prev_area as f32)
+                    .unwrap_or(0.0);
                 let id = self.tracks[ti].track_id;
                 self.tracks[ti].state = TrackState::Merged;
                 self.tracks[ti].frames_since_update += 1;
@@ -569,8 +737,17 @@ impl Tracker {
                 terminated_tracks.push(id);
                 continue;
             }
-            let prev_area = self.tracks[ti].descriptor.as_ref().map(|d| d.area).unwrap_or(1).max(1);
-            let cover = dominant_cover(&overlap[row], prev_area, cfg.occlusion_covered_fraction as f32);
+            let prev_area = self.tracks[ti]
+                .descriptor
+                .as_ref()
+                .map(|d| d.area)
+                .unwrap_or(1)
+                .max(1);
+            let cover = dominant_cover(
+                &overlap[row],
+                prev_area,
+                cfg.occlusion_covered_fraction as f32,
+            );
             self.tracks[ti].state = TrackState::Occluded;
             self.tracks[ti].occlusion = Some(OcclusionEvidence {
                 covering_region: cover.map(|(r, _)| r),
@@ -592,7 +769,8 @@ impl Tracker {
         // A track that has been occluded for the whole horizon is no longer a
         // candidate row, so it would otherwise stay in limbo forever.
         for t in self.tracks.iter_mut() {
-            if t.state == TrackState::Occluded && t.frames_since_update >= cfg.max_occlusion_frames {
+            if t.state == TrackState::Occluded && t.frames_since_update >= cfg.max_occlusion_frames
+            {
                 t.state = TrackState::Terminated;
                 terminated_tracks.push(t.track_id);
             }
@@ -608,7 +786,13 @@ impl Tracker {
         frame_tracks.sort_by_key(|t| t.track_id);
 
         // ---- prepare the next frame ----------------------------------------
-        self.prev_pixels = region_pixels(seg);
+        let pixels_now = region_pixels(seg);
+        for a in &assignments {
+            if let Some(p) = pixels_now.get(a.region_id as usize) {
+                self.track_pixels.insert(a.track_id, p.clone());
+            }
+        }
+        self.prev_pixels = pixels_now;
         self.prev_seg = Some(seg.clone());
 
         TrackingFrame {
@@ -652,6 +836,10 @@ mod tests {
             ambiguity_margin: 0.08,
             max_occlusion_frames: 4,
             reassoc_min_score: 0.5,
+            reassoc_max_distance_px: 10.0,
+            w_predicted_position: 2.0,
+            motion_consistency_base_px: 3.0,
+            motion_consistency_speed_slack: 1.5,
             occlusion_covered_fraction: 0.6,
             split_overlap_min: 0.25,
         }
@@ -670,7 +858,15 @@ mod tests {
     }
 
     /// Two vertical bars on a background, at given x offsets.
-    fn scene(bar_x: &[usize], width: usize) -> (Segmentation, Vec<RegionProposal>, Vec<RegionDescriptor>, crate::vision::image_ops::RgbImageU8) {
+    fn scene(
+        bar_x: &[usize],
+        width: usize,
+    ) -> (
+        Segmentation,
+        Vec<RegionProposal>,
+        Vec<RegionDescriptor>,
+        crate::vision::image_ops::RgbImageU8,
+    ) {
         let height = 20;
         let mut labels = vec![0u32; width * height];
         let mut rgb = crate::vision::image_ops::RgbImageU8::new(width, height);
@@ -731,7 +927,11 @@ mod tests {
         });
         let (seg2, props2, mut descs2, _) = scene(&[6, 22], 40);
         let f = tracker.step(&seg2, &props2, &mut descs2, Some(&model));
-        assert!(f.new_tracks.is_empty(), "no new tracks expected: {:?}", f.new_tracks);
+        assert!(
+            f.new_tracks.is_empty(),
+            "no new tracks expected: {:?}",
+            f.new_tracks
+        );
         assert!(f.occluded_tracks.is_empty(), "no occlusion expected");
     }
 
@@ -781,7 +981,11 @@ mod tests {
         assert!(!f.merges.is_empty(), "merge must be recorded: {:?}", f);
         let ev = &f.merges[0];
         assert!(ids0.contains(&ev.merged_track));
-        let target = f.tracks.iter().find(|t| t.track_id == ev.into_track).unwrap();
+        let target = f
+            .tracks
+            .iter()
+            .find(|t| t.track_id == ev.into_track)
+            .unwrap();
         assert!(target.parents.contains(&ev.merged_track));
     }
 
@@ -798,7 +1002,10 @@ mod tests {
         // The second bar disappears entirely; the first stays.
         let (seg2, props2, mut descs2, _) = scene(&[4], 32);
         let f = tracker.step(&seg2, &props2, &mut descs2, None);
-        assert!(!f.occluded_tracks.is_empty(), "the vanished bar must be occluded");
+        assert!(
+            !f.occluded_tracks.is_empty(),
+            "the vanished bar must be occluded"
+        );
         assert_eq!(tracker.tracks().len(), track_count, "tracks are retained");
         let occ = f
             .tracks
@@ -840,6 +1047,10 @@ mod tests {
         let (seg, props, mut descs, _) = scene(&[4, 22], 32);
         let f = tracker.step(&seg, &props, &mut descs, None);
         // Both are new tracks in frame 0; ambiguity cannot be judged yet.
-        assert!(f.new_tracks.len() >= 2, "each region starts a track: {:?}", f.new_tracks);
+        assert!(
+            f.new_tracks.len() >= 2,
+            "each region starts a track: {:?}",
+            f.new_tracks
+        );
     }
 }

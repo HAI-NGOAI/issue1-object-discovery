@@ -179,7 +179,11 @@ fn check_packet(p: &FramePacket, cfg: &InputConfig, issues: &mut Vec<Issue>) -> 
                 issues.push(Issue::error(
                     "depth.buffer_size",
                     seq,
-                    format!("depth has {} values for {} pixels", n, d.width as u32 * d.height),
+                    format!(
+                        "depth has {} values for {} pixels",
+                        n,
+                        d.width as u32 * d.height
+                    ),
                 ));
             } else {
                 let mut bad = 0usize;
@@ -352,7 +356,11 @@ pub fn validate_stream(packets: &[FramePacket], cfg: &InputConfig) -> Validation
                     ));
                 }
                 if dt > cfg.max_timestamp_gap_ns {
-                    let median = if dts.is_empty() { dt } else { *dts.last().unwrap() };
+                    let median = if dts.is_empty() {
+                        dt
+                    } else {
+                        *dts.last().unwrap()
+                    };
                     let missed = if median > 0 { dt / median } else { 0 };
                     gaps.push(FrameGap {
                         from_sequence: prev.sequence,
@@ -427,11 +435,7 @@ mod tests {
     }
 
     fn frame(seq: u64, ts: u64) -> FramePacket {
-        FramePacket::new(
-            seq,
-            ts,
-            RawImage::from_gray8(8, 6, vec![10u8; 8 * 6]),
-        )
+        FramePacket::new(seq, ts, RawImage::from_gray8(8, 6, vec![10u8; 8 * 6]))
     }
 
     fn has(report: &ValidationReport, code: &str) -> bool {
@@ -486,7 +490,12 @@ mod tests {
 
     #[test]
     fn gap_is_recorded_as_warning_with_estimate() {
-        let packets = vec![frame(0, 0), frame(1, 10_000), frame(2, 20_000), frame(3, 500_000_000)];
+        let packets = vec![
+            frame(0, 0),
+            frame(1, 10_000),
+            frame(2, 20_000),
+            frame(3, 500_000_000),
+        ];
         let r = validate_stream(&packets, &cfg());
         assert!(has(&r, "stream.gap"));
         assert_eq!(r.gaps.len(), 1);

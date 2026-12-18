@@ -357,9 +357,8 @@ pub fn run(
         let mut flow: Option<FlowField> = None;
         let mut ego: Option<crate::motion::ego_motion::EgoMotionEstimate> = None;
         let mut residual_field = None;
-        let mut dense_boundary_field: Option<
-            crate::motion::residual_flow::ResidualFlowField,
-        > = None;
+        let mut dense_boundary_field: Option<crate::motion::residual_flow::ResidualFlowField> =
+            None;
         let mut residual_stats = None;
         let mut ego_ms = 0.0;
         let mut flow_ms = 0.0;
@@ -387,7 +386,8 @@ pub fn run(
                 ego_kinds.push(est.model_kind.clone());
             } else {
                 warnings.push(
-                    "no image-motion model could be estimated; residual flow equals raw flow".to_string(),
+                    "no image-motion model could be estimated; residual flow equals raw flow"
+                        .to_string(),
                 );
             }
             ego_ms = t.elapsed().as_secs_f64() * 1000.0;
@@ -395,7 +395,11 @@ pub fn run(
             let t = Instant::now();
             let (model, model_rms) = match &e {
                 Some(est) => {
-                    let rms = match (est.model_kind.as_str(), &est.homography_fit, &est.affine_fit) {
+                    let rms = match (
+                        est.model_kind.as_str(),
+                        &est.homography_fit,
+                        &est.affine_fit,
+                    ) {
                         ("homography", Some(h), _) => h.rms,
                         (_, _, Some(a)) => a.rms,
                         _ => 0.0,
@@ -448,7 +452,9 @@ pub fn run(
             .par_iter()
             .map(|p| {
                 let rr = match &residual_field {
-                    Some(rf) => region_residual(rf, &seg_res.segmentation, p.id, &cfg.residual_flow),
+                    Some(rf) => {
+                        region_residual(rf, &seg_res.segmentation, p.id, &cfg.residual_flow)
+                    }
                     None => insufficient_descriptor_residual(),
                 };
                 describe(p, &seg_res.segmentation, &wf.rgb, rr, 1.0)
@@ -499,8 +505,15 @@ pub fn run(
 
         // ---- tracking ------------------------------------------------------
         let t = Instant::now();
-        let model_ref = ego.as_ref().map(|e: &crate::motion::ego_motion::EgoMotionEstimate| &e.model);
-        let track_frame = tracker.step(&seg_res.segmentation, &proposals, &mut descriptors, model_ref);
+        let model_ref = ego
+            .as_ref()
+            .map(|e: &crate::motion::ego_motion::EgoMotionEstimate| &e.model);
+        let track_frame = tracker.step(
+            &seg_res.segmentation,
+            &proposals,
+            &mut descriptors,
+            model_ref,
+        );
         timings.tracking_ms = t.elapsed().as_secs_f64() * 1000.0;
         if track_frame.truncation.rows_truncated > 0 || track_frame.truncation.cols_truncated > 0 {
             warnings.push(format!(
@@ -515,9 +528,9 @@ pub fn run(
         let mut tracks_out: Vec<TrackRecord> = Vec::new();
         for tr in track_frame.tracks.iter() {
             let obs = match (&tr.descriptor, tr.state) {
-                (Some(d), TrackState::Active) | (Some(d), TrackState::Split) | (Some(d), TrackState::Unresolved) => {
-                    Some(d.feature_vector())
-                }
+                (Some(d), TrackState::Active)
+                | (Some(d), TrackState::Split)
+                | (Some(d), TrackState::Unresolved) => Some(d.feature_vector()),
                 _ => None,
             };
             let rec = change.update(tr.track_id, obs);
@@ -586,7 +599,11 @@ pub fn run(
             height: packet.image.height,
             color_space: packet.image.color_space.name().to_string(),
             depth_present: packet.depth.is_some(),
-            depth_metric: packet.depth.as_ref().map(|d| d.is_metric()).unwrap_or(false),
+            depth_metric: packet
+                .depth
+                .as_ref()
+                .map(|d| d.is_metric())
+                .unwrap_or(false),
             confirmed_actions: packet.actions.iter().filter(|a| a.confirmed).count(),
             unconfirmed_actions: packet.actions.iter().filter(|a| !a.confirmed).count(),
             calibration_present: packet.camera.is_some(),
@@ -637,7 +654,8 @@ pub fn run(
 
         // ---- window boundary ----------------------------------------------
         let is_last = i + 1 == packets.len();
-        let window_done = (i as u32 + 1 - window_first_frame) >= cfg.output.window_frames || is_last;
+        let window_done =
+            (i as u32 + 1 - window_first_frame) >= cfg.output.window_frames || is_last;
         if window_done {
             // overlay
             let t = Instant::now();
@@ -678,9 +696,7 @@ pub fn run(
             parts.timings = timings.clone();
             stage_totals.accumulate(&timings);
 
-            let boundary_residuals = match dense_boundary_field
-                .as_ref()
-                .or(residual_field.as_ref())
+            let boundary_residuals = match dense_boundary_field.as_ref().or(residual_field.as_ref())
             {
                 Some(f) => crate::motion::residual_flow::boundary_residuals(
                     f,
@@ -691,6 +707,9 @@ pub fn run(
             };
             let snapshot = WindowSnapshot {
                 factor: None,
+                relations: Vec::new(),
+                hierarchy: None,
+                trajectories: None,
                 boundary_residuals,
                 schema_version: cfg.output.schema_version.clone(),
                 crate_version: crate::CRATE_VERSION.to_string(),
@@ -788,6 +807,32 @@ pub fn run(
 
     let total_ms = t_run.elapsed().as_secs_f64() * 1000.0;
     let finished = utc_now_string();
+    // ---- reasoning stages over the run's history --------------------------
+    // Relations and hierarchy need more than one window, so they run once at the
+    // end over the whole track history and are attached to the final snapshot.
+    // Without this they are reachable only through the check commands, which is
+    // how they came to be disconnected from the pipeline.
+    if cfg.output.attach_reasoning {
+        let report = crate::relations::analyse(&artifacts_out.snapshots, &cfg.relations);
+        let hierarchy = crate::hierarchy::analyse(&report.pairs, &cfg.hierarchy);
+        // Common-factor separation over the run's change series, with spatial
+        // groups taken from the real region adjacency of the last window rather
+        // than singleton groups. Rows are tracks, columns are windows.
+        let factor_record = build_factor_record(&artifacts_out, cfg);
+        let trajectories = crate::trajectory::build(&artifacts_out.snapshots);
+        let traj_summary =
+            crate::trajectory::summarise(&trajectories, artifacts_out.snapshots.len());
+        if let Some(last) = artifacts_out.snapshots.last_mut() {
+            last.trajectories = Some(traj_summary);
+            last.relations = report.pairs.clone();
+            last.hierarchy = Some(hierarchy);
+            last.factor = factor_record;
+            last.content_hash = last.content_hash_value();
+            let path = snapshots_dir.join(format!("window_{:04}.json", last.window_index));
+            write_json(&path, last)?;
+        }
+    }
+
     let manifest_path = out_dir.join("run_manifest.json");
     let machine = machine_description();
     let manifest = RunManifest {
@@ -845,7 +890,12 @@ pub fn run(
 }
 
 /// Convenience: decode a directory and run.
-pub fn run_dir(cfg: &Config, config_path: &Path, input: &Path, out: &Path) -> Result<(RunSummary, RunArtifacts)> {
+pub fn run_dir(
+    cfg: &Config,
+    config_path: &Path,
+    input: &Path,
+    out: &Path,
+) -> Result<(RunSummary, RunArtifacts)> {
     let packets = crate::input::decoder::load_stream(input)
         .with_context(|| format!("decoding {}", input.display()))?;
     run(&packets, cfg, config_path, input, out)
@@ -908,8 +958,14 @@ mod tests {
         ensure_dir(&dir).unwrap();
         let cfg = small_config();
         let packets = moving_square_frames(5);
-        let (summary, artifacts) =
-            run(&packets, &cfg, Path::new("configs/dev.toml"), Path::new("frames"), &dir).unwrap();
+        let (summary, artifacts) = run(
+            &packets,
+            &cfg,
+            Path::new("configs/dev.toml"),
+            Path::new("frames"),
+            &dir,
+        )
+        .unwrap();
         assert_eq!(summary.frames, 5);
         assert!(summary.windows >= 3);
         assert_eq!(artifacts.snapshots.len(), summary.windows);
@@ -959,8 +1015,10 @@ mod tests {
         let ea: Vec<&str> = a.snapshot_paths.iter().map(|s| s.as_str()).collect();
         let eb: Vec<&str> = b.snapshot_paths.iter().map(|s| s.as_str()).collect();
         for (pa, pb) in ea.iter().zip(eb.iter()) {
-            let ja: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(pa).unwrap()).unwrap();
-            let jb: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(pb).unwrap()).unwrap();
+            let ja: serde_json::Value =
+                serde_json::from_str(&std::fs::read_to_string(pa).unwrap()).unwrap();
+            let jb: serde_json::Value =
+                serde_json::from_str(&std::fs::read_to_string(pb).unwrap()).unwrap();
             assert_eq!(
                 ja["content_hash"].as_str().unwrap(),
                 jb["content_hash"].as_str().unwrap(),
@@ -969,4 +1027,93 @@ mod tests {
             assert_ne!(ja["content_hash"].as_str().unwrap(), "");
         }
     }
+}
+
+/// Build the common-factor record for the run's change series.
+///
+/// Rows are tracks, columns are windows, and the entry is the track's normalised
+/// change energy in that window with weight 0 where there is no record. Spatial
+/// groups come from the region adjacency of the last window, so the groupwise dual
+/// projection acts on real neighbouring regions instead of singletons.
+fn build_factor_record(
+    artifacts: &RunArtifacts,
+    cfg: &Config,
+) -> Option<crate::pipeline::snapshot::FactorRecord> {
+    let windows = &artifacts.snapshots;
+    if windows.is_empty() {
+        return None;
+    }
+    let mut track_ids: Vec<u64> = Vec::new();
+    for w in windows {
+        for t in &w.tracks {
+            if !track_ids.contains(&t.track_id) {
+                track_ids.push(t.track_id);
+            }
+        }
+    }
+    if track_ids.len() < 2 {
+        return None;
+    }
+    let rows = track_ids.len();
+    let cols = windows.len();
+    let mut e = nalgebra::DMatrix::<f64>::zeros(rows, cols);
+    let mut wt = nalgebra::DMatrix::<f64>::zeros(rows, cols);
+    let mut region_ids: Vec<Option<u32>> = vec![None; rows];
+    for (j, w) in windows.iter().enumerate() {
+        for t in &w.tracks {
+            let Some(i) = track_ids.iter().position(|id| *id == t.track_id) else {
+                continue;
+            };
+            region_ids[i] = t.region_id.or(region_ids[i]);
+            if let Some(c) = &t.change {
+                if !c.missing {
+                    e[(i, j)] = c.normalized as f64;
+                    wt[(i, j)] = 1.0;
+                }
+            }
+        }
+    }
+    let input = crate::factors::FactorInput::from_dense(
+        e,
+        wt,
+        track_ids,
+        region_ids.clone(),
+        windows.iter().map(|w| w.window_index).collect(),
+    )
+    .ok()?;
+    let groups = match artifacts.frame_views.last() {
+        Some(view) => {
+            let adjacency = crate::regions::adjacency::build(&view.segmentation);
+            let graph = crate::factors::RegionAdjacencyGraph::from(&adjacency);
+            let fcfg = crate::factors::FactorConfig::default();
+            crate::factors::build_spatial_groups(&graph, input.rows(), &region_ids, &fcfg)
+        }
+        None => crate::factors::SpatialGroups::singleton(input.rows()),
+    };
+    let fcfg = crate::factors::FactorConfig::default();
+    let result = crate::factors::solve_common_factors_pdhg(&input, &groups, &fcfg);
+    let energy_f: f64 = result.f.iter().map(|v| v * v).sum();
+    let energy_l: f64 = result.l.iter().map(|v| v * v).sum();
+    let total = (energy_f + energy_l).max(1e-12);
+    let _ = cfg;
+    Some(crate::pipeline::snapshot::FactorRecord {
+        factor_status: format!("{:?}", result.factor_status),
+        status_reasons: result
+            .status_reasons
+            .iter()
+            .map(|r| format!("{:?}", r))
+            .collect(),
+        solver_status: format!("{:?}", result.solver_status),
+        rows: input.rows(),
+        columns: input.cols(),
+        iterations: result.iterations,
+        objective: result.objective,
+        share_absorbed_by_f: energy_f / total,
+        share_absorbed_by_l: energy_l / total,
+        effective_rank_l: 0.0,
+        kappa: f64::NAN,
+        support_incoherence: f64::NAN,
+        parameter_sensitivity: f64::NAN,
+        interpretation: "the shared/local split is a decomposition, not an object; diagnostics are run by factor-run, not by the pipeline, so kappa and support incoherence are not reported here".to_string(),
+    })
 }

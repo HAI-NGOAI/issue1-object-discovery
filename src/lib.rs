@@ -13,12 +13,13 @@
 //! -> change energy -> sparse candidate graph -> versioned snapshot.
 
 pub mod config;
+pub mod discovery;
 pub mod evaluation;
 pub mod factors;
 pub mod geometry;
 pub mod graph;
-pub mod hierarchy;
 pub mod hash;
+pub mod hierarchy;
 pub mod input;
 pub mod logging;
 pub mod motion;
@@ -27,6 +28,7 @@ pub mod regions;
 pub mod relations;
 pub mod rng;
 pub mod tracking;
+pub mod trajectory;
 pub mod units;
 pub mod vision;
 

@@ -234,28 +234,34 @@ impl ChangeTracker {
         }
 
         let uncertainty = uncertainty_of(cfg, entry);
-        let (raw, normalized_vector, normalized, baseline_raw, baseline_normalized, baseline_vector) =
-            match predicted {
-                None => (0.0, [0.0f32; 3], 0.0, None, None, baseline),
-                Some(p) => {
-                    let raw = weighted_raw(&p);
-                    let (norm_raw, nv) = weighted_norm(&p);
-                    let normalized = norm_raw / uncertainty;
-                    entry.recent_residuals.push_back(norm_raw);
-                    while entry.recent_residuals.len() > cfg.uncertainty_window as usize {
-                        entry.recent_residuals.pop_front();
-                    }
-                    let (braw, bnorm, bvec) = match baseline {
-                        Some(b) => {
-                            let braw = weighted_raw(&b);
-                            let (bn, _) = weighted_norm(&b);
-                            (Some(braw), Some(bn / uncertainty), Some(b))
-                        }
-                        None => (None, None, None),
-                    };
-                    (raw, nv, normalized, braw, bnorm, bvec)
+        let (
+            raw,
+            normalized_vector,
+            normalized,
+            baseline_raw,
+            baseline_normalized,
+            baseline_vector,
+        ) = match predicted {
+            None => (0.0, [0.0f32; 3], 0.0, None, None, baseline),
+            Some(p) => {
+                let raw = weighted_raw(&p);
+                let (norm_raw, nv) = weighted_norm(&p);
+                let normalized = norm_raw / uncertainty;
+                entry.recent_residuals.push_back(norm_raw);
+                while entry.recent_residuals.len() > cfg.uncertainty_window as usize {
+                    entry.recent_residuals.pop_front();
                 }
-            };
+                let (braw, bnorm, bvec) = match baseline {
+                    Some(b) => {
+                        let braw = weighted_raw(&b);
+                        let (bn, _) = weighted_norm(&b);
+                        (Some(braw), Some(bn / uncertainty), Some(b))
+                    }
+                    None => (None, None, None),
+                };
+                (raw, nv, normalized, braw, bnorm, bvec)
+            }
+        };
 
         entry.samples.push_back(FeatureVector {
             vx: f[0],

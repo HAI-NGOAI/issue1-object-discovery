@@ -207,11 +207,8 @@ pub fn solve_with_penalty(
                 f_tilde[(i, c)] = f[(i, c)] - tau * (grad_f[(i, c)] + kt);
             }
         }
-        let (l_new, svd) = singular_value_threshold_with_cost(
-            &l_tilde,
-            tau * cfg.lambda_star,
-            cfg.rank_tolerance,
-        );
+        let (l_new, svd) =
+            singular_value_threshold_with_cost(&l_tilde, tau * cfg.lambda_star, cfg.rank_tolerance);
         svd_calls += svd.calls;
         svd_seconds += svd.seconds;
         effective_rank = svd.rank;
@@ -260,8 +257,7 @@ pub fn solve_with_penalty(
                 norm_x += l_new[(i, c)] * l_new[(i, c)] + f_new[(i, c)] * f_new[(i, c)];
             }
         }
-        primal_residual =
-            (d_l.sqrt() + d_f.sqrt()) / tau / norm_x.sqrt().max(1.0);
+        primal_residual = (d_l.sqrt() + d_f.sqrt()) / tau / norm_x.sqrt().max(1.0);
 
         let mut d_y = 0.0;
         let mut norm_y = 0.0;
@@ -285,8 +281,8 @@ pub fn solve_with_penalty(
         // which is exactly ||L^{k+1}||_*, so no second SVD is needed here.
         objective = factor_objective_with_nuclear(e, &l, &f, groups, cfg, svd.nuclear_norm);
         objective_seconds += o0.elapsed().as_secs_f64();
-        relative_change = (objective - previous_objective).abs()
-            / previous_objective.abs().max(1.0);
+        relative_change =
+            (objective - previous_objective).abs() / previous_objective.abs().max(1.0);
 
         if relative_change <= cfg.tol_objective
             && primal_residual <= cfg.tol_primal
@@ -384,9 +380,20 @@ mod tests {
         let (inp, groups) = separable_case();
         let cfg = FactorConfig::default();
         let res = solve_common_factors_pdhg(&inp, &groups, &cfg);
-        assert_eq!(res.solver_status, SolverStatus::Converged, "{:?}", res.failure);
+        assert_eq!(
+            res.solver_status,
+            SolverStatus::Converged,
+            "{:?}",
+            res.failure
+        );
         assert!(res.step_condition_margin > 0.0);
-        let obj0 = factor_objective(&inp, &Matrix::zeros(4, 12), &Matrix::zeros(4, 12), &groups, &cfg);
+        let obj0 = factor_objective(
+            &inp,
+            &Matrix::zeros(4, 12),
+            &Matrix::zeros(4, 12),
+            &groups,
+            &cfg,
+        );
         assert!(res.objective < obj0, "{} vs {}", res.objective, obj0);
         assert!(res.relative_objective_change <= cfg.tol_objective);
         assert!(res.primal_residual <= cfg.tol_primal);
@@ -394,7 +401,10 @@ mod tests {
         // The local step must be in F, and the shared profile in L.
         let f_local = res.f[(2, 11)];
         let l_shared = res.l[(0, 3)];
-        assert!(f_local.abs() > 0.5, "F did not take the local step: {f_local}");
+        assert!(
+            f_local.abs() > 0.5,
+            "F did not take the local step: {f_local}"
+        );
         // The shared profile may sit in L or in F depending on the declared
         // weights; what must hold is that the observed matrix is reconstructed.
         let recon = res.reconstruction_error(&inp);
@@ -442,7 +452,8 @@ mod tests {
             vec![0],
         )
         .unwrap();
-        let res = solve_common_factors_pdhg(&inp, &SpatialGroups::singleton(1), &FactorConfig::default());
+        let res =
+            solve_common_factors_pdhg(&inp, &SpatialGroups::singleton(1), &FactorConfig::default());
         assert_eq!(res.solver_status, SolverStatus::InvalidSetup);
     }
 

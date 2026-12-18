@@ -11,6 +11,6 @@ pub mod track_state;
 pub use assignment::{solve as solve_assignment, AssignmentResult};
 pub use occlusion::OcclusionEvidence;
 pub use track_state::{
-    IdentityHypothesis, MergeEvent, RegionTrackState, SplitEvent, TrackState, Tracker, TrackingFrame,
-    TruncationReport,
+    IdentityHypothesis, MergeEvent, RegionTrackState, SplitEvent, TrackState, Tracker,
+    TrackingFrame, TruncationReport,
 };

@@ -118,7 +118,11 @@ pub fn generate(spec: &SyntheticSpec, base_cfg: &FactorConfig, seed: u64) -> Syn
     // profiles V, distinct amplitudes.
     let mut u_cols = Vec::with_capacity(spec.true_rank);
     for _ in 0..spec.true_rank {
-        u_cols.push((0..m).map(|_| rng.range_f64(-1.0, 1.0)).collect::<Vec<f64>>());
+        u_cols.push(
+            (0..m)
+                .map(|_| rng.range_f64(-1.0, 1.0))
+                .collect::<Vec<f64>>(),
+        );
     }
     let u_cols = orthonormal_columns(u_cols);
     let mut v_cols = Vec::with_capacity(spec.true_rank);
@@ -274,7 +278,9 @@ pub fn generate(spec: &SyntheticSpec, base_cfg: &FactorConfig, seed: u64) -> Syn
 
     let nuisance = if spec.observed_nuisance {
         Some(super::baselines::NuisanceSeries {
-            labels: (0..rank_used).map(|i| format!("shared_profile_{i}")).collect(),
+            labels: (0..rank_used)
+                .map(|i| format!("shared_profile_{i}"))
+                .collect(),
             values: Matrix::from_fn(rank_used, t, |i, c| v_cols[i][c]),
         })
     } else {
@@ -431,7 +437,11 @@ pub fn standard_suite() -> Vec<SyntheticSpec> {
     suite.push(SyntheticSpec {
         name: "gaussian_noise",
         noise_sigma: 0.15,
-        ..base_spec("gaussian_noise", "noise", "Gaussian noise sigma 0.15 on every entry")
+        ..base_spec(
+            "gaussian_noise",
+            "noise",
+            "Gaussian noise sigma 0.15 on every entry",
+        )
     });
     suite.push(SyntheticSpec {
         name: "outlier_noise",
@@ -456,7 +466,11 @@ pub fn standard_suite() -> Vec<SyntheticSpec> {
     suite.push(SyntheticSpec {
         name: "abrupt_changes",
         local_kind: LocalKind::AbruptStep,
-        ..base_spec("abrupt_changes", "temporal", "a step change at the middle of the window")
+        ..base_spec(
+            "abrupt_changes",
+            "temporal",
+            "a step change at the middle of the window",
+        )
     });
 
     suite.push(SyntheticSpec {
@@ -541,7 +555,9 @@ mod tests {
         let case = generate(&spec, &cfg, 5);
         let basis = super::super::diagnostics::column_space_basis(&case.truth.l_true, 1e-9);
         let inside = super::super::diagnostics::energy_in_column_space(&case.truth.f_true, &basis);
-        let outside = (case.truth.f_true.norm().powi(2) - inside.powi(2)).max(0.0).sqrt();
+        let outside = (case.truth.f_true.norm().powi(2) - inside.powi(2))
+            .max(0.0)
+            .sqrt();
         assert!(outside < 1e-8, "outside energy {outside}");
     }
 

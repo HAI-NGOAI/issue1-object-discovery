@@ -144,7 +144,11 @@ fn metrics_from_baseline(case: &SyntheticCase, out: &BaselineOutput) -> MethodMe
         method: out.method.clone(),
         reconstruction_error: out.reconstruction_error,
         subspace_error: subspace_distance(&basis, &case.truth.col_basis),
-        false_absorption_into_l: false_absorption_into_l(&out.l, &case.truth.f_true, cfg.rank_tolerance),
+        false_absorption_into_l: false_absorption_into_l(
+            &out.l,
+            &case.truth.f_true,
+            cfg.rank_tolerance,
+        ),
         false_absorption_into_f: false_absorption_into_f(&out.f, &case.truth.l_true, 1e-9),
         iterations: out.iterations,
         seconds: out.seconds,
@@ -186,11 +190,7 @@ pub fn run_case(case: &SyntheticCase) -> CaseResult {
             &case.truth.f_true,
             cfg.rank_tolerance,
         ),
-        false_absorption_into_f: false_absorption_into_f(
-            &selected.f,
-            &case.truth.l_true,
-            1e-9,
-        ),
+        false_absorption_into_f: false_absorption_into_f(&selected.f, &case.truth.l_true, 1e-9),
         iterations: selected.iterations,
         seconds: selected.total_seconds,
         working_set_bytes: selected.working_set_bytes,
@@ -203,7 +203,11 @@ pub fn run_case(case: &SyntheticCase) -> CaseResult {
     });
 
     let sel = methods.last().unwrap().clone();
-    let (pass, verdict) = evaluate(case.spec.expectation, &sel, &selected_status_strings(&diagnostics));
+    let (pass, verdict) = evaluate(
+        case.spec.expectation,
+        &sel,
+        &selected_status_strings(&diagnostics),
+    );
     CaseResult {
         scenario: case.spec.name.to_string(),
         family: case.spec.family.to_string(),
@@ -241,7 +245,11 @@ fn selected_status_strings(diagnostics: &FactorDiagnostics) -> Vec<String> {
 }
 
 /// The registered pass rule, in one place.
-fn evaluate(expectation: Expectation, selected: &MethodMetrics, reasons: &[String]) -> (bool, String) {
+fn evaluate(
+    expectation: Expectation,
+    selected: &MethodMetrics,
+    reasons: &[String],
+) -> (bool, String) {
     let resolved = selected.factor_status == Some(FactorStatus::Resolved);
     let abstained = selected.factor_status == Some(FactorStatus::Unresolved);
     match expectation {
@@ -326,7 +334,11 @@ pub fn run_suite(cfg: &FactorConfig) -> SuiteReport {
         let group: Vec<&CaseResult> = cases.iter().filter(|c| c.family == family).collect();
         let selected: Vec<&MethodMetrics> = group
             .iter()
-            .filter_map(|c| c.methods.iter().find(|m| m.method == "selected_pdhg_group_local"))
+            .filter_map(|c| {
+                c.methods
+                    .iter()
+                    .find(|m| m.method == "selected_pdhg_group_local")
+            })
             .collect();
         let recons: Vec<f64> = selected.iter().map(|m| m.reconstruction_error).collect();
         let fal: Vec<f64> = selected.iter().map(|m| m.false_absorption_into_l).collect();
@@ -414,13 +426,19 @@ pub fn table_markdown(report: &SuiteReport) -> String {
     out.push('\n');
 
     out.push_str("## Per-scenario results (mean over seeds)\n\n");
-    out.push_str("| scenario | family | method | recon | subspace | faL | faF | iter | ms | status |\n");
+    out.push_str(
+        "| scenario | family | method | recon | subspace | faL | faF | iter | ms | status |\n",
+    );
     out.push_str("|---|---|---|---|---|---|---|---|---|---|\n");
     let mut scenarios: Vec<String> = report.cases.iter().map(|c| c.scenario.clone()).collect();
     scenarios.sort();
     scenarios.dedup();
     for scenario in scenarios {
-        let cases: Vec<&CaseResult> = report.cases.iter().filter(|c| c.scenario == scenario).collect();
+        let cases: Vec<&CaseResult> = report
+            .cases
+            .iter()
+            .filter(|c| c.scenario == scenario)
+            .collect();
         let mut method_names: Vec<String> = cases
             .iter()
             .flat_map(|c| c.methods.iter().map(|m| m.method.clone()))
@@ -435,10 +453,25 @@ pub fn table_markdown(report: &SuiteReport) -> String {
             if rows.is_empty() {
                 continue;
             }
-            let recon = mean(&rows.iter().map(|m| m.reconstruction_error).collect::<Vec<_>>());
+            let recon = mean(
+                &rows
+                    .iter()
+                    .map(|m| m.reconstruction_error)
+                    .collect::<Vec<_>>(),
+            );
             let sub = mean(&rows.iter().map(|m| m.subspace_error).collect::<Vec<_>>());
-            let fal = mean(&rows.iter().map(|m| m.false_absorption_into_l).collect::<Vec<_>>());
-            let faf = mean(&rows.iter().map(|m| m.false_absorption_into_f).collect::<Vec<_>>());
+            let fal = mean(
+                &rows
+                    .iter()
+                    .map(|m| m.false_absorption_into_l)
+                    .collect::<Vec<_>>(),
+            );
+            let faf = mean(
+                &rows
+                    .iter()
+                    .map(|m| m.false_absorption_into_f)
+                    .collect::<Vec<_>>(),
+            );
             let iters = mean(&rows.iter().map(|m| m.iterations as f64).collect::<Vec<_>>());
             let ms = mean(&rows.iter().map(|m| m.seconds * 1e3).collect::<Vec<_>>());
             let status = if method == "selected_pdhg_group_local" {
@@ -573,7 +606,9 @@ pub fn readme_markdown(report: &SuiteReport) -> String {
     out.push_str("- `identifiability_results.json` — the same data, machine readable, with the exact configuration.\n");
     out.push_str("- `factors_config.toml` — the configuration that produced these numbers.\n");
     out.push_str("- `complexity_table.md` / `complexity.json` — measured SVD, operator, per-iteration and memory costs (§6.6).\n");
-    out.push_str("- `machine.json` — machine, OS, core count and rustc used for the measurement.\n\n");
+    out.push_str(
+        "- `machine.json` — machine, OS, core count and rustc used for the measurement.\n\n",
+    );
     out.push_str("Reproduce:\n\n```bash\nexport PATH=\"$HOME/.cargo/bin:$PATH\"\ncargo test --release factors::bench -- --nocapture\n```\n\n");
     out.push_str("The selected solver is the only method that reports a `factor_status`; the baselines have no identifiability diagnostics and are reported for comparison only.\n");
     out
@@ -609,7 +644,10 @@ mod tests {
             "measured_nuisance_regression",
             "selected_pdhg_group_local",
         ] {
-            assert!(names.contains(&expected), "{expected} missing from {names:?}");
+            assert!(
+                names.contains(&expected),
+                "{expected} missing from {names:?}"
+            );
         }
         assert!(result.selected_status_reasons.len() >= 1);
         assert!(result.diagnostic_seconds > 0.0);
@@ -653,7 +691,10 @@ mod probe {
     fn truth_vs_solver_objective_probe() {
         let cfg = FactorConfig::default();
         for name in ["rank_1", "strong_separation", "abrupt_changes"] {
-            let spec = standard_suite().into_iter().find(|s| s.name == name).unwrap();
+            let spec = standard_suite()
+                .into_iter()
+                .find(|s| s.name == name)
+                .unwrap();
             let case = generate(&spec, &cfg, 1000);
             let res = separate_common_factors(&case.input, &case.groups, &case.cfg);
             let obj_solver = factor_objective(&case.input, &res.l, &res.f, &case.groups, &case.cfg);

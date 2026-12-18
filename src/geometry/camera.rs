@@ -110,8 +110,7 @@ pub fn geometry_status(
     if !intrinsics_present {
         reasons.push("no usable intrinsics".to_string());
     }
-    let metric_3d_justified =
-        intrinsics_present && depth_evidence == DepthScaleEvidence::Metric;
+    let metric_3d_justified = intrinsics_present && depth_evidence == DepthScaleEvidence::Metric;
     if metric_3d_justified {
         reasons.push(
             "intrinsics and metric depth present: metric reconstruction is possible but is not performed in this milestone"

@@ -439,8 +439,10 @@ pub fn boundary_residuals(
     let (w, h) = (seg.width, seg.height);
     let map = ResidualMap::build(field, w, h, 2.0);
     // Accumulate per unordered region pair.
-    let mut acc: std::collections::HashMap<(u32, u32), (f32, f32, f32, f32, f32, f32, usize, usize)> =
-        std::collections::HashMap::new();
+    let mut acc: std::collections::HashMap<
+        (u32, u32),
+        (f32, f32, f32, f32, f32, f32, usize, usize),
+    > = std::collections::HashMap::new();
     for y in 0..h {
         for x in 0..w {
             let a = seg.label_at(x, y);
@@ -479,7 +481,9 @@ pub fn boundary_residuals(
                 };
                 let key = if a < b { (a, b) } else { (b, a) };
                 let sign = if a < b { 1.0 } else { -1.0 };
-                let entry = acc.entry(key).or_insert((0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0, 0));
+                let entry = acc
+                    .entry(key)
+                    .or_insert((0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0, 0));
                 // (sum_nx, sum_ny, sum_a_x, sum_a_y, sum_b_x, sum_b_y, n_a, n_b)
                 entry.0 += n[0] * sign;
                 entry.1 += n[1] * sign;

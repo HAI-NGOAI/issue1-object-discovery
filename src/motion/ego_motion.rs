@@ -69,7 +69,13 @@ fn residuals_stats(res: &[f64]) -> (f64, f64, f64) {
     (rms, mean_abs, p95)
 }
 
-fn fit_stats(pairs: &[PointPair], residuals: &[f64], inlier_count: usize, condition: f64, iterations: u32) -> ModelFit {
+fn fit_stats(
+    pairs: &[PointPair],
+    residuals: &[f64],
+    inlier_count: usize,
+    condition: f64,
+    iterations: u32,
+) -> ModelFit {
     let (rms, mean_abs, p95) = residuals_stats(residuals);
     ModelFit {
         rms,
@@ -130,7 +136,9 @@ fn ransac_affine(
         }
         let refined = fit_affine_lsq(&subset)?;
         let new_inliers: Vec<usize> = (0..n)
-            .filter(|i| residual_affine(&refined, pairs[*i].0, pairs[*i].1) < cfg.inlier_threshold_px)
+            .filter(|i| {
+                residual_affine(&refined, pairs[*i].0, pairs[*i].1) < cfg.inlier_threshold_px
+            })
             .collect();
         if new_inliers.len() < 3 {
             break;
@@ -196,7 +204,9 @@ fn ransac_homography(
             None => break,
         };
         let new_inliers: Vec<usize> = (0..n)
-            .filter(|i| residual_homography(&refined, pairs[*i].0, pairs[*i].1) < cfg.inlier_threshold_px)
+            .filter(|i| {
+                residual_homography(&refined, pairs[*i].0, pairs[*i].1) < cfg.inlier_threshold_px
+            })
             .collect();
         if new_inliers.len() < 4 {
             break;
@@ -228,10 +238,7 @@ pub fn estimate_flow_model(field: &FlowField, cfg: &EgoMotionConfig) -> Option<E
         .iter()
         .map(|i| {
             let p = &field.points[*i];
-            (
-                [p.x0 as f64, p.y0 as f64],
-                [p.x1 as f64, p.y1 as f64],
-            )
+            ([p.x0 as f64, p.y0 as f64], [p.x1 as f64, p.y1 as f64])
         })
         .collect();
 
@@ -294,10 +301,16 @@ pub fn estimate_flow_model(field: &FlowField, cfg: &EgoMotionConfig) -> Option<E
             } else {
                 let mut why = Vec::new();
                 if !better_rms {
-                    why.push(format!("rms ratio {ratio:.3} above {:.3}", cfg.homography_rms_improvement));
+                    why.push(format!(
+                        "rms ratio {ratio:.3} above {:.3}",
+                        cfg.homography_rms_improvement
+                    ));
                 }
                 if !more_inliers {
-                    why.push(format!("fewer inliers ({}) than affine ({})", hf.inliers, af.inliers));
+                    why.push(format!(
+                        "fewer inliers ({}) than affine ({})",
+                        hf.inliers, af.inliers
+                    ));
                 }
                 if !conditioned {
                     why.push(format!("ill-conditioned ({:.3e})", hf.condition));
@@ -461,7 +474,11 @@ mod tests {
             field.points[i].y1 -= 4.0;
         }
         let e = estimate_flow_model(&field, &ego_cfg()).expect("estimate");
-        assert!((e.translation_px[0] - 3.0).abs() < 0.05, "{:?}", e.translation_px);
+        assert!(
+            (e.translation_px[0] - 3.0).abs() < 0.05,
+            "{:?}",
+            e.translation_px
+        );
         assert!(e.affine_fit.unwrap().inlier_ratio > 0.75);
         assert!(!e.se3.is_available());
     }
@@ -556,7 +573,15 @@ mod tests {
         let pts: Vec<FeaturePoint> = crate::vision::feature_points::detect(&a, &fcfg2).points;
         let field = track_points(&a, &b, &pts, &fcfg);
         let e = estimate_flow_model(&field, &ego_cfg()).expect("estimate");
-        assert!((e.translation_px[0] + 2.0).abs() < 0.3, "{:?}", e.translation_px);
-        assert!((e.translation_px[1] + 1.0).abs() < 0.3, "{:?}", e.translation_px);
+        assert!(
+            (e.translation_px[0] + 2.0).abs() < 0.3,
+            "{:?}",
+            e.translation_px
+        );
+        assert!(
+            (e.translation_px[1] + 1.0).abs() < 0.3,
+            "{:?}",
+            e.translation_px
+        );
     }
 }

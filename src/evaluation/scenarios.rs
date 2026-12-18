@@ -85,6 +85,11 @@ pub struct FrameGt {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct S1Manifest {
     pub scenario: String,
+    /// Which condition produced these frames. A differential artifact used to be
+    /// byte-identical to its shared twin in the manifest, which made the two
+    /// conditions indistinguishable from the artifact alone.
+    #[serde(default)]
+    pub condition: String,
     pub seed: u64,
     pub width: u32,
     pub height: u32,
@@ -200,11 +205,57 @@ struct ShapeHit {
     unit_index: Option<usize>,
 }
 
+/// Per-unit extra displacement for the differential-motion condition, in pixels.
+///
+/// Without this, S1's differential run rendered exactly the same frames as its shared
+/// run: the scene's units are carried by the platform with no motion of their own, so a
+/// grouping decision had nothing to read and every method scored at chance.
+fn s1_unit_offsets(cfg: &ScenarioS1Config, t: u32) -> Vec<[f32; 2]> {
+    if !cfg.differential_motion {
+        return Vec::new();
+    }
+    let period = cfg.frames.max(2) as f32;
+    (0..cfg.object_count as usize)
+        .map(|i| {
+            let phase = 2.0 * std::f32::consts::PI * t as f32 / period;
+            let amp = 3.0 + 2.0 * i as f32;
+            let dir = if i % 2 == 0 { 1.0 } else { -1.0 };
+            [dir * amp * phase.sin(), 0.5 * amp * phase.cos()]
+        })
+        .collect()
+}
+
+fn hit_test_with_offsets(
+    scene: &S1SceneSpec,
+    origin: [f32; 2],
+    x: f32,
+    y: f32,
+    extra: &[[f32; 2]],
+) -> ShapeHit {
+    let px = x - origin[0];
+    let py = y - origin[1];
+    let inside_platform =
+        px.abs() <= scene.platform.half_size[0] && py.abs() <= scene.platform.half_size[1];
+    let mut unit_index = None;
+    for (i, u) in scene.units.iter().enumerate() {
+        let e = extra.get(i).copied().unwrap_or([0.0, 0.0]);
+        let dx = (x - (origin[0] + u.offset[0] + e[0])) / u.radii[0].max(0.5);
+        let dy = (y - (origin[1] + u.offset[1] + e[1])) / u.radii[1].max(0.5);
+        if dx * dx + dy * dy <= 1.0 {
+            unit_index = Some(i);
+        }
+    }
+    ShapeHit {
+        inside_platform,
+        unit_index,
+    }
+}
+
 fn hit_test(scene: &S1SceneSpec, origin: [f32; 2], x: f32, y: f32) -> ShapeHit {
     let px = x - origin[0];
     let py = y - origin[1];
-    let inside_platform = px.abs() <= scene.platform.half_size[0]
-        && py.abs() <= scene.platform.half_size[1];
+    let inside_platform =
+        px.abs() <= scene.platform.half_size[0] && py.abs() <= scene.platform.half_size[1];
     let mut unit_index = None;
     for (i, u) in scene.units.iter().enumerate() {
         let dx = (x - (origin[0] + u.offset[0])) / u.radii[0].max(0.5);
@@ -302,12 +353,13 @@ pub fn render_s1(cfg: &ScenarioS1Config) -> (Vec<FramePacket>, Vec<FrameGt>, S1S
 
     for f in 0..cfg.frames {
         let origin = origin_at(&scene, f);
+        let extra = s1_unit_offsets(cfg, f);
         let mut big = vec![0f32; w * ss * h * ss * 3];
         for by in 0..h * ss {
             for bx in 0..w * ss {
                 let x = (bx as f32 + 0.5) / ss as f32;
                 let y = (by as f32 + 0.5) / ss as f32;
-                let hit = hit_test(&scene, origin, x, y);
+                let hit = hit_test_with_offsets(&scene, origin, x, y, &extra);
                 let mut c = background_color(&scene.background, x, y, w as f32, h as f32);
                 if hit.inside_platform {
                     c = [
@@ -367,8 +419,9 @@ pub fn render_s1(cfg: &ScenarioS1Config) -> (Vec<FramePacket>, Vec<FrameGt>, S1S
         let mut objects = Vec::new();
         for (i, u) in scene.units.iter().enumerate() {
             let off = unit_offset_at(u, f);
-            let cx = origin[0] + off[0];
-            let cy = origin[1] + off[1];
+            let e = extra.get(i).copied().unwrap_or([0.0, 0.0]);
+            let cx = origin[0] + off[0] + e[0];
+            let cy = origin[1] + off[1] + e[1];
             let mut mask = vec![0u8; w * h];
             for y in 0..h {
                 for x in 0..w {
@@ -396,7 +449,9 @@ pub fn render_s1(cfg: &ScenarioS1Config) -> (Vec<FramePacket>, Vec<FrameGt>, S1S
             for x in 0..w {
                 let px = x as f32 + 0.5 - origin[0];
                 let py = y as f32 + 0.5 - origin[1];
-                if px.abs() <= scene.platform.half_size[0] && py.abs() <= scene.platform.half_size[1] {
+                if px.abs() <= scene.platform.half_size[0]
+                    && py.abs() <= scene.platform.half_size[1]
+                {
                     pmask[y * w + x] = 1;
                 }
             }
@@ -438,6 +493,11 @@ pub fn write_s1_dataset(dir: &Path, cfg: &ScenarioS1Config) -> Result<S1Manifest
     crate::logging::artifacts::write_json(&gt_path, &gts)?;
     let manifest = S1Manifest {
         scenario: "S1".to_string(),
+        condition: if cfg.differential_motion {
+            "differential".to_string()
+        } else {
+            "shared".to_string()
+        },
         seed: cfg.seed,
         width: cfg.width,
         height: cfg.height,
@@ -461,8 +521,8 @@ pub fn write_s1_dataset(dir: &Path, cfg: &ScenarioS1Config) -> Result<S1Manifest
 /// Load ground truth written by `write_s1_dataset`.
 pub fn load_gt(dir: &Path) -> Result<Vec<FrameGt>> {
     let path = dir.join("ground_truth").join("gt.json");
-    let text = std::fs::read_to_string(&path)
-        .with_context(|| format!("reading {}", path.display()))?;
+    let text =
+        std::fs::read_to_string(&path).with_context(|| format!("reading {}", path.display()))?;
     Ok(serde_json::from_str(&text)?)
 }
 
@@ -690,10 +750,7 @@ fn render_multi_bodies(
     let mut blobs = Vec::new();
     for _ in 0..5 {
         blobs.push(Blob {
-            center: [
-                rng.range_f32(0.0, w as f32),
-                rng.range_f32(0.0, h as f32),
-            ],
+            center: [rng.range_f32(0.0, w as f32), rng.range_f32(0.0, h as f32)],
             radius: rng.range_f32(10.0, 28.0),
             color: hsl_to_rgb(rng.range_f32(0.0, 360.0), 0.3, rng.range_f32(0.15, 0.35)),
             alpha: rng.range_f32(0.15, 0.35),
@@ -732,8 +789,7 @@ fn render_multi_bodies(
                         let id = b.id as f32;
                         let freq = 0.9 + 0.35 * id;
                         let phase = 1.7 * id;
-                        let tex = 0.5
-                            + 0.5 * ((x * freq + phase).sin() * (y * (freq * 0.8)).cos());
+                        let tex = 0.5 + 0.5 * ((x * freq + phase).sin() * (y * (freq * 0.8)).cos());
                         let gain = 0.72 + 0.45 * tex;
                         c = [
                             (b.color[0] as f32 / 255.0 * gain).clamp(0.0, 1.0),
@@ -841,7 +897,6 @@ fn render_multi_bodies(
     (frames, gts)
 }
 
-
 /// Bodies of scenario S5 at frame `t`: one deformable unit whose two axes change
 /// with different phases, so its shape is not constant but its centre motion is.
 pub fn s5_bodies(cfg: &ScenarioMultiConfig, t: u32) -> Vec<MultiBody> {
@@ -898,7 +953,6 @@ pub fn s6_bodies(cfg: &ScenarioMultiConfig, t: u32) -> Vec<MultiBody> {
     ]
 }
 
-
 /// Bodies of scenario S4 at frame `t`: one unit travelling left to right behind a
 /// static occluder, which is drawn last so it hides the unit while they overlap.
 /// The ground-truth masks are visibility-correct, so the unit's mask shrinks to
@@ -910,12 +964,24 @@ pub fn s4_bodies(cfg: &ScenarioMultiConfig, t: u32) -> Vec<MultiBody> {
     let phase = (t as f32 + 1.0) / (cfg.frames.max(1) as f32 + 1.0);
     let cx = 4.0 + cfg.body_radius_px[0] + span * phase;
     let r = [cfg.body_radius_px[0] * 0.8, cfg.body_radius_px[1] * 0.8];
+    // Differential condition: the unit gets vertical motion of its own, so its
+    // trajectory differs from the static occluder and from the background. Without
+    // this the differential run rendered the same frames as the shared run.
+    let own = if cfg.differential_motion {
+        let phase2 = 2.0 * std::f32::consts::PI * t as f32 / cfg.frames.max(2) as f32;
+        [0.0, 6.0 * phase2.sin()]
+    } else {
+        [0.0, 0.0]
+    };
     vec![
         MultiBody {
             id: 1,
             kind: "unit".to_string(),
             color: [70, 160, 220],
-            center: [cx, h * 0.5 + cfg.translation_px_per_frame[1] * t as f32],
+            center: [
+                cx,
+                h * 0.5 + cfg.translation_px_per_frame[1] * t as f32 + own[1],
+            ],
             radii: r,
         },
         MultiBody {
@@ -923,7 +989,10 @@ pub fn s4_bodies(cfg: &ScenarioMultiConfig, t: u32) -> Vec<MultiBody> {
             kind: "occluder".to_string(),
             color: [200, 200, 190],
             center: [w * 0.5, h * 0.5],
-            radii: [8.0, h * 0.4],
+            // Wide enough that the unit is fully hidden for several frames: with a
+            // 2 px/frame traverse and an 8 px bar the object was never invisible for
+            // a whole frame, so the scenario did not test occlusion at all.
+            radii: [16.0, h * 0.42],
         },
     ]
 }
@@ -975,6 +1044,11 @@ pub fn write_multi_dataset(
     crate::logging::artifacts::write_json(&gt_path, &gts)?;
     let manifest = S1Manifest {
         scenario: scenario.to_uppercase(),
+        condition: if cfg.differential_motion {
+            "differential".to_string()
+        } else {
+            "shared".to_string()
+        },
         seed: cfg.seed,
         width: cfg.width,
         height: cfg.height,
@@ -1049,7 +1123,10 @@ mod multi_tests {
             f1[1].center[1] - f0[1].center[1],
         ];
         assert!((torso_move[0] - 1.0).abs() < 1e-4);
-        assert!((limb_move[1] - torso_move[1]).abs() > 0.2, "limb must move differently");
+        assert!(
+            (limb_move[1] - torso_move[1]).abs() > 0.2,
+            "limb must move differently"
+        );
         // The limbs stay attached: the gap to the torso centre stays bounded.
         for f in gts.iter() {
             let d = ((f.objects[1].center[0] - f.objects[0].center[0]).powi(2)
@@ -1064,8 +1141,7 @@ mod multi_tests {
         let (_, gts) = render_s3(&cfg());
         let f0 = &gts[0].objects;
         assert_eq!(f0.len(), 2);
-        let gap = (f0[1].center[0] - f0[0].center[0]).abs()
-            - (f0[0].radii[0] + f0[1].radii[0]);
+        let gap = (f0[1].center[0] - f0[0].center[0]).abs() - (f0[0].radii[0] + f0[1].radii[0]);
         assert!(gap.abs() < 0.6, "units must touch: gap {gap}");
         let f1 = &gts[1].objects;
         for i in 0..2 {
@@ -1079,5 +1155,164 @@ mod multi_tests {
         let (b, gb) = render_s2(&cfg());
         assert_eq!(a[0].image.pixels.as_ref(), b[0].image.pixels.as_ref());
         assert_eq!(ga[0].objects[0].mask_rle, gb[0].objects[0].mask_rle);
+    }
+}
+// ---------------------------------------------------------------------------
+// Explicit scenario identity
+// ---------------------------------------------------------------------------
+
+/// The six mandatory scenario families, as a closed type.
+///
+/// Every dispatch path goes through this type, so a scenario cannot silently be
+/// rendered with another scenario's parameters or checked by another scenario's
+/// logic. There is no generic fallback: an unknown identifier is an error.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Scenario {
+    S1,
+    S2,
+    S3,
+    S4,
+    S5,
+    S6,
+}
+
+impl Scenario {
+    pub fn all() -> [Scenario; 6] {
+        [
+            Scenario::S1,
+            Scenario::S2,
+            Scenario::S3,
+            Scenario::S4,
+            Scenario::S5,
+            Scenario::S6,
+        ]
+    }
+
+    pub fn id(&self) -> &'static str {
+        match self {
+            Scenario::S1 => "s1",
+            Scenario::S2 => "s2",
+            Scenario::S3 => "s3",
+            Scenario::S4 => "s4",
+            Scenario::S5 => "s5",
+            Scenario::S6 => "s6",
+        }
+    }
+
+    pub fn parse(text: &str) -> Option<Scenario> {
+        Scenario::all()
+            .into_iter()
+            .find(|s| s.id().eq_ignore_ascii_case(text))
+    }
+
+    /// What physical structure this scenario is built to test.
+    pub fn expected_structure(&self) -> &'static str {
+        match self {
+            Scenario::S1 => "two separate units moving together: must not merge",
+            Scenario::S2 => "one articulated unit with differently moving parts: must not fragment",
+            Scenario::S3 => "two distinct units in contact: must not weld",
+            Scenario::S4 => "one unit occluded and reappearing: identity must be recovered",
+            Scenario::S5 => "one deformable unit: must not split into independent entities",
+            Scenario::S6 => "several units under one external cause: must not become one object",
+        }
+    }
+
+    /// The multi-body configuration this scenario uses. S1 has its own renderer
+    /// and no multi-body configuration.
+    pub fn multi_config<'a>(
+        &self,
+        cfg: &'a crate::config::Config,
+    ) -> Option<&'a ScenarioMultiConfig> {
+        match self {
+            Scenario::S1 => None,
+            Scenario::S2 => Some(&cfg.scenario_s2),
+            Scenario::S3 => Some(&cfg.scenario_s3),
+            Scenario::S4 => Some(&cfg.scenario_s4),
+            Scenario::S5 => Some(&cfg.scenario_s5),
+            Scenario::S6 => Some(&cfg.scenario_s6),
+        }
+    }
+
+    /// Render this scenario. S1 uses the unit renderer; the rest use the
+    /// multi-body renderer with their own configuration.
+    pub fn render(&self, cfg: &crate::config::Config) -> Result<(Vec<FramePacket>, Vec<FrameGt>)> {
+        match self {
+            Scenario::S1 => {
+                let (frames, gt, _scene) = render_s1(&cfg.scenario_s1);
+                Ok((frames, gt))
+            }
+            Scenario::S2 => Ok(render_s2(&cfg.scenario_s2)),
+            Scenario::S3 => Ok(render_s3(&cfg.scenario_s3)),
+            Scenario::S4 => Ok(render_s4(&cfg.scenario_s4)),
+            Scenario::S5 => Ok(render_s5(&cfg.scenario_s5)),
+            Scenario::S6 => Ok(render_s6(&cfg.scenario_s6)),
+        }
+    }
+}
+
+#[cfg(test)]
+mod dispatch_tests {
+    use super::*;
+
+    fn cfg() -> crate::config::Config {
+        crate::config::Config::load(std::path::Path::new("configs/default.toml"))
+            .expect("default config loads")
+    }
+
+    #[test]
+    fn every_scenario_identifier_round_trips() {
+        for s in Scenario::all() {
+            assert_eq!(Scenario::parse(s.id()), Some(s));
+            assert_eq!(Scenario::parse(&s.id().to_uppercase()), Some(s));
+        }
+        assert_eq!(Scenario::parse("s7"), None);
+        assert_eq!(Scenario::parse(""), None);
+        assert_eq!(Scenario::all().len(), 6);
+    }
+
+    #[test]
+    fn every_scenario_renders_its_own_scene() {
+        let cfg = cfg();
+        let mut seeds = Vec::new();
+        for s in Scenario::all() {
+            let (frames, gt) = s.render(&cfg).expect("scenario renders");
+            assert!(!frames.is_empty(), "{} rendered no frames", s.id());
+            assert_eq!(gt.len(), frames.len(), "{} ground truth length", s.id());
+            if s != Scenario::S1 {
+                let multi = s
+                    .multi_config(&cfg)
+                    .unwrap_or_else(|| panic!("{} has no multi config", s.id()));
+                seeds.push((s.id(), multi.seed));
+            }
+        }
+        // No two scenarios may share a generator configuration: S5 and S6 used to
+        // fall through to S2's parameters.
+        for i in 0..seeds.len() {
+            for j in (i + 1)..seeds.len() {
+                assert_ne!(
+                    seeds[i].1, seeds[j].1,
+                    "{} and {} share seed {}",
+                    seeds[i].0, seeds[j].0, seeds[i].1
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn scenarios_differ_in_their_ground_truth_structure() {
+        let cfg = cfg();
+        let counts: Vec<usize> = Scenario::all()
+            .iter()
+            .map(|s| {
+                let (_frames, gt) = s.render(&cfg).expect("renders");
+                gt.first().map(|g| g.objects.len()).unwrap_or(0)
+            })
+            .collect();
+        // S2 has torso plus two limbs, S3 two units, S4 unit plus occluder,
+        // S5 one unit, S6 three units. They must not all be the same shape.
+        assert!(
+            counts.iter().any(|c| *c != counts[0]),
+            "all scenarios rendered the same object count: {counts:?}"
+        );
     }
 }

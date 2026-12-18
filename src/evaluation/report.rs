@@ -13,7 +13,9 @@ pub struct SeedResult {
 pub fn render_markdown(results: &[SeedResult], machine: &crate::logging::MachineInfo) -> String {
     let mut out = String::new();
     out.push_str("# Issue 1 — S1 diagnostic benchmark\n\n");
-    out.push_str("Diagnostics only. No pass/fail thresholds are registered for this milestone.\n\n");
+    out.push_str(
+        "Diagnostics only. No pass/fail thresholds are registered for this milestone.\n\n",
+    );
     out.push_str(&format!(
         "Machine: {} / {} / {} logical cores / {} MB RAM / {}\n\n",
         machine.cpu_model, machine.os, machine.logical_cores, machine.mem_total_mb, machine.rustc

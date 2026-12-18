@@ -45,6 +45,7 @@
 //! * No linear-time claim is made: the SVD is full, per iteration, and its cost
 //!   is measured in [`complexity`].
 
+pub mod absolute;
 pub mod baselines;
 pub mod bench;
 pub mod complexity;
@@ -75,5 +76,7 @@ pub use objective::{
     project_elementwise_duals, project_group_duals, singular_value_threshold, step_sizes,
     temporal_difference, temporal_difference_adjoint, verify_step_condition,
 };
-pub use pdhg::{separate_common_factors, solve_common_factors_pdhg, solve_with_penalty, DualPenalty};
+pub use pdhg::{
+    separate_common_factors, solve_common_factors_pdhg, solve_with_penalty, DualPenalty,
+};
 pub use synthetic::{generate, standard_suite, Expectation, SyntheticCase, SyntheticSpec};

@@ -407,7 +407,11 @@ pub fn segment_slic(rgb: &RgbImageU8, cfg: &OversegmentationConfig) -> Segmentat
         labels,
         region_count: centers.len(),
     };
-    let tiny = enforce_connectivity(&mut seg, cfg.min_region_px as usize, cfg.connectivity_passes);
+    let tiny = enforce_connectivity(
+        &mut seg,
+        cfg.min_region_px as usize,
+        cfg.connectivity_passes,
+    );
     let (merged_by_cap, cap_hit) = apply_region_cap(&mut seg, &lab, cfg.cap_max_regions as usize);
     compact_labels(&mut seg);
     let centers = recompute_centers(&seg, &lab);
@@ -685,7 +689,12 @@ fn enforce_connectivity(seg: &mut Segmentation, min_px: usize, passes: u32) -> u
                     if seg.labels[i] as usize != c {
                         continue;
                     }
-                    for (nx, ny) in [(x + 1, y), (x.wrapping_sub(1), y), (x, y + 1), (x, y.wrapping_sub(1))] {
+                    for (nx, ny) in [
+                        (x + 1, y),
+                        (x.wrapping_sub(1), y),
+                        (x, y + 1),
+                        (x, y.wrapping_sub(1)),
+                    ] {
                         if nx >= w || ny >= h {
                             continue;
                         }
@@ -757,7 +766,12 @@ fn apply_region_cap(seg: &mut Segmentation, lab: &[[f64; 3]], cap: usize) -> (us
                 }
                 let w = seg.width;
                 let h = seg.height;
-                for (nx, ny) in [(x + 1, y), (x.wrapping_sub(1), y), (x, y + 1), (x, y.wrapping_sub(1))] {
+                for (nx, ny) in [
+                    (x + 1, y),
+                    (x.wrapping_sub(1), y),
+                    (x, y + 1),
+                    (x, y.wrapping_sub(1)),
+                ] {
                     if nx >= w || ny >= h {
                         continue;
                     }
@@ -775,7 +789,11 @@ fn apply_region_cap(seg: &mut Segmentation, lab: &[[f64; 3]], cap: usize) -> (us
                 }
             }
         }
-        neighbours.sort_by(|a, b| a.1.partial_cmp(&b.1).unwrap_or(std::cmp::Ordering::Equal).then(a.0.cmp(&b.0)));
+        neighbours.sort_by(|a, b| {
+            a.1.partial_cmp(&b.1)
+                .unwrap_or(std::cmp::Ordering::Equal)
+                .then(a.0.cmp(&b.0))
+        });
         let target = match neighbours.first() {
             Some((t, _)) => *t as u32,
             None => break,

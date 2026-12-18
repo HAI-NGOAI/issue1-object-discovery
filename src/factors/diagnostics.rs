@@ -145,7 +145,11 @@ fn frobenius(m: &Matrix) -> f64 {
 /// Support mask of the innovation matrix: entries above
 /// `support_tolerance * max|.|`, plus the whole row of any group whose
 /// innovation is non-zero. Returned as a boolean grid.
-fn innovation_support(innovation: &Matrix, groups: &SpatialGroups, support_tolerance: f64) -> Vec<Vec<bool>> {
+fn innovation_support(
+    innovation: &Matrix,
+    groups: &SpatialGroups,
+    support_tolerance: f64,
+) -> Vec<Vec<bool>> {
     let (m, k) = innovation.shape();
     let vmax = innovation.iter().fold(0.0f64, |acc, v| acc.max(v.abs()));
     let mut support = vec![vec![false; k]; m];
@@ -617,7 +621,15 @@ pub fn diagnose_factor_identifiability(
             && distance > cfg.alternative_subspace_difference
         {
             let label = format!("alternative_scale_{scale:.2}");
-            let mut explanation = explanation_from(&label, e, alt.l.clone(), alt.f.clone(), groups, cfg, &primary_basis);
+            let mut explanation = explanation_from(
+                &label,
+                e,
+                alt.l.clone(),
+                alt.f.clone(),
+                groups,
+                cfg,
+                &primary_basis,
+            );
             explanation.lambda_star = alt_cfg.lambda_star;
             explanation.lambda_g = alt_cfg.lambda_g;
             explanations.push(explanation);
@@ -781,7 +793,11 @@ mod tests {
 
     #[test]
     fn tangent_basis_is_orthonormal_and_has_the_expected_dimension() {
-        let l = Matrix::from_row_slice(4, 3, &[1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]);
+        let l = Matrix::from_row_slice(
+            4,
+            3,
+            &[1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+        );
         let basis = low_rank_tangent_basis(&l, 1e-9);
         let r = 2usize;
         let (m, t) = (4usize, 3usize);

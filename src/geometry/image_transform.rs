@@ -107,8 +107,8 @@ impl Affine2D {
     /// Shear magnitude of the linear part, relative to the isotropic scale.
     pub fn shear(&self) -> f64 {
         let s = self.scale().max(1e-12);
-        let anisotropy = (self.a * self.a + self.c * self.c).sqrt()
-            - (self.b * self.b + self.d * self.d).sqrt();
+        let anisotropy =
+            (self.a * self.a + self.c * self.c).sqrt() - (self.b * self.b + self.d * self.d).sqrt();
         anisotropy.abs() / s
     }
 }
@@ -128,11 +128,7 @@ impl Homography2D {
 
     pub fn from_row_major(v: [f64; 9]) -> Self {
         Self {
-            h: [
-                [v[0], v[1], v[2]],
-                [v[3], v[4], v[5]],
-                [v[6], v[7], v[8]],
-            ],
+            h: [[v[0], v[1], v[2]], [v[3], v[4], v[5]], [v[6], v[7], v[8]]],
         }
     }
 
@@ -267,7 +263,8 @@ mod tests {
 
     #[test]
     fn homography_apply_and_invert() {
-        let h = Homography2D::from_row_major([1.1, 0.02, 3.0, -0.03, 0.95, -2.0, 0.0005, 0.0002, 1.0]);
+        let h =
+            Homography2D::from_row_major([1.1, 0.02, 3.0, -0.03, 0.95, -2.0, 0.0005, 0.0002, 1.0]);
         let (x, y) = h.apply(20.0, 15.0).unwrap();
         let inv = h.invert().unwrap();
         let (rx, ry) = inv.apply(x, y).unwrap();

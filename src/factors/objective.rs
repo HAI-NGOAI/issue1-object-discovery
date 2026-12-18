@@ -98,20 +98,47 @@ pub fn singular_value_threshold_with_cost(
     let seconds = start.elapsed().as_secs_f64();
     let u = match svd.u {
         Some(u) => u,
-        None => return (x.clone(), SvdCost { calls: 1, seconds, ..Default::default() }),
+        None => {
+            return (
+                x.clone(),
+                SvdCost {
+                    calls: 1,
+                    seconds,
+                    ..Default::default()
+                },
+            )
+        }
     };
     let v_t = match svd.v_t {
         Some(v) => v,
-        None => return (x.clone(), SvdCost { calls: 1, seconds, ..Default::default() }),
+        None => {
+            return (
+                x.clone(),
+                SvdCost {
+                    calls: 1,
+                    seconds,
+                    ..Default::default()
+                },
+            )
+        }
     };
     let s = svd.singular_values;
     let sigma_max = s.iter().cloned().fold(0.0f64, f64::max);
     if threshold <= 0.0 {
         let nuclear: f64 = s.iter().sum();
-        let rank = s.iter().filter(|v| **v > rank_tolerance * sigma_max).count();
+        let rank = s
+            .iter()
+            .filter(|v| **v > rank_tolerance * sigma_max)
+            .count();
         return (
             x.clone(),
-            SvdCost { calls: 1, seconds, nuclear_norm: nuclear, rank, sigma_max },
+            SvdCost {
+                calls: 1,
+                seconds,
+                nuclear_norm: nuclear,
+                rank,
+                sigma_max,
+            },
         );
     }
     let mut shrunk = DVector::zeros(s.len());
@@ -128,7 +155,13 @@ pub fn singular_value_threshold_with_cost(
     let out = u * DMatrix::from_diagonal(&shrunk) * v_t;
     (
         out,
-        SvdCost { calls: 1, seconds, nuclear_norm: nuclear, rank, sigma_max },
+        SvdCost {
+            calls: 1,
+            seconds,
+            nuclear_norm: nuclear,
+            rank,
+            sigma_max,
+        },
     )
 }
 
@@ -384,7 +417,11 @@ mod tests {
     fn svt_shrinks_singular_values_and_reports_the_nuclear_norm() {
         let x = mat(3, 3, &[3.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.2]);
         let (out, cost) = singular_value_threshold_with_cost(&x, 0.5, 1e-9);
-        assert!((cost.nuclear_norm - 3.0).abs() < 1e-9, "{}", cost.nuclear_norm);
+        assert!(
+            (cost.nuclear_norm - 3.0).abs() < 1e-9,
+            "{}",
+            cost.nuclear_norm
+        );
         assert!((out[(0, 0)] - 2.5).abs() < 1e-9);
         assert!((out[(1, 1)] - 0.5).abs() < 1e-9);
         assert!(out[(2, 2)].abs() < 1e-12);
@@ -415,7 +452,13 @@ mod tests {
         let mut rng = Rng::new(7);
         let (m, t) = (4usize, 5usize);
         let e = Matrix::from_fn(m, t, |_, _| rng.range_f64(-1.0, 1.0));
-        let w = Matrix::from_fn(m, t, |_, _| if rng.next_f64() < 0.2 { 0.0 } else { rng.range_f64(0.4, 1.0) });
+        let w = Matrix::from_fn(m, t, |_, _| {
+            if rng.next_f64() < 0.2 {
+                0.0
+            } else {
+                rng.range_f64(0.4, 1.0)
+            }
+        });
         let l = Matrix::from_fn(m, t, |_, _| rng.range_f64(-0.5, 0.5));
         let f = Matrix::from_fn(m, t, |_, _| rng.range_f64(-0.5, 0.5));
         let cfg = FactorConfig::default();

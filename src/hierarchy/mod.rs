@@ -214,12 +214,8 @@ pub fn score_hierarchy(
 ) -> HierarchyScore {
     let code = encode_hierarchy(h, cfg);
     let labels = h.labels();
-    let label_of = |u: u32| -> Option<u32> {
-        h.units
-            .iter()
-            .position(|x| *x == u)
-            .map(|i| labels[i])
-    };
+    let label_of =
+        |u: u32| -> Option<u32> { h.units.iter().position(|x| *x == u).map(|i| labels[i]) };
     let mut data_loss = 0.0;
     for p in pairs {
         let same = matches!((label_of(p.a), label_of(p.b)), (Some(x), Some(y)) if x == y);
@@ -256,9 +252,8 @@ pub fn generate_search_moves(
 ) -> Vec<SearchMove> {
     let mut moves = Vec::new();
     let labels = h.labels();
-    let label_of = |u: u32| -> Option<u32> {
-        h.units.iter().position(|x| *x == u).map(|i| labels[i])
-    };
+    let label_of =
+        |u: u32| -> Option<u32> { h.units.iter().position(|x| *x == u).map(|i| labels[i]) };
     for p in pairs {
         let same = matches!((label_of(p.a), label_of(p.b)), (Some(x), Some(y)) if x == y);
         if !same {
@@ -366,7 +361,11 @@ pub fn beam_greedy_search(
                 // instead of re-scoring the whole hypothesis per candidate.
                 let labels = current.labels();
                 let label_of = |u: u32| -> Option<u32> {
-                    current.units.iter().position(|x| *x == u).map(|i| labels[i])
+                    current
+                        .units
+                        .iter()
+                        .position(|x| *x == u)
+                        .map(|i| labels[i])
                 };
                 let mut best: Option<(u32, u32, RelationKind, f64)> = None;
                 for p in pairs {
@@ -416,10 +415,7 @@ pub fn beam_greedy_search(
                 }
                 match best {
                     Some((a, b, kind, delta)) if delta < -1e-12 => {
-                        current = apply_move(
-                            &current,
-                            &SearchMove::Merge { a, b, kind },
-                        );
+                        current = apply_move(&current, &SearchMove::Merge { a, b, kind });
                         let after = score_hierarchy(&current, pairs, cfg);
                         if trace {
                             eprintln!(
@@ -449,12 +445,18 @@ pub fn beam_greedy_search(
                 "[beam] iter={} best={:?} incumbents={:?}",
                 iterations,
                 candidates.first().map(|c| (c.1.total, c.0.merges.len())),
-                beam.iter().map(|b| (b.1.total, b.0.merges.len())).collect::<Vec<_>>()
+                beam.iter()
+                    .map(|b| (b.1.total, b.0.merges.len()))
+                    .collect::<Vec<_>>()
             );
         }
         let improved = candidates
             .first()
-            .map(|c| beam.first().map(|b| c.1.total < b.1.total - 1e-12).unwrap_or(true))
+            .map(|c| {
+                beam.first()
+                    .map(|b| c.1.total < b.1.total - 1e-12)
+                    .unwrap_or(true)
+            })
             .unwrap_or(false);
         beam = candidates;
         if !improved {
@@ -586,7 +588,12 @@ mod tests {
         }
     }
 
-    fn comparison(a: u32, b: u32, scores: &[(RelationKind, f64)], in_play: Vec<RelationKind>) -> PairComparison {
+    fn comparison(
+        a: u32,
+        b: u32,
+        scores: &[(RelationKind, f64)],
+        in_play: Vec<RelationKind>,
+    ) -> PairComparison {
         let mut ranked: Vec<PredictiveScore> = scores
             .iter()
             .map(|(k, s)| PredictiveScore {
@@ -598,7 +605,11 @@ mod tests {
                 loss_kind: "normalised_predictive_error".to_string(),
             })
             .collect();
-        ranked.sort_by(|x, y| x.score.partial_cmp(&y.score).unwrap_or(std::cmp::Ordering::Equal));
+        ranked.sort_by(|x, y| {
+            x.score
+                .partial_cmp(&y.score)
+                .unwrap_or(std::cmp::Ordering::Equal)
+        });
         PairComparison {
             a,
             b,

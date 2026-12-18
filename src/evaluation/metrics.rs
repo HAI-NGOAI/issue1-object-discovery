@@ -45,7 +45,10 @@ pub struct S1Report {
     pub notes: Vec<String>,
 }
 
-fn overlap_table(seg: &crate::vision::oversegmentation::Segmentation, masks: &[Vec<u8>]) -> Vec<Vec<usize>> {
+fn overlap_table(
+    seg: &crate::vision::oversegmentation::Segmentation,
+    masks: &[Vec<u8>],
+) -> Vec<Vec<usize>> {
     let k = seg.region_count;
     let mut table = vec![vec![0usize; k]; masks.len()];
     for (mi, mask) in masks.iter().enumerate() {
@@ -96,7 +99,11 @@ pub fn score_s1(views: &[FrameView], gts: &[FrameGt], width: usize, height: usiz
                     continue;
                 }
                 let union = obj.area + areas[r] - inter.min(obj.area + areas[r]);
-                let iou = if union > 0 { inter as f32 / union as f32 } else { 0.0 };
+                let iou = if union > 0 {
+                    inter as f32 / union as f32
+                } else {
+                    0.0
+                };
                 let frac = inter as f32 / obj.area.max(1) as f32;
                 if frac > 0.2 {
                     covering += 1;
@@ -127,7 +134,11 @@ pub fn score_s1(views: &[FrameView], gts: &[FrameGt], width: usize, height: usiz
                 continue;
             }
             let union = gt.platform.area + areas[r] - inter.min(gt.platform.area + areas[r]);
-            let iou = if union > 0 { inter as f32 / union as f32 } else { 0.0 };
+            let iou = if union > 0 {
+                inter as f32 / union as f32
+            } else {
+                0.0
+            };
             if iou > pbest {
                 pbest = iou;
             }
@@ -165,10 +176,7 @@ pub fn score_s1(views: &[FrameView], gts: &[FrameGt], width: usize, height: usiz
         }
         for (track_id, region, _state) in &view.tracks {
             let obj = region_to_obj.get(region).copied();
-            track_history
-                .entry(*track_id)
-                .or_default()
-                .push((obj, 1.0));
+            track_history.entry(*track_id).or_default().push((obj, 1.0));
         }
 
         region_counts.push(view.segmentation.region_count);

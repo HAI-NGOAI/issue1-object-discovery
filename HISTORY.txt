@@ -1388,3 +1388,236 @@ measured there (max 10.08 uncertainty units), but it does not yet drive the merg
 decision. That is the open item, and the specific next step is to fix the component
 bookkeeping first, in isolation, with a test that asserts unit_count == tracks -
 merges for a synthetic case, before wiring the new data term again.
+
+--- S4 identity investigation, time-boxed (2026-12-18) ---
+Track carrying the object (109 in one run, 152 in another, ids shift with each change) is
+assigned a region in EVERY window, including the three windows where the ground-truth
+object is invisible. So it never goes dormant and re-association is never reached. The
+defect is identity drift, not re-association.
+Measurements at window 13 of S4, compared with the track's own object at window 10:
+  true object region 74: rgb (0.261,0.565,0.761), area 39, centroid x 96.8, residual (0,0)
+  drift region 88:       rgb (0.726,0.726,0.690), area 62, centroid x 68.8, residual (-0.014,0.007)
+  appearance distance object->true-object 0.006, object->drift-patch 0.284 (of a 0..1 scale)
+Gates tried and measured:
+  appearance_gate 0.5, continuously observed tracks only: every benchmark number identical
+    to the digit (inert, since 0.284 < 0.5), and it broke merge_is_recorded_and_does_not_delete_history.
+  appearance_gate 0.15: S1 0.680->0.564, S2 0.620->0.635, S3 0.311->0.349, S4 0.881->0.807,
+    S5 0.516->0.526, S6 0.317->0.276, S4 identity still 0/1. Reverted: it costs aggregate F1 and
+    does not fix identity.
+Conclusion: in this scene the reappearing object and the patch the track drifts onto are
+close in mean colour and both have ~zero camera-compensated residual, so neither appearance
+nor residual separates them. The only separating evidence is the centroid trajectory, and a
+position gate loose enough for the object's own speed (~11 px/frame here) also admits the
+drift patch. A hard gate cannot resolve this; the continuation decision has to keep both
+candidates as competing hypotheses and let a later stage decide with more evidence.
+
+--- Discovery objective rebuild (2026-12-18) ---
+Old objective: mean within-group residual disagreement weighted by change agreement, plus a
+per-group penalty. Degenerate: the mean has a denominator that grows with group size, so the
+one-group partition scored best on every scenario (S1 0.088 for one group vs 0.129 for three)
+and selection abstained everywhere with margin 0.0000.
+New objective: correlation-clustering form. support(pair) = change_agreement * exp(-motion_px /
+motion_tolerance); every within-group pair contributes support - 0.5; score is the negative sum,
+so lower is better, and there is no denominator to dilute. 0.5 is the indifference point of the
+evidence, not a tuned value. group_penalty only breaks exact ties.
+Measured after (selected hypothesis per scenario, pair F1, groups):
+  S1 change_led  0.550 (19)   S2 strict 0.424 (4)   S3 strict 0.633 (2)
+  S4 strict      0.785 (4)    S5 change_led 1.000 (4)  S6 strict 0.467 (3)
+Compare merge-everything: 0.680, 0.596, 0.649, 0.792, 1.000, 0.553.
+The objective now discriminates (margins 5.1 to 68.5 instead of 0.0000) but its preference is
+not aligned with object identity on 4 of 6 scenarios: it selects a partition that scores below
+merge-everything on F1. In these scenes the change series is nearly constant across all tracks
+because the bodies share one global translation, so change agreement carries almost no
+discriminating information, and the objective is effectively ranking by motion closeness alone.
+Abstention still works (unit test forces a tie and the stage abstains), but no real scenario
+produced a genuine tie after the fix.
+
+--- Boundary channel added to discovery, and R6 absolute-response model (2026-12-18) ---
+Discovery gained a sixth pairwise channel: boundary-normal residual discontinuity from
+motion::residual_flow::boundary_residuals, mapped region pair -> track pair on the last
+window, significance = |across_normal| / uncertainty_px, supporting when <= 2.0 uncertainty
+units. A new hypothesis "boundary_led" (boundary + change + motion, min 2 channels) joins the
+existing four. Both conditions measured.
+Differential condition, pair F1 (selected / boundary_led / merge-everything):
+  S1 0.550 (19) / 0.680 (1) / 0.680   S2 0.523 (3) / 0.619 (1) / 0.596
+  S3 0.561 (6) / 0.561 (5) / 0.667    S4 0.785 (4) / 0.797 (4) / 0.792
+  S5 0.952 (2) / 0.952 (2) / 1.000    S6 0.577 (4) / 0.577 (1) / 0.563
+Shared condition, selected: 0.550 / 0.559 / 0.633 / 0.785 / 1.000 / 0.500.
+Reading: most apparent wins (S2 0.619, S3 0.673 for motion_only) come with ONE group, which is
+the merge-everything baseline wearing a different name, so they are not evidence of discovery.
+The only non-trivial partition that beats merge-everything is S6 differential at 4 groups,
+0.577 vs 0.563, a margin of one or two pair flips. The boundary channel therefore does not
+discriminate strongly enough in these scenes to make discovery win; it mostly pulls regions
+together.
+R6 groundwork: src/factors/absolute.rs implements the absolute multi-entity response model
+x_i = b_i + h_i*z(t-d_i) + u_i + e_i with per-entity gain and delay, a leave-one-out latent (an
+entity cannot define the factor that then explains it, which was the trivial-absorption
+failure in the first version), a minimum support of two distinct entities, and a
+Supported/Rejected/Unresolved/InsufficientSupport verdict. Five unit tests cover a genuine
+shared influence, independent events, a single changing entity, differing delays, and a tie.
+Not yet wired into the S6 check or the pipeline.
+Manifest defect fixed: S1Manifest now carries `condition`, so a differential artifact is
+self-describing instead of byte-identical to its shared twin.
+
+--- R6 wired: absolute-response model decides the S6 verdict (2026-12-18) ---
+check_s6_with_factor now rests on factors::absolute, not on the relation families. Entities are
+the discovery partition's groups (selected partition, or the strict hypothesis when discovery
+abstains); each entity's series is the mean ABSOLUTE camera-compensated residual of its member
+tracks per window. The relation-family findings are still reported, as notes rather than as the
+verdict, because they are the machinery that could not separate a shared cause from a shared
+translation. Two tests: the check passes only on Supported, and it fails when no model is
+computed.
+S6 both conditions: PASS. shared 2 entities supported, improvement 0.1723. differential 4
+entities, improvement 0.3075.
+Discriminative control, the same model on every scenario (entities / supported / improvement):
+  S1 shared      19 / 5 / -1.0964  Rejected
+  S2 shared       2 / 2 /  0.1900  Supported
+  S3 shared       2 / 2 /  0.5166  Supported
+  S4 shared       4 / 4 /  0.2317  Supported
+  S5 shared       4 / 4 / -0.0491  Unresolved
+  S6 shared       2 / 2 /  0.1723  Supported
+  S1 differential 19 / 5 / -1.0964  Rejected
+  S2 differential  3 / 3 / 0.1943  Supported
+  S3 differential  6 / 6 / -0.0949  Rejected
+  S4 differential  4 / 4 /  0.2317  Supported
+  S5 differential  2 / 1 / -0.0803  InsufficientSupport
+  S6 differential  4 / 4 /  0.3075  Supported
+Reading: the model is not trivially permissive (it rejects S1 in both conditions, rejects S3
+differential, is unresolved on S5 shared and insufficient on S5 differential). But it reports a
+supported shared factor on S2 and S3-shared as well, and those scenes have two separate bodies
+carried by one platform, i.e. a real shared translation rather than a shared external cause of
+the kind S6 is about. So S6's pass is real evidence that a shared component exists in the data,
+and is NOT yet evidence that the model separates a shared cause from shared platform motion.
+That distinction is the open problem for R7's identifiability validation.
+
+--- R6 identifiability validation: the absolute model fails it, so S6 is downgraded (2026-12-18) ---
+Mission 6.4 requires the solver to reject "several entities move independently but happen to look
+correlated" and "camera motion creates apparent shared movement", and to return unresolved when two
+explanations fit equally. Measured on the pipeline:
+  gain_spread and delay_spread are large EVERYWHERE, including where the verdict is Rejected:
+  S1 shared 19 entities, gain_spread 0.704, delay_spread 6, Rejected
+  S2 shared 2 entities, gain_spread 0.911, delay_spread 2, Supported
+  S3 shared 2 entities, gain_spread 0.997, delay_spread 6, Supported
+  S4 shared 4 entities, gain_spread 1.600, delay_spread 6, Supported
+  S6 shared 2 entities, gain_spread 0.944, delay_spread 6, Supported
+  S6 differential 4 entities, gain_spread 0.892, delay_spread 5, Supported
+A spread of 0.7-1.6 in gain and 2-6 windows in delay on a scene where the model is Rejected means the
+free per-entity delays (7 values) are fitting noise, not measuring a response lag. Consequences:
+  1. The gain/delay spread cannot separate a shared cause from common-mode carriage, because it is
+     noise-dominated. The CommonMode verdict therefore never fires on real data.
+  2. The improvement figures are inflated by the same overfitting, so "Supported" on S2 and
+     S3-shared (two bodies carried by one platform, no external cause) is a false positive for the
+     question S6 asks.
+Decision: S6 does NOT pass. check_s6_with_factor now withholds the verdict behind
+ABSOLUTE_MODEL_VALIDATED = false, and says why in the failure message. Flipping that constant
+requires a validated discrimination: a delay search restricted by a complexity penalty that
+survives held-out windows, and controls that reject the correlated-but-independent and
+camera-motion cases.
+Unit tests still cover the model's intended behaviour on synthetic cases (genuine shared influence
+with entity-specific gains, common-mode carriage, one entity changing alone, differing delays), so
+the gap is specifically that the real-data fit does not match those synthetic cases.
+
+--- R6 delay regularisation with held-out windows (2026-12-18) ---
+Change: gain and delay are fitted on the FIRST half of the windows and scored on the SECOND half.
+The verdict now uses the held-out improvement, not the in-sample improvement. Parity splitting was
+tried first and abandoned: an odd delay maps events between parities, so the fit half contained
+none of them and every delayed shared response was invisible.
+Measured (entities / in-sample improvement / held-out improvement / gain_spread / delay_spread):
+  S1 shared  19 / -0.7706 / -1.1842 / 0.790 / 6  Rejected
+  S2 shared   2 /  0.6027 / -0.1434 / 0.927 / 1  Rejected
+  S3 shared   2 /  0.8800 /  0.5144 / 0.997 / 0  Supported
+  S4 shared   4 /  0.7023 /  0.0041 / 1.289 / 6  Unresolved
+  S5 shared   4 /  0.3412 / -0.1805 / 0.552 / 0  Rejected
+  S6 shared   2 /  0.5946 /  0.2155 / 0.944 / 6  Supported
+  S2 differential 3 / 0.5387 / -0.1225 / 0.721 / 6  Rejected
+  S3 differential 6 / 0.1320 / -0.1497 / 0.928 / 6  Rejected
+  S4 differential 4 / 0.7023 /  0.0041 / 1.289 / 6  Unresolved
+  S5 differential 2 / 0.2485 / -0.1401 / 0.992 / 3  Rejected
+  S6 differential 4 / 0.6113 / -0.1770 / 0.782 / 1  Rejected
+Reading: the held-out check fixed two false positives (S2 shared went Supported -> Rejected, and
+S2 differential), and it also rejects S6 differential, which is the case the model is supposed to
+find. S3 shared remains a false positive. So the model is now conservative rather than
+discriminative: it rejects most cases, including the true positive, and still supports a
+platform-carriage case. ABSOLUTE_MODEL_VALIDATED stays false and S6 stays failed.
+Next for this thread: the entity set matters as much as the model. Entities come from the
+discovery partition, which is itself unvalidated, so a factor fit on wrong entities cannot be
+identified no matter how the delay search is regularised. Fixing the entity set, not the delay
+search, is the next step if this thread is resumed.
+
+--- ARI and VI added alongside pair F1 (2026-12-18) ---
+Motivation: pair F1 over track pairs is dominated by background pairs, so merge-everything gets
+most pairs right for free and any object-separating partition looks weak. ARI is chance-corrected
+(a single group scores 0, not a high value) and VI measures disagreement directly.
+Both conditions measured. Shared condition, F1 / ARI:
+  S1 impl 0.680/0.000  selected 0.550/-0.104  single 0.680/0.000
+  S2 impl 0.620/0.349  selected 0.559/0.028   single 0.596/0.000
+  S3 impl 0.311/-0.030 selected 0.633/-0.010  single 0.649/0.000
+  S4 impl 0.881/0.684  selected 0.785/0.083   single 0.792/0.000
+  S5 impl 0.516/0.000  selected 1.000/0.000   single 1.000/0.000
+  S6 impl 0.317/-0.086 selected 0.500/0.000   single 0.553/0.000
+Differential condition, ARI: S2 change_led 0.141 is the only discovery hypothesis above chance;
+S4 impl 0.684, S6 impl 0.209; every discovery variant is 0 or negative on S1, S3, S5, S6.
+Reading: the parent's suspicion about pair F1 is confirmed. single_group scores ARI 0 everywhere
+by construction while scoring F1 0.55-1.00, so its F1 advantage is a majority-class artefact, not
+grouping skill. But the ranking does not flip in discovery's favour: on ARI the implemented
+relation grouping is the only method with clearly above-chance agreement on S4 (0.684) and S6
+(0.209), and discovery's selected partition is at or below chance on five of six scenarios, above
+chance only on S2 shared (0.028) and S2 differential change_led (0.141).
+Conclusion stands on firmer ground: discovery is not demonstrated, and the earlier "loses to
+merge-everything" is partly a metric artefact while "does not beat chance on most scenes" is not.
+
+--- 8.2 scene variations: benchmark defects found, ARI still at chance everywhere (2026-12-18) ---
+Defect 1: S1's differential condition rendered byte-identical ground truth to its shared condition. The
+per-unit differential motion was never applied by render_s1, and the benchmark's condition loop did not
+set cfg.scenario_s1.differential_motion at all. Fixed both: per-unit offsets are now rendered and the
+ground truth uses the same offsets, and the loop sets the S1 flag.
+Defect 2: S4's differential condition is STILL identical to its shared condition (render_s4 does not use
+differential_offset). Not fixed yet.
+After the S1 fix, ARI for every method, both conditions (impl / best discovery hypothesis / single group):
+  S1 shared 0.000 / 0.000 / 0.000     S1 differential -0.097 / 0.000 / 0.000
+  S2 shared 0.349 / 0.028 / 0.000     S2 differential -0.026 / 0.141 / 0.000
+  S3 shared -0.030 / 0.011 / 0.000    S3 differential -0.033 / 0.000 / 0.000
+  S4 shared 0.684 / 0.193 / 0.000     S4 differential 0.684 / 0.193 / 0.000 (identical data)
+  S5 shared 0.000 / 0.000 / 0.000     S5 differential 0.000 / 0.000 / 0.000
+  S6 shared -0.086 / 0.000 / 0.000    S6 differential 0.209 / 0.000 / 0.000
+Conclusion, stated as the parent asked: on S1, S3, S5 and S6 there is no variation in which any method
+beats chance, so those scenes are a broken benchmark rather than a close contest. Giving S1's units
+differential motion was not enough: the pipeline produces ~150 tracks for 2 objects, and the labelled
+items are a handful of object tracks, so a method that puts every track in one group scores ARI 0 and a
+method that fragments the object across groups scores negative. The missing ingredient is not more
+motion contrast in the scene; it is that no stage currently groups the fragments of one object together.
+
+--- 8.2/S4 differential fixed; boundary-graph merge (Felzenszwalb-Huttenlocher) added (2026-12-18) ---
+S4 differential is now real: the unit gets vertical motion of its own, verified by ground-truth hash. All
+earlier S4 differential numbers in this file were reruns of the shared condition and are invalid.
+New hypothesis: boundary_graph_merge. Nodes are region tracks, edges are shared boundaries weighted by
+boundary-normal residual discontinuity in uncertainty units, and an edge merges only when its strength is
+below the internal variation of both components plus k/|component| (FH form). k comes from config.
+Ablation over k, ARI (groups) for the graph merge, both conditions:
+  k=2.0: S1 0.086(18)/0.012(42)  S2 0.001(20)/0.010(23)  S3 0.051(28)/0.025(21)
+         S4 0.026(24)/0.050(25)  S5 0.000(10)/0.000(20)  S6 0.124(28)/0.038(28)
+  k=8.0: S1 0.018(9)/-0.033(23)  S2 0.060(9)/0.067(13)   S3 0.057(20)/0.018(14)
+         S4 0.167(17)/0.102(14)  S5 0.000(7)/0.000(13)   S6 0.174(15)/0.006(16)
+Reading: the mechanism runs and produces partitions, but it does not assemble fragments into objects. The
+scenes hold two objects and the graph merge returns 7 to 42 groups; ARI never exceeds 0.17, and the two
+k values trade S1/S3 against S4/S6, which is what a scale that is not the right discriminator looks like.
+The boundary statistic therefore does not function as a sufficient boundary strength at the region level,
+at least with boundaries measured only on the last window and only where the residual field sampled them.
+It is kept as one more competing hypothesis, unselected, and the numbers are recorded rather than tuned.
+
+--- Boundary evidence accumulated across windows (2026-12-18) ---
+Change: the graph merge now reads one edge per track pair, aggregated over every window as the MEDIAN
+significance of the windows that measured that pair, with the contributing-window count carried on the
+edge. This removes the coverage lottery: a fragment pair with no sampled boundary in the last frame but
+twenty elsewhere is now an edge.
+Ablation, ARI (groups) for boundary_graph_merge, shared / differential:
+  k=2.0  S1 -0.063(15)/-0.084(17)  S2 -0.075(9)/0.311(9)   S3 0.007(7)/0.002(9)
+         S4 0.064(5)/0.292(6)      S5 0.000(4)/0.000(6)    S6 0.118(13)/0.103(14)
+  k=8.0  S1 0.165(6)/-0.054(7)     S2 0.078(2)/0.032(3)    S3 0.044(4)/0.088(5)
+         S4 0.193(4)/0.345(4)      S5 0.000(3)/0.000(3)    S6 0.047(3)/-0.083(4)
+Reading: aggregation is what the mechanism needed. Group counts fall from 18-42 to 4-17 at k=2 and 2-7
+at k=8, i.e. close to the two bodies the scenes actually contain, and S1 reaches above-chance ARI for the
+first time in any formulation (0.165 at k=8). But the ceiling is 0.345 and the two k values trade scenes
+against each other, so the boundary statistic is a usable boundary strength, not a sufficient one.
+Config default stays k=2.0 (the conservative sensor-scale value); k=8 is recorded as an ablation and is a
+hyperparameter for the dev split, not a per-scene setting.

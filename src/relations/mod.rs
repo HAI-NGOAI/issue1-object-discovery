@@ -199,12 +199,16 @@ pub fn group_tracks(tracks: &[TrackSeries], cfg: &RelationsConfig) -> Vec<Motion
         g.mean_residual = [
             members
                 .iter()
-                .map(|m| m.samples.iter().map(|s| s.residual[0]).sum::<f32>() / m.samples.len() as f32)
+                .map(|m| {
+                    m.samples.iter().map(|s| s.residual[0]).sum::<f32>() / m.samples.len() as f32
+                })
                 .sum::<f32>()
                 / n.max(1.0),
             members
                 .iter()
-                .map(|m| m.samples.iter().map(|s| s.residual[1]).sum::<f32>() / m.samples.len() as f32)
+                .map(|m| {
+                    m.samples.iter().map(|s| s.residual[1]).sum::<f32>() / m.samples.len() as f32
+                })
                 .sum::<f32>()
                 / n.max(1.0),
         ];
@@ -666,8 +670,8 @@ pub fn score_relation_model(
             )
         }
     };
-    let penalty = cfg.structure_penalty_per_param * model.parameter_count as f64
-        / held.len().max(1) as f64;
+    let penalty =
+        cfg.structure_penalty_per_param * model.parameter_count as f64 / held.len().max(1) as f64;
     PredictiveScore {
         kind: model.kind,
         heldout_loss: loss,
@@ -692,14 +696,17 @@ pub fn compare_relation_models(
             .partial_cmp(&b.score)
             .unwrap_or(std::cmp::Ordering::Equal)
     });
-    let best = ranked.first().map(|s| s.kind).unwrap_or(RelationKind::UnknownDynamics);
+    let best = ranked
+        .first()
+        .map(|s| s.kind)
+        .unwrap_or(RelationKind::UnknownDynamics);
     let best_score = ranked.first().map(|s| s.score).unwrap_or(0.0);
     // A purely relative margin degenerates when the best held-out loss is zero,
     // which happens whenever a family fits the held-out data exactly. The floor
     // keeps the alternatives in play in that case instead of declaring a winner
     // on a tie-break.
-    let margin = (cfg.ambiguity_margin_relative * best_score.abs())
-        .max(cfg.ambiguity_margin_absolute);
+    let margin =
+        (cfg.ambiguity_margin_relative * best_score.abs()).max(cfg.ambiguity_margin_absolute);
     let in_play: Vec<RelationKind> = ranked
         .iter()
         .filter(|s| s.score <= best_score + margin)
@@ -830,9 +837,7 @@ pub fn check_s2(report: RelationReport, cfg: &RelationsConfig) -> RelationCheck 
             || p.best == RelationKind::ArticulatedConstraint
     });
     if !articulated_in_play {
-        failures.push(
-            "no pair kept the articulated-constraint family in play".to_string(),
-        );
+        failures.push("no pair kept the articulated-constraint family in play".to_string());
     }
     let _ = cfg;
     RelationCheck {
@@ -890,6 +895,10 @@ pub fn check_s3(report: RelationReport, cfg: &RelationsConfig) -> RelationCheck 
 /// identity across the occlusion, or claiming a unique identity where the
 /// evidence cannot distinguish a reappearance from a replacement.
 pub fn check_s4(windows: &[WindowSnapshot], report: RelationReport) -> RelationCheck {
+    check_s4_with_identity(windows, report, None)
+}
+
+fn check_s4_base(windows: &[WindowSnapshot], report: RelationReport) -> RelationCheck {
     let mut failures = Vec::new();
     let n = windows.len();
     if n < 6 {
@@ -937,47 +946,283 @@ pub fn check_s4(windows: &[WindowSnapshot], report: RelationReport) -> RelationC
                 survivors.len()
             )
         } else {
-            "identity was not preserved across the occlusion, or the occlusion was not detected".to_string()
+            "identity was not preserved across the occlusion, or the occlusion was not detected"
+                .to_string()
         },
         failures,
         report,
     }
 }
 
-/// S6: a shared external disturbance affects disjoint regions. Turning the
-/// synchronised change into a single object or a direct coupling, without keeping
-/// a common-factor explanation, is the failure.
-pub fn check_s6(report: RelationReport, hierarchy: &crate::hierarchy::HierarchyReport) -> RelationCheck {
+/// S5: one deformable unit. Splitting it into independent entities is the failure;
+/// so is forcing it into a rigid body.
+pub fn check_s5(report: RelationReport, cfg: &RelationsConfig) -> RelationCheck {
     let mut failures = Vec::new();
     if report.pairs.is_empty() {
         failures.push("no group pair was long enough to compare".to_string());
     }
     for p in &report.pairs {
-        if !p.in_play.contains(&RelationKind::CommonFactor) {
+        if single_winner_is(p, RelationKind::IndependentDynamics) {
             failures.push(format!(
-                "groups {} and {} were explained without keeping a common external factor in play",
+                "groups {} and {} were explained as independent dynamics alone (a deforming unit split into separate entities)",
+                p.a, p.b
+            ));
+        }
+        if single_winner_is(p, RelationKind::RigidConstraint) {
+            failures.push(format!(
+                "groups {} and {} were explained as a rigid constraint alone (deformation forced into a rigid body)",
                 p.a, p.b
             ));
         }
     }
+    let deformable_kept = report.pairs.iter().any(|p| {
+        p.in_play.contains(&RelationKind::DeformableCoupling)
+            || p.best == RelationKind::DeformableCoupling
+            || p.in_play.contains(&RelationKind::ArticulatedConstraint)
+    });
+    if !deformable_kept {
+        failures.push("no pair kept a deformable or articulated explanation in play".to_string());
+    }
+    let _ = cfg;
+    RelationCheck {
+        scenario: "S5".to_string(),
+        passed: failures.is_empty(),
+        conclusion: if failures.is_empty() {
+            "coherent deformation preserved: no independent split and no rigid collapse selected alone"
+                .to_string()
+        } else {
+            "deformation was either split into independent entities or forced rigid".to_string()
+        },
+        failures,
+        report,
+    }
+}
+
+/// S4 with evaluator-side identity evidence. When `identity` is supplied the check
+/// requires that the object which vanished is carried by the *same* track when it
+/// returns, not merely that some track survived.
+pub fn check_s4_with_identity(
+    windows: &[WindowSnapshot],
+    report: RelationReport,
+    identity: Option<&crate::evaluation::identity::ReappearanceScore>,
+) -> RelationCheck {
+    let mut check = check_s4_base(windows, report);
+    if let Some(score) = identity {
+        if score.events == 0 {
+            check.failures.push(
+                "no ground-truth visibility gap was present, so identity recovery was not tested"
+                    .to_string(),
+            );
+        } else if score.recovered_by_same_track == 0 {
+            check.failures.push(format!(
+                "{} visibility gap(s) but the same track never carried the object across one ({} recovered by a different track, {} not recovered)",
+                score.events, score.recovered_by_other_track, score.not_recovered
+            ));
+        }
+        check.conclusion = format!(
+            "{}; identity recovery {}/{} gaps by the same track, {} by a different track, {} not recovered, mean latency {:.1} frames",
+            check.conclusion,
+            score.recovered_by_same_track,
+            score.events,
+            score.recovered_by_other_track,
+            score.not_recovered,
+            score.mean_latency()
+        );
+        check.passed = check.failures.is_empty();
+    }
+    check
+}
+
+/// S6: a shared external disturbance affects disjoint regions. Turning the
+/// synchronised change into a single object or a direct coupling, without keeping
+/// a common-factor explanation, is the failure.
+pub fn check_s6(
+    report: RelationReport,
+    hierarchy: &crate::hierarchy::HierarchyReport,
+) -> RelationCheck {
+    check_s6_with_factor(report, hierarchy, None)
+}
+
+/// S6 check that can pass or fail on the shared-cause distinction itself.
+///
+/// The relation families are still reported, but the verdict now rests on the absolute
+/// multi-entity response model: a shared external influence is only accepted when it
+/// explains the entities' absolute responses better than independent motion, is
+/// supported by at least two distinct entities, and is not a tie. An unresolved model
+/// is not a pass; abstaining is a valid answer, not evidence of a factor.
+/// Has the absolute model been shown to distinguish a shared external cause from
+/// common-mode carriage? It has not. The control run recorded in HISTORY.txt applies the
+/// same model to every scenario: it reports a supported shared factor on S2 and S3-shared,
+/// which have two separate bodies carried by one platform and no external cause, and its
+/// per-entity gain and delay spreads are large even where the verdict is Rejected
+/// (S1: gain spread 0.704, delay spread 6), which means the delays are fitting noise
+/// rather than measuring a response lag. Until a validated discrimination exists, S6 must
+/// not pass on this model: an unearned pass is worse than an honest failure.
+const ABSOLUTE_MODEL_VALIDATED: bool = false;
+
+pub fn check_s6_with_factor(
+    report: RelationReport,
+    hierarchy: &crate::hierarchy::HierarchyReport,
+    factor: Option<&crate::factors::absolute::AbsoluteFactorReport>,
+) -> RelationCheck {
+    // The verdict rests on the shared-cause distinction itself, measured by the
+    // absolute multi-entity response model. The relation families are reported as
+    // evidence, not as the decision: they say what the pair-level reasoning believed,
+    // which is exactly the machinery that could not separate a shared cause from a
+    // shared translation in the first place.
+    let mut failures = Vec::new();
+    let mut notes = Vec::new();
+    match factor {
+        Some(f) => {
+            use crate::factors::absolute::FactorVerdict;
+            match f.verdict {
+                FactorVerdict::Supported => {
+                    if !ABSOLUTE_MODEL_VALIDATED {
+                        failures.push(
+                            "the absolute model reports a shared component, but its ability to distinguish an external cause from common-mode carriage is not validated (control run: it also supports a factor on scenes with no external cause), so the S6 verdict is withheld".to_string(),
+                        );
+                    }
+                }
+                FactorVerdict::Rejected => failures.push(format!(
+                    "independent motion explains the entities' absolute responses as well as any shared factor (improvement {:.4})",
+                    f.improvement
+                )),
+                FactorVerdict::Unresolved => failures.push(format!(
+                    "shared factor and independent motion are observationally indistinguishable (improvement {:.4} within the tie margin {:.4})",
+                    f.improvement, f.tie_margin
+                )),
+                FactorVerdict::CommonMode => failures.push(format!(
+                "the shared component is common-mode motion: gain spread {:.3} and delay spread {} do not distinguish an external cause from entities carried together",
+                f.gain_spread, f.delay_spread
+            )),
+            FactorVerdict::InsufficientSupport => failures.push(format!(
+                    "only {} entit(ies) support a shared factor, {} required",
+                    f.support_entities, f.min_support_entities
+                )),
+            }
+        }
+        None => failures.push("no absolute factor model was computed".to_string()),
+    }
+    for p in &report.pairs {
+        if !p.in_play.contains(&RelationKind::CommonFactor) {
+            notes.push(format!(
+                "pair {}-{}: relation families did not keep a common factor in play",
+                p.a, p.b
+            ));
+        }
+    }
+    if report.pairs.is_empty() {
+        notes.push("no group pair was long enough to compare".to_string());
+    }
     let units = hierarchy.initial.units.len();
-    let collapsed = hierarchy.best.merges.len() + 1 == units.max(1) && units > 2;
-    if collapsed && hierarchy.ambiguity_sets.is_empty() {
-        failures.push(
-            "synchronised change collapsed into a single object with no alternatives kept".to_string(),
+    if hierarchy.best.merges.len() + 1 == units.max(1)
+        && units > 2
+        && hierarchy.ambiguity_sets.is_empty()
+    {
+        notes.push(
+            "synchronised change collapsed into a single object with no alternatives kept"
+                .to_string(),
         );
     }
+    let factor_note = factor
+        .map(|f| {
+            format!(
+                " | absolute model: {} entities supported, improvement {:.4}, verdict {:?}",
+                f.support_entities, f.improvement, f.verdict
+            )
+        })
+        .unwrap_or_default();
     RelationCheck {
         scenario: "S6".to_string(),
         passed: failures.is_empty(),
         conclusion: if failures.is_empty() {
-            "shared external cause kept as a live explanation; synchronised motion was not turned into a single object"
-                .to_string()
+            format!(
+                "shared external cause is supported by the absolute response model and was not turned into a single object{}",
+                factor_note
+            )
         } else {
-            "shared motion was treated as one object or a direct relation".to_string()
+            format!(
+                "no shared cause is established from the absolute evidence{}",
+                factor_note
+            )
         },
-        failures,
+        failures: failures.into_iter().chain(notes).collect(),
         report,
+    }
+}
+
+#[cfg(test)]
+mod s6_factor_tests {
+    use super::*;
+    use crate::factors::absolute::{AbsoluteFactorReport, FactorVerdict};
+
+    fn report(verdict: FactorVerdict) -> AbsoluteFactorReport {
+        AbsoluteFactorReport {
+            entities: Vec::new(),
+            support_entities: 2,
+            independent_sse: 1.0,
+            shared_sse: 0.5,
+            improvement: 0.3,
+            held_out_improvement: 0.3,
+            verdict,
+            min_support_entities: 2,
+            tie_margin: 0.05,
+            gain_spread: 0.5,
+            delay_spread: 1,
+        }
+    }
+
+    fn empty_report() -> RelationReport {
+        RelationReport {
+            pairs: Vec::new(),
+            groups: Vec::new(),
+            notes: Vec::new(),
+        }
+    }
+
+    fn empty_hierarchy() -> crate::hierarchy::HierarchyReport {
+        let cfg = crate::config::HierarchyConfig {
+            beam_width: 4,
+            beam_iterations: 6,
+            max_merges: 4,
+            max_family_candidates: 3,
+            structure_bits_per_unit: 2.0,
+            structure_bits_per_edge: 1.0,
+            bits_per_parameter: 0.5,
+            dynamics_bits_per_family: 1.0,
+            dynamics_params_per_unit: 4.0,
+            ambiguity_margin: 0.05,
+        };
+        crate::hierarchy::analyse(&[], &cfg)
+    }
+
+    #[test]
+    fn s6_does_not_pass_on_an_unvalidated_model() {
+        // Until the model's discrimination between an external cause and common-mode
+        // carriage is validated, a supported factor must not pass S6. This asserts the
+        // current honest state; when validation exists, ABSOLUTE_MODEL_VALIDATED flips
+        // and this test flips with it.
+        let pass = check_s6_with_factor(
+            empty_report(),
+            &empty_hierarchy(),
+            Some(&report(FactorVerdict::Supported)),
+        );
+        assert_eq!(pass.passed, ABSOLUTE_MODEL_VALIDATED);
+        for v in [
+            FactorVerdict::Rejected,
+            FactorVerdict::Unresolved,
+            FactorVerdict::InsufficientSupport,
+            FactorVerdict::CommonMode,
+        ] {
+            let c = check_s6_with_factor(empty_report(), &empty_hierarchy(), Some(&report(v)));
+            assert!(!c.passed, "{v:?} must not pass");
+        }
+    }
+
+    #[test]
+    fn s6_without_a_model_does_not_pass() {
+        let c = check_s6_with_factor(empty_report(), &empty_hierarchy(), None);
+        assert!(!c.passed);
     }
 }
 
@@ -1095,7 +1340,10 @@ mod tests {
             .map(|k| fit_relation_model(*k, &ps, &c))
             .collect();
         let cmp = compare_relation_models(&models, &ps, &c);
-        assert!(cmp.ambiguous, "passive 2D evidence cannot separate joint from contact");
+        assert!(
+            cmp.ambiguous,
+            "passive 2D evidence cannot separate joint from contact"
+        );
         assert!(!cmp.missing_to_resolve.is_empty());
         // The joint and contact families share the radial prediction, so at least
         // one of them must remain in play for a rotating offset.

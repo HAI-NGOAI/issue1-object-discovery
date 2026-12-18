@@ -258,12 +258,7 @@ fn kmeans_colour(obs: &[Observation], k: usize, cfg: &UnitsConfig) -> Vec<usize>
 /// than to its own. This keeps a shaded facet with the body it belongs to instead
 /// of leaving it in another unit, and it cannot move a region away from the unit
 /// whose colour actually fits it better.
-fn smooth_partition(
-    labels: &mut [usize],
-    obs: &[Observation],
-    seg: &Segmentation,
-    passes: u32,
-) {
+fn smooth_partition(labels: &mut [usize], obs: &[Observation], seg: &Segmentation, passes: u32) {
     let w = seg.width;
     let h = seg.height;
     let mut region_index: std::collections::HashMap<u32, usize> = std::collections::HashMap::new();
@@ -419,7 +414,12 @@ fn build_units(
     units
 }
 
-fn description_length(units: &[CandidateUnit], relations: usize, shared_factor: bool, cfg: &UnitsConfig) -> (f64, f64, f64, f64) {
+fn description_length(
+    units: &[CandidateUnit],
+    relations: usize,
+    shared_factor: bool,
+    cfg: &UnitsConfig,
+) -> (f64, f64, f64, f64) {
     let n_tracks: usize = units.iter().map(|u| u.member_tracks.len()).sum();
     let n = n_tracks.max(1) as f64;
     let observations = 5.0 * n;
@@ -438,7 +438,8 @@ fn description_length(units: &[CandidateUnit], relations: usize, shared_factor: 
     if shared_factor {
         params += 1.0;
     }
-    let l = 0.5 * params * observations.ln() + 0.5 * observations * (rss / observations + cfg.residual_floor).ln();
+    let l = 0.5 * params * observations.ln()
+        + 0.5 * observations * (rss / observations + cfg.residual_floor).ln();
     (l, params, observations, rss)
 }
 
@@ -516,11 +517,14 @@ pub fn analyse(
         let mut placed = false;
         for c in cohorts.iter_mut() {
             let rep = obs[c[0]].residual;
-            // dist2 is a squared distance, so the tolerance must be squared too.
-            // Before this fix the linear tolerance was compared against a squared
-            // distance, making the effective gate sqrt(motion_tolerance_px).
-            // Both variants are recorded in HISTORY.txt.
-            if dist2(obs[i].residual, rep) <= cfg.motion_tolerance_px * cfg.motion_tolerance_px {
+            // One convention, enforced by crate::geometry::tolerance: a squared
+            // distance against a squared tolerance. The earlier mixed form compared
+            // a squared distance against a linear tolerance and silently widened the
+            // gate to sqrt(t).
+            if crate::geometry::tolerance::within_sq(
+                dist2(obs[i].residual, rep),
+                cfg.motion_tolerance_px,
+            ) {
                 c.push(i);
                 placed = true;
                 break;
@@ -545,8 +549,10 @@ pub fn analyse(
             let sy: f32 = c.iter().map(|i| obs[*i].residual[1]).sum();
             [sx / n, sy / n]
         };
-        let model_consistent =
-            (mean_res[0].powi(2) + mean_res[1].powi(2)).sqrt() <= cfg.model_consistent_tolerance_px;
+        let model_consistent = crate::geometry::tolerance::within(
+            (mean_res[0].powi(2) + mean_res[1].powi(2)).sqrt(),
+            cfg.model_consistent_tolerance_px,
+        );
         let big_enough = area as f32 >= cfg.min_cohort_area_fraction * frame_area as f32;
         if model_consistent && big_enough && area > focal_area {
             focal_area = area;
@@ -584,7 +590,8 @@ pub fn analyse(
     let mut max_pair_motion = 0.0f32;
     for i in 0..focal_obs.len() {
         for j in (i + 1)..focal_obs.len() {
-            max_pair_motion = max_pair_motion.max(dist2(focal_obs[i].residual, focal_obs[j].residual));
+            max_pair_motion =
+                max_pair_motion.max(dist2(focal_obs[i].residual, focal_obs[j].residual));
         }
     }
     // Relative motion only counts as observed if it clears both the configured
@@ -595,8 +602,8 @@ pub fn analyse(
     } else {
         focal_obs.iter().map(|o| o.uncertainty_px).sum::<f32>() / focal_obs.len() as f32
     };
-    let relative_motion_observed = max_pair_motion >= cfg.relative_motion_observed_px
-        && max_pair_motion > mean_uncertainty;
+    let relative_motion_observed =
+        max_pair_motion >= cfg.relative_motion_observed_px && max_pair_motion > mean_uncertainty;
 
     // ---- choose the colour partition by the same score --------------------
     let mut best_k = 1usize;
@@ -622,7 +629,10 @@ pub fn analyse(
     }
     if best_k == 1 {
         best_labels = vec![0usize; focal_obs.len()];
-        best_l = partition_scores.first().map(|p| p.1).unwrap_or(f64::INFINITY);
+        best_l = partition_scores
+            .first()
+            .map(|p| p.1)
+            .unwrap_or(f64::INFINITY);
         let _ = best_l;
     }
 
@@ -637,7 +647,11 @@ pub fn analyse(
     h0_units[0].confidence = 0.0;
 
     let part_units = build_units(&focal_obs, &best_labels, best_k, "unit_");
-    let pair_count = if best_k >= 2 { best_k * (best_k - 1) / 2 } else { 0 };
+    let pair_count = if best_k >= 2 {
+        best_k * (best_k - 1) / 2
+    } else {
+        0
+    };
     let (l1, p1, n1, rss1) = description_length(&part_units, pair_count, false, cfg);
     let (l2, p2, n2, rss2) = description_length(&part_units, 0, true, cfg);
 
@@ -789,7 +803,9 @@ pub fn analyse(
             (l - best_l) / best_l.abs() <= margin
         }
     };
-    let tied: Vec<usize> = (0..hypotheses.len()).filter(|i| within(hypotheses[*i].description_length)).collect();
+    let tied: Vec<usize> = (0..hypotheses.len())
+        .filter(|i| within(hypotheses[*i].description_length))
+        .collect();
 
     // Status rule: a hypothesis whose description length is worse than the best
     // by more than the declared band is rejected, and the gap is stated. The rest
@@ -805,11 +821,14 @@ pub fn analyse(
         relative_gap.push(gap);
     }
     let mut ambiguity_sets = Vec::new();
-    let (verdict, selected, conclusion) = if hypotheses[best_idx].evidence_sufficient && tied.len() == 1 {
+    let (verdict, selected, conclusion) = if hypotheses[best_idx].evidence_sufficient
+        && tied.len() == 1
+    {
         for (i, h) in hypotheses.iter_mut().enumerate() {
             if i == best_idx {
                 h.status = HypothesisStatus::Selected;
-                h.status_reason = "clear minimum and the relation claim is testable on this data".to_string();
+                h.status_reason =
+                    "clear minimum and the relation claim is testable on this data".to_string();
             } else {
                 h.status = HypothesisStatus::Rejected;
                 h.status_reason = format!(
@@ -1062,10 +1081,15 @@ mod tests {
         assert!(a.hypotheses.iter().any(|h| h.id == "H0_single_unit"));
         assert!(a.hypotheses.iter().any(|h| h.units.len() >= 2));
         assert!(!a.ambiguity_sets.is_empty());
-        assert!(a.ambiguity_sets[0].missing_observation.contains("intervention"));
+        assert!(a.ambiguity_sets[0]
+            .missing_observation
+            .contains("intervention"));
         assert!(!a.ambiguity_sets[0].resolvable_under_current_sensing);
         for h in &a.hypotheses {
-            assert!(!h.evidence_sufficient, "passive shared motion is not evidence");
+            assert!(
+                !h.evidence_sufficient,
+                "passive shared motion is not evidence"
+            );
         }
     }
 

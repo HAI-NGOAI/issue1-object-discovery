@@ -35,7 +35,13 @@ impl EventLog {
         Self { file: None }
     }
 
-    pub fn stage(&mut self, frame: u32, stage: &str, message: impl Into<String>, data: serde_json::Value) {
+    pub fn stage(
+        &mut self,
+        frame: u32,
+        stage: &str,
+        message: impl Into<String>,
+        data: serde_json::Value,
+    ) {
         if self.file.is_none() {
             return;
         }

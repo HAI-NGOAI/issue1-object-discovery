@@ -203,7 +203,11 @@ pub fn merge_by_relations(
                 .ranked
                 .iter()
                 .filter(|s| is_coupling_kind(s.kind))
-                .min_by(|a, b| a.score.partial_cmp(&b.score).unwrap_or(std::cmp::Ordering::Equal))
+                .min_by(|a, b| {
+                    a.score
+                        .partial_cmp(&b.score)
+                        .unwrap_or(std::cmp::Ordering::Equal)
+                })
             {
                 cand.in_play.push(best.kind);
             }
@@ -228,8 +232,7 @@ pub fn merge_by_relations(
         .unwrap_or(initial);
 
     // Resolve merges into groups by union-find over the chosen merges.
-    let mut parent: std::collections::HashMap<u32, u32> =
-        units.iter().map(|u| (*u, *u)).collect();
+    let mut parent: std::collections::HashMap<u32, u32> = units.iter().map(|u| (*u, *u)).collect();
     fn find(parent: &mut std::collections::HashMap<u32, u32>, mut x: u32) -> u32 {
         while let Some(p) = parent.get(&x).copied() {
             if p == x {

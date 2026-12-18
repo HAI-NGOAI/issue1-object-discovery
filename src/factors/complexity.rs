@@ -126,8 +126,7 @@ pub fn measure_operators(m: usize, t: usize, reps: usize, cfg: &FactorConfig) ->
     let e = random_matrix(&mut rng, m, t);
     let w = Matrix::from_element(m, t, 1.0);
     let ids: Vec<u64> = (0..m as u64).collect();
-    let input =
-        FactorInput::from_dense(e, w, ids, vec![None; m], (0..t as u32).collect()).unwrap();
+    let input = FactorInput::from_dense(e, w, ids, vec![None; m], (0..t as u32).collect()).unwrap();
     let groups = SpatialGroups::singleton(m);
     let l = random_matrix(&mut rng, m, t);
     let f = random_matrix(&mut rng, m, t);
@@ -191,9 +190,9 @@ pub fn measure_solver(m: usize, t: usize, cfg: &FactorConfig) -> SolverCost {
     }
     let w = Matrix::from_element(m, t, 1.0);
     let ids: Vec<u64> = (0..m as u64).collect();
-    let input =
-        FactorInput::from_dense(e, w, ids, vec![None; m], (0..t as u32).collect()).unwrap();
-    let groups = SpatialGroups::from_labels(&(0..m).map(|r| r / 4).collect::<Vec<_>>(), (m + 3) / 4);
+    let input = FactorInput::from_dense(e, w, ids, vec![None; m], (0..t as u32).collect()).unwrap();
+    let groups =
+        SpatialGroups::from_labels(&(0..m).map(|r| r / 4).collect::<Vec<_>>(), (m + 3) / 4);
     let result = solve_common_factors_pdhg(&input, &groups, cfg);
     let iterations = result.iterations.max(1);
     SolverCost {
@@ -250,13 +249,7 @@ fn fit_exponent(points: &[SvdPoint]) -> f64 {
 
 /// The full §6.6 measurement.
 pub fn measure(cfg: &FactorConfig) -> ComplexityReport {
-    let sizes = [
-        (8usize, 12usize),
-        (16, 24),
-        (24, 32),
-        (32, 48),
-        (48, 64),
-    ];
+    let sizes = [(8usize, 12usize), (16, 24), (24, 32), (32, 48), (48, 64)];
     let svd = measure_svd(&sizes, 20, 20261217);
     let operators = sizes
         .iter()
@@ -296,7 +289,12 @@ pub fn markdown(report: &ComplexityReport) -> String {
     for p in &report.svd {
         out.push_str(&format!(
             "| {} | {} | {} | {:.2} | {:.2} | {:.3e} |\n",
-            p.rows, p.cols, p.calls, p.microseconds_per_call, p.nanoseconds_per_element, p.seconds_per_work_unit
+            p.rows,
+            p.cols,
+            p.calls,
+            p.microseconds_per_call,
+            p.nanoseconds_per_element,
+            p.seconds_per_work_unit
         ));
     }
     out.push_str("\n## Elementwise operators (measured, microseconds per call)\n\n");

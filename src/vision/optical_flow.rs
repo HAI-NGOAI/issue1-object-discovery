@@ -203,11 +203,7 @@ pub fn build_pyramid(gray: &GrayImage, levels: u32) -> Pyramid {
         if last.width < 16 || last.height < 16 {
             break;
         }
-        imgs.push(downsample_box_gray(
-            last,
-            last.width / 2,
-            last.height / 2,
-        ));
+        imgs.push(downsample_box_gray(last, last.width / 2, last.height / 2));
     }
     let gradients = imgs.iter().map(|g| gradient_central(g)).collect();
     Pyramid {
@@ -292,7 +288,13 @@ fn lk_refine_level(
 }
 
 /// Minimum eigenvalue of the structure tensor at one point, at the finest level.
-fn min_eigenvalue_at(gray: &GrayImage, grad: &(GrayImage, GrayImage), x: f32, y: f32, radius: isize) -> f32 {
+fn min_eigenvalue_at(
+    gray: &GrayImage,
+    grad: &(GrayImage, GrayImage),
+    x: f32,
+    y: f32,
+    radius: isize,
+) -> f32 {
     let (gx_img, gy_img) = grad;
     let mut sxx = 0.0f64;
     let mut sxy = 0.0f64;
@@ -369,7 +371,13 @@ pub fn track_points(
                 // track here" from "the point is not in the image" instead of
                 // labelling both as out of bounds.
                 let eig = if prev_gray.in_bounds(p.x, p.y) {
-                    min_eigenvalue_at(prev_gray, &prev.gradients[0], p.x, p.y, cfg.window_radius as isize)
+                    min_eigenvalue_at(
+                        prev_gray,
+                        &prev.gradients[0],
+                        p.x,
+                        p.y,
+                        cfg.window_radius as isize,
+                    )
                 } else {
                     f32::NEG_INFINITY
                 };
@@ -633,11 +641,13 @@ mod tests {
         let b = GrayImage::filled(64, 64, 0.4);
         let pts: Vec<FeaturePoint> = (10..50)
             .step_by(6)
-            .flat_map(|y| (10..50).step_by(6).map(move |x| FeaturePoint {
-                x: x as f32,
-                y: y as f32,
-                score: 1.0,
-            }))
+            .flat_map(|y| {
+                (10..50).step_by(6).map(move |x| FeaturePoint {
+                    x: x as f32,
+                    y: y as f32,
+                    score: 1.0,
+                })
+            })
             .collect();
         let field = track_points(&a, &b, &pts, &cfg());
         assert_eq!(field.stats.ok, 0);
@@ -728,11 +738,7 @@ use crate::config::DenseFlowConfig;
 /// reported with a larger uncertainty, taken from the smaller eigenvalue of the
 /// local structure tensor, so downstream stages can tell a measured displacement
 /// from a smoothness-extrapolated one.
-pub fn dense_horn_schunck(
-    prev: &GrayImage,
-    curr: &GrayImage,
-    cfg: &DenseFlowConfig,
-) -> FlowField {
+pub fn dense_horn_schunck(prev: &GrayImage, curr: &GrayImage, cfg: &DenseFlowConfig) -> FlowField {
     let w = prev.width.min(curr.width);
     let h = prev.height.min(curr.height);
     let mut field = FlowField {
@@ -834,7 +840,9 @@ pub fn dense_horn_schunck(
                 }
             }
             let tr = 0.5 * (sxx + syy);
-            let disc = (0.25 * (sxx - syy) * (sxx - syy) + sxy * sxy).max(0.0).sqrt();
+            let disc = (0.25 * (sxx - syy) * (sxx - syy) + sxy * sxy)
+                .max(0.0)
+                .sqrt();
             let min_eig = (tr - disc).max(0.0);
             let unc = if min_eig > 1e-12 {
                 (cfg.uncertainty_scale_px as f64 / min_eig.sqrt()) as f32

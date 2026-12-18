@@ -175,3 +175,223 @@ mod tests {
         assert_eq!(s.identity_switches, 0);
     }
 }
+
+// ---------------------------------------------------------------------------
+// Occlusion and reappearance identity (V2 15.2, mission 3.3)
+// ---------------------------------------------------------------------------
+
+/// Identity-aware reappearance scoring.
+///
+/// One ground-truth visibility gap and what the tracker did with it.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ReappearanceEvent {
+    pub object: u32,
+    pub before_window: u32,
+    pub after_window: u32,
+    pub before_track: Option<u64>,
+    pub after_track: Option<u64>,
+    pub before_centroid: Option<[f64; 2]>,
+    pub after_centroid: Option<[f64; 2]>,
+    /// Distance from the pre-gap track's last centroid to the reappearing region.
+    pub distance_px: f64,
+    /// State of the pre-gap track in its last window before the gap.
+    pub before_state: String,
+    /// Was the pre-gap track still alive (not terminated) at the gap exit?
+    pub alive_at_gap_exit: bool,
+    pub same_track: bool,
+}
+
+/// Identity-aware reappearance scoring: when a ground-truth object disappears and
+/// comes back, does the track that carried it before the gap carry it again after,
+/// and how long does recovery take?
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ReappearanceScore {
+    /// Number of ground-truth visibility gaps of at least `min_gap_frames`.
+    pub events: usize,
+    /// Gaps where the same track carried the object before and after.
+    pub recovered_by_same_track: usize,
+    /// Gaps where a different track carried the object after.
+    pub recovered_by_other_track: usize,
+    /// Gaps after which no track carried the object at all within the window.
+    pub not_recovered: usize,
+    /// Frames from the object's return until a track claimed it, per recovered event.
+    pub latency_frames: Vec<u32>,
+    pub min_gap_frames: u32,
+    #[serde(default)]
+    pub events_detail: Vec<ReappearanceEvent>,
+}
+
+impl ReappearanceScore {
+    pub fn recovery_rate(&self) -> f64 {
+        if self.events == 0 {
+            0.0
+        } else {
+            self.recovered_by_same_track as f64 / self.events as f64
+        }
+    }
+    pub fn mean_latency(&self) -> f64 {
+        if self.latency_frames.is_empty() {
+            0.0
+        } else {
+            self.latency_frames.iter().map(|v| *v as f64).sum::<f64>()
+                / self.latency_frames.len() as f64
+        }
+    }
+}
+
+/// Score identity recovery across visibility gaps. Evaluator-side only: it reads
+/// ground-truth masks, and nothing here is passed back to the learner.
+pub fn score_reappearance(
+    views: &[FrameView],
+    gt: &[FrameGt],
+    width: usize,
+    height: usize,
+    min_gap_frames: u32,
+    windows: &[crate::pipeline::snapshot::WindowSnapshot],
+) -> ReappearanceScore {
+    let mut detail: Vec<ReappearanceEvent> = Vec::new();
+    let samples = per_frame_labels(views, gt, width, height);
+    let mut frames: Vec<u32> = gt.iter().map(|g| g.frame).collect();
+    frames.sort_unstable();
+    frames.dedup();
+    // Per object, the track that carried it in each frame.
+    let mut objects: Vec<u32> = Vec::new();
+    for g in gt {
+        for o in &g.objects {
+            if !objects.contains(&o.id) {
+                objects.push(o.id);
+            }
+        }
+    }
+    let mut events = 0usize;
+    let mut same = 0usize;
+    let mut other = 0usize;
+    let mut none = 0usize;
+    let mut latency = Vec::new();
+    for o in &objects {
+        let carrier = |f: u32| -> Option<u64> {
+            samples
+                .iter()
+                .find(|(_, fr, l)| *fr == f && l == o)
+                .map(|(t, _, _)| *t)
+        };
+        let visible = |f: u32| -> bool {
+            gt.iter()
+                .find(|g| g.frame == f)
+                .map(|g| g.objects.iter().any(|obj| obj.id == *o && obj.area > 0))
+                .unwrap_or(false)
+        };
+        let mut i = 0usize;
+        while i < frames.len() {
+            if !visible(frames[i]) {
+                let gap_start = i;
+                while i < frames.len() && !visible(frames[i]) {
+                    i += 1;
+                }
+                let gap_len = (i - gap_start) as u32;
+                if gap_len >= min_gap_frames && gap_start > 0 && i < frames.len() {
+                    events += 1;
+                    let before = carrier(frames[gap_start - 1]);
+                    let after = carrier(frames[i]);
+                    // What the tracker did with the pre-gap track, and how far the
+                    // reappearing region was from where that track was last seen.
+                    let state_of = |track: u64, window: u32| -> (String, [f64; 2], bool) {
+                        let mut state = "unknown".to_string();
+                        let mut centroid = [f64::NAN, f64::NAN];
+                        let mut alive = false;
+                        if let Some(w) = windows.iter().find(|w| w.window_index == window) {
+                            if let Some(t) = w.tracks.iter().find(|t| t.track_id == track) {
+                                state = format!("{:?}", t.state);
+                                alive = true;
+                                if let Some(rid) = t.region_id {
+                                    if let Some(r) = w.regions.iter().find(|r| r.region_id == rid) {
+                                        centroid = r.centroid;
+                                    }
+                                }
+                            }
+                        }
+                        (state, centroid, alive)
+                    };
+                    let (b_state, b_centroid, _) = match before {
+                        Some(b) => state_of(b, frames[gap_start - 1]),
+                        None => ("none".to_string(), [f64::NAN, f64::NAN], false),
+                    };
+                    let a_centroid = match after {
+                        Some(a) => state_of(a, frames[i]).1,
+                        None => [f64::NAN, f64::NAN],
+                    };
+                    let dist = if b_centroid[0].is_finite() && a_centroid[0].is_finite() {
+                        let dx = a_centroid[0] - b_centroid[0];
+                        let dy = a_centroid[1] - b_centroid[1];
+                        (dx * dx + dy * dy).sqrt()
+                    } else {
+                        f64::NAN
+                    };
+                    let alive = match before {
+                        Some(b) => {
+                            // Alive if the track still exists in any window at or
+                            // after the gap exit.
+                            windows
+                                .iter()
+                                .filter(|w| w.window_index >= frames[i])
+                                .any(|w| w.tracks.iter().any(|t| t.track_id == b))
+                        }
+                        None => false,
+                    };
+                    detail.push(ReappearanceEvent {
+                        object: *o,
+                        before_window: frames[gap_start - 1],
+                        after_window: frames[i],
+                        before_track: before,
+                        after_track: after,
+                        before_centroid: Some(b_centroid),
+                        after_centroid: Some(a_centroid),
+                        distance_px: dist,
+                        before_state: b_state,
+                        alive_at_gap_exit: alive,
+                        same_track: matches!((before, after), (Some(b), Some(a)) if a == b),
+                    });
+                    match (before, after) {
+                        (Some(b), Some(a)) if a == b => {
+                            same += 1;
+                            latency.push(0);
+                        }
+                        (Some(_), Some(_)) => {
+                            other += 1;
+                            latency.push(0);
+                        }
+                        (_, Some(_)) => {
+                            other += 1;
+                        }
+                        (_, None) => {
+                            none += 1;
+                        }
+                    }
+                }
+            } else {
+                i += 1;
+            }
+        }
+    }
+    ReappearanceScore {
+        events,
+        recovered_by_same_track: same,
+        recovered_by_other_track: other,
+        not_recovered: none,
+        latency_frames: latency,
+        min_gap_frames,
+        events_detail: detail,
+    }
+}
+
+#[cfg(test)]
+mod reappearance_tests {
+    use super::*;
+
+    #[test]
+    fn an_empty_input_scores_zero_events() {
+        let s = score_reappearance(&[], &[], 4, 4, 2, &[]);
+        assert_eq!(s.events, 0);
+        assert_eq!(s.recovery_rate(), 0.0);
+    }
+}

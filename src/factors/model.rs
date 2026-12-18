@@ -95,7 +95,6 @@ pub mod matrix_serde {
     }
 }
 
-
 /// Schema tag written next to factor artifacts.
 pub const FACTOR_SCHEMA: &str = "issue1.factors.v1";
 
@@ -542,8 +541,11 @@ impl FactorInput {
             row_track_ids,
             row_region_ids,
             column_frames,
-            channel: "normalized change energy (motion::change_energy), one channel per track row".into(),
-            normalization: "none: the change energy is already dimensionless (residual / track residual scale)".into(),
+            channel: "normalized change energy (motion::change_energy), one channel per track row"
+                .into(),
+            normalization:
+                "none: the change energy is already dimensionless (residual / track residual scale)"
+                    .into(),
         })
     }
 
@@ -620,9 +622,11 @@ pub fn build_change_matrix(
         row_track_ids,
         row_region_ids,
         column_frames,
-        channel: "normalized change energy (motion::change_energy), one channel per track row".into(),
+        channel: "normalized change energy (motion::change_energy), one channel per track row"
+            .into(),
         normalization:
-            "none: the change energy is already dimensionless; missing samples carry weight 0".into(),
+            "none: the change energy is already dimensionless; missing samples carry weight 0"
+                .into(),
     }
 }
 
@@ -674,7 +678,10 @@ pub fn build_spatial_groups(
         if *shared < cfg.group_min_shared_boundary {
             continue;
         }
-        let (ra, rb) = (find(&mut parent, *a as usize), find(&mut parent, *b as usize));
+        let (ra, rb) = (
+            find(&mut parent, *a as usize),
+            find(&mut parent, *b as usize),
+        );
         if ra != rb {
             parent[ra] = rb;
         }

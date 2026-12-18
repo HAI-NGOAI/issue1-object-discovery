@@ -21,6 +21,10 @@ fn tracking_cfg() -> TrackingConfig {
         ambiguity_margin: 0.08,
         max_occlusion_frames: 4,
         reassoc_min_score: 0.5,
+        reassoc_max_distance_px: 10.0,
+        w_predicted_position: 2.0,
+        motion_consistency_base_px: 3.0,
+        motion_consistency_speed_slack: 1.5,
         occlusion_covered_fraction: 0.6,
         split_overlap_min: 0.25,
     }
@@ -96,7 +100,9 @@ fn change_energy_reports_no_history_honestly() {
 fn graph_keeps_its_caps_and_reports_recall_loss() {
     let mut nodes = Vec::new();
     for i in 0..12u64 {
-        let series: Vec<f32> = (0..10).map(|k| ((k as f32 + i as f32) * 0.7).sin()).collect();
+        let series: Vec<f32> = (0..10)
+            .map(|k| ((k as f32 + i as f32) * 0.7).sin())
+            .collect();
         nodes.push(NodeSignals {
             track_id: i + 1,
             region_id: i as u32,
@@ -111,7 +117,9 @@ fn graph_keeps_its_caps_and_reports_recall_loss() {
     assert!(diag.local_edges <= adjacent.len());
     assert!(diag.probe_coverage_ratio > 0.0 && diag.probe_coverage_ratio <= 1.0);
     assert!(diag.recall_note.contains("Candidate recall lost"));
-    assert!(diag.causal_note.contains("does not establish a causal path"));
+    assert!(diag
+        .causal_note
+        .contains("does not establish a causal path"));
     let mut degree = std::collections::HashMap::new();
     for e in &edges {
         *degree.entry(e.a).or_insert(0) += 1;
