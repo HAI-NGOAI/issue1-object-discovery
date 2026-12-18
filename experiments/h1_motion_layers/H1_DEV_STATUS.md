@@ -631,3 +631,30 @@ Three constructions of sigma have now been tried: the tracker's propagated uncer
 pessimistic by 2.0-2.9x against the residual), a mode-only covariance (duplicates indistinguishable
 by construction), and a per-(point, mode) local residual (duplicates indistinguishable again). Per
 the rule, a fourth construction is not attempted without a decision.
+
+## Data-only sigma from the local flow spread: REVERTED, falsified by the two-cluster test
+
+This construction held the canary and the duplicate test, and it is still wrong: it inflates sigma
+exactly where two motions meet, which is where the evidence for two motions lives. The two-cluster
+synthetic test shows it directly - two motions 1.6 px apart interleaved on a checkerboard are
+collapsed to one component at 0.805, because the local flow spread inside a block that contains
+both motions is large and suppresses the difference. Reverted.
+
+Fourth construction, and a different family from the first three: sigma is computed from the raw
+flow field alone, with no reference to any fitted mode. For each observation, the local variance of
+the observed flow vectors within an N_x-sized block, accumulated over N_x and added to the
+tracker's per-point variance.
+
+* Duplicate regression test: **PASS**. M=1 and M=2 with identical components both give ll 2495.330,
+  and BIC prefers M=1 (-4957.147 against -4918.847).
+* Canary: **PASS**. H1-A oracle seed 11 selects M=2 with ll 432.186 against 395.271 for M=1, a
+  36.9 likelihood gain, BIC -778.815 against -750.616.
+* Verification set: **unchanged**. H1-A oracle 2 modes, coverage 0.89, pair F1 0.90, precision
+  0.80; H1-A estimated 1 mode, coverage 1.00, precision 0.11; H1-B1, H1-C and H1-D1 each 1 mode
+  covering the whole frame, with precisions 0.05, 0.20 and 0.07.
+
+So this construction is compatible with the corrected likelihood - it does not break anything - but
+it does not produce a second motion on the scenes that need one. The estimate of the separation
+ratio under it is about 3.01 / (sqrt(2) * 2.1) ≈ 1.0, i.e. right at the boundary, but that is an
+arithmetic estimate from the within-cluster spread and not a measurement of the new sigma field, so
+it is not reported as a result.
