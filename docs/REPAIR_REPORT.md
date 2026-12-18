@@ -50,12 +50,16 @@ seven root causes; all are listed in `docs/AUDIT_REPORT.md`. The ones that matte
 * An absolute multi-entity response model (`src/factors/absolute.rs`) with per-entity gain and
   delay, a leave-one-out latent, a minimum support of two distinct entities, and held-out
   (first-half/second-half) validation. It decides the S6 verdict, and currently withholds it.
-* ARI and variation of information alongside pair F1, because pair F1 is dominated by the
-  background majority class.
+* Track ARI and variation of information alongside pair F1. Pair F1 is not inflated by background
+  pairs (the scorer excludes every pair with a zero ground-truth label); it is inflated by label
+  imbalance between objects, which is why merge-everything scores 0.45-1.00 on pair F1 while
+  scoring track ARI 0 by construction.
 * The two differential-condition defects fixed and verified by ground-truth hash, and a
   dataset manifest that records its condition.
 
 ## Measured effect (dev seeds, benchmark config, pair F1)
+
+**Split: dev. Seeds: 7-61. Condition: shared. One run per cell.**
 
 | Scene | before | after |
 |---|---|---|
@@ -72,7 +76,8 @@ the strict gate, so the regression belongs to the tracker, not to the scene.
 
 ## What is still wrong
 
-Physical-unit discovery is not demonstrated: on the final split, adjusted Rand index reaches 0.5
-in one of twelve scenario-condition pairs. Occlusion identity is not recovered: 0 of 1 gaps by
+Physical-unit discovery is not demonstrated: on the final split, track ARI reaches 0.5 in one of
+twelve scenario-condition pairs (S4 differential 0.757; S4 shared is 0.452 and does not clear the
+bar). Occlusion identity is not recovered: 0 of 1 gaps by
 the same track. Shared-factor recovery cannot separate a shared cause from common-mode carriage.
 Details, numbers and thresholds in `docs/VERDICTS.md` and `docs/KNOWN_LIMITATIONS.md`.

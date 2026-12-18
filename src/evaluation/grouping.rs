@@ -29,8 +29,12 @@ pub struct GroupingScore {
     pub gt_objects: usize,
     /// Adjusted Rand Index over the same scored tracks. Chance-corrected: a single
     /// group scores about zero, not a high value, so collapsing everything cannot look
-    /// good. Pair F1 is dominated by the majority class (most pairs are background
-    /// pairs), which is why this is reported alongside it.
+    /// good. Pair F1 is reported alongside it because F1 is inflated by label
+    /// imbalance *between objects*: background pairs are excluded in
+    /// `score_partition`, so they are not in the number, but with two objects of
+    /// sizes s1 and s2 the same-object pairs are s1(s1-1)/2 + s2(s2-1)/2 against
+    /// s1*s2 cross-object pairs, so merge-everything scores 2*same/(2*same+cross),
+    /// which depends only on the size ratio.
     #[serde(default)]
     pub ari: f64,
     /// Variation of information in bits over the same tracks: 0 for identical
