@@ -1,5 +1,58 @@
 # Q3 diagnostic: is the estimated flow uncertainty calibrated inside a body?
 
+## Errata, 2026-12-18: the numbers below do not describe the current code
+
+Everything in this document was measured before the renderer texture fix in
+`src/experiments/h1/scenarios.rs`. The original text is left exactly as recorded and is not
+rewritten; this entry says what changed and what to use instead.
+
+**What was wrong with the build these numbers came from.** The body texture was sampled at absolute
+image coordinates (`texture_offset(x, y)`), so a moving body's interior was identical between
+frames: the temporal gradient vanished, Lucas-Kanade returned zero flow with full confidence, and
+the error measured inside a body was the body's own velocity (1.2 to 1.6 px/frame on these scenes),
+not estimator noise. The fix samples the pattern in body-local coordinates (`texture_offset_local`)
+and the background pattern in world coordinates, both in the same file. The flow inside a body is
+now non-zero and the estimator's error there is small.
+
+**Corrected numbers, same definitions, same command.** `h1-calibration`, dev seed 11, config
+`experiments/h1_motion_layers/config.toml`, measured 2026-12-18 on the fixed scenes:
+
+| scenario | error median (px) | error mean (px) | sigma median | sigma/error | within 1 sigma |
+|---|---|---|---|---|---|
+| h1-a | 0.0632 | 0.2126 | 0.6090 | 4.54 | 0.963 |
+| h1-b1 | 0.0691 | 0.2243 | 0.6170 | 4.35 | 0.964 |
+| h1-d2 | 0.0660 | 0.2350 | 0.6175 | 4.21 | 0.962 |
+
+Commands: `issue1 h1-calibration --scenario h1-a --seed 11 --config
+experiments/h1_motion_layers/config.toml`, and the same for `h1-b1` and `h1-d2`.
+
+So the reported sigma is now 4.2 to 4.5 times the measured error and 96% of points fall within one
+sigma, against the 1.22 to 1.41 times and 65-71% recorded in the H1 documents listed below. The
+direction reverses: this document
+concluded that sigma was 2.8 times too small inside a body; on the current code sigma over-states
+the error inside body pixels by 1.9x (h1-a), 2.0x (h1-b1) and 4.4x (h1-d2) (`body_ratio`, mean
+sigma over mean error on ground-truth body pixels, from the same command).
+
+**Superseded, do not reuse:**
+
+- the per-region median r table in this document (2.77 interior, 1.22 boundary, 0.74 background),
+  the residual-variance ratios, and the prescription to inflate sigma by 2.8x;
+- the global statement that sigma is 1.22 to 1.41 times the measured error with 65-71% of points
+  within one sigma, and the 1.13 to 1.41 px error medians it rests on, where they appear in
+  `H1_PROTOCOL.md` (Why v2 exists), `H1_VERDICT.md`, `H1_DEV_STATUS.md` and
+  `H1_RESOLUTION_FINDING.md`.
+
+**What replaces them:** the gradient-conditioned calibration in `H1_DEV_STATUS.md` (DK) and
+`V2_STAGE_C_RESULTS.md` (DK, DL, DM), which measures sigma/error per flow-gradient bin on the
+current code, plus the sigmoid correction `m(G)` recorded there (implemented behind
+`--sigma-corrected`, default off, a net loss for clustering). The DK gradient table reproduces on
+this build with `issue1 h1v2-sigma-calib --scenario h1-a --seed 11`.
+
+**Not re-measured, treat as unknown on the current code:** the spatial correlation length (N_x =
+3 px) and the residual-variance ratios reported below. The scene velocities also changed in the same
+delta (h1-a 1.6 to 4.0 px/frame, h1-b1 and h1-d2 1.2 to 3.5), so the corrected numbers are not a
+clean before/after of the renderer alone.
+
 Evaluator-side only: the renderer's true flow is read here and never passed to inference.
 Scenario H1-A, development seeds, 160x120, estimated flow from the repository's pyramidal
 Lucas-Kanade plus the dense interpolation.
