@@ -10,6 +10,7 @@
 
 pub mod baseline;
 pub mod em;
+pub mod flow_diagnostic;
 pub mod flow_observations;
 pub mod metrics;
 pub mod motion_models;
@@ -127,6 +128,28 @@ pub fn run_one(
         cfg.height as f64,
     );
     let mut layer = layer;
+    for f in &fits {
+        eprintln!(
+            "h1 mode {}: affine=[{:.3},{:.3},{:.3},{:.3},{:.3},{:.3}] cov={:.3} support={:.1}",
+            f.mode,
+            f.affine[0],
+            f.affine[1],
+            f.affine[2],
+            f.affine[3],
+            f.affine[4],
+            f.affine[5],
+            f.covariance,
+            f.support
+        );
+    }
+    let fits = if cfg.use_boundary_test {
+        let (merged, stats) =
+            em::boundary_test_merge(&fits, &obs, cfg, cfg.width as f64, cfg.height as f64);
+        layer.boundary_statistics = stats;
+        merged
+    } else {
+        fits
+    };
     layer.modes = fits.len();
     let models: Vec<motion_models::Model> = fits
         .iter()

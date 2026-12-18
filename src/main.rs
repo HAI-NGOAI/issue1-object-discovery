@@ -132,6 +132,15 @@ enum Command {
         #[arg(long)]
         output: PathBuf,
     },
+    /// H1 diagnostic: is the estimated flow uncertainty calibrated inside a body?
+    H1FlowDiagnostic {
+        #[arg(long, default_value = "11")]
+        seed: u64,
+        #[arg(long, default_value = "experiments/h1_motion_layers/config.toml")]
+        config: PathBuf,
+        #[arg(long)]
+        output: PathBuf,
+    },
     /// H1 experiment: every scenario, both flow conditions, both splits.
     H1Benchmark {
         #[arg(long, default_value = "experiments/h1_motion_layers/config.toml")]
@@ -1089,6 +1098,18 @@ fn main() -> Result<()> {
             let path = output.join(format!("h1_{}_{}.json", sc.id(), flow));
             write_json(&path, &rows)?;
             println!("{}", serde_json::to_string_pretty(&rows)?);
+        }
+        Command::H1FlowDiagnostic {
+            seed,
+            config,
+            output,
+        } => {
+            let cfg = issue1::experiments::h1::load_config(&config)?;
+            ensure_dir(&output)?;
+            let diag = issue1::experiments::h1::flow_diagnostic::run(seed, &cfg);
+            let path = output.join("h1_flow_diagnostic.json");
+            write_json(&path, &diag)?;
+            println!("{}", serde_json::to_string_pretty(&diag)?);
         }
         Command::H1Benchmark {
             config,

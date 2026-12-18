@@ -53,6 +53,19 @@ pub struct H1Config {
     pub lambda_coherence: f64,
     /// Components smaller than this do not count as fragments of a mode's support.
     pub coherence_min_px: usize,
+    /// Correlation length of the flow residual inside a coherent region, in pixels.
+    /// Measured by the Q3 diagnostic: the residual autocorrelation drops below 1/e at 3 px,
+    /// identically on every development seed (see Q3_FLOW_UNCERTAINTY_DIAGNOSTIC.md). It is
+    /// the number of neighbouring pixels whose error must be treated as one observation.
+    pub n_x_px: f64,
+    /// Chi-square threshold for the boundary evidence test, 2 degrees of freedom, 95%.
+    pub boundary_chi2: f64,
+    /// Enable the boundary evidence test between adjacent modes.
+    pub use_boundary_test: bool,
+    /// Collapse components that converged onto the same motion. Off by default: the first
+    /// implementation over-collapsed (see H1_DEV_STATUS.md), and it stays off until the
+    /// collapse criterion is right.
+    pub dedupe_duplicate_modes: bool,
 
     /// Support components and ambiguity (spec 6).
     pub min_component_px: usize,
@@ -99,6 +112,10 @@ impl Default for H1Config {
             mode_merge_tolerance_px: 0.0,
             lambda_coherence: 1.0,
             coherence_min_px: 8,
+            n_x_px: 3.0,
+            boundary_chi2: 5.991,
+            use_boundary_test: false,
+            dedupe_duplicate_modes: false,
             min_component_px: 30,
             ambiguity_margin: 0.15,
             tau_overlap: 0.2,
@@ -195,6 +212,9 @@ pub struct LayerResult {
     pub iterations: usize,
     pub converged: bool,
     pub restarts: usize,
+    /// Mahalanobis statistics of the boundary evidence test, one per adjacent mode pair.
+    #[serde(default)]
+    pub boundary_statistics: Vec<f64>,
 }
 
 /// Per-pixel output. One visible surface assignment per opaque pixel.

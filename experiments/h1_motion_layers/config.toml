@@ -43,6 +43,12 @@ bic_margin = 2.0
 mode_merge_tolerance_px = 0.0
 lambda_coherence = 1.0
 coherence_min_px = 8
+# Boundary evidence test (Q3 diagnostic): N_x = 3 px is the measured residual
+# correlation length inside a coherent region, identical on every development seed.
+n_x_px = 3.0
+boundary_chi2 = 5.991
+use_boundary_test = false
+dedupe_duplicate_modes = false
 
 # Support components and ambiguity (spec 6)
 min_component_px = 30

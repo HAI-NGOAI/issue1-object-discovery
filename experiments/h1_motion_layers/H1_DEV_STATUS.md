@@ -160,3 +160,54 @@ The trajectory term's measured trade, restated with the final numbers: with traj
 estimated condition moves from precision 0.51 / recall 0.44 to precision 0.40 / recall 0.62, i.e.
 it buys recall with precision through boundary bleed. It is not free and must be reported with both
 numbers.
+
+## Boundary evidence test and calibrated sigma: implemented, and they exposed a bigger defect
+
+Implemented per the review direction: for each adjacent mode pair, `delta(x) = phi_k - phi_l`,
+`Sigma_delta = Sigma_k + Sigma_l + N_x * Sigma_flow` with `N_x = 3 px` (the measured residual
+correlation length, a named config value with its provenance in the config file), and a merge when
+the mean Mahalanobis statistic over boundary points falls below the chi-square threshold (5.991,
+2 dof, 95%).
+
+**Result: every pairwise statistic came out at 1e-11 or smaller, and all modes merged into one.**
+Coverage 1.00, pair F1 1.00, object precision 0.11 — the failure mode the criterion warned about.
+
+### Why: the modes were identical
+
+Printing the fitted modes on H1-A estimated flow:
+
+```
+mode 0: affine=[-0.001,0.002,0.136,-0.001,-0.002,0.211] cov=0.250 support=393.6
+mode 1: affine=[-0.001,0.002,0.136,-0.001,-0.002,0.211] cov=0.250 support=393.6
+mode 2: affine=[-0.001,0.002,0.136,-0.001,-0.002,0.211] cov=0.250 support=393.6
+mode 3: affine=[-0.001,0.002,0.136,-0.001,-0.002,0.211] cov=0.250 support=393.6
+```
+
+All four modes have the same parameters to three decimals, the same covariance and the same
+support. The "4 modes" were four copies of one global fit. That is the classic mixture
+singularity: with M identical components the log-sum-exp gains `log M` per observation for free, so
+BIC prefers more copies of the same model. It explains why every noise-model variant left the mode
+count at 4: the count was never measuring distinct motions.
+
+It also explains the boundary statistic: `phi_k - phi_l = 0` for every pair, so no boundary test
+could separate them, whatever the inflation.
+
+### Duplicate detection: implemented, over-collapsed, disabled
+
+A dedupe pass that collapses components with the same parameters was added and immediately
+over-collapsed: H1-A oracle went from 2 legitimate modes to 1 covering the whole frame (precision
+0.11). It is behind `dedupe_duplicate_modes = false` until the collapse criterion distinguishes
+"duplicate of one global fit" from "two genuinely different motions that happen to be close".
+With it off, the previous numbers are restored: oracle 2 modes, coverage 0.94, pair F1 0.95, object
+precision 0.79.
+
+### Against the stated falsification criteria
+
+* "If mode count reaches 1 per body but object precision drops, the N_x inflation is too
+  aggressive — refine the estimator, not the threshold." Mode count reached 1 and precision fell
+  to 0.11, so by that rule the estimator is at fault. The measured reason is not the inflation: it
+  is that EM converges every component onto the same global affine solution on estimated flow, so
+  there is no per-body mode to find.
+* "If 4 modes survive and the calibration now shows median r near 1, the test statistic or
+  threshold is wrong." Not reached: calibration is unchanged at median r 2.77 inside the object,
+  because the observation sigma the boundary test uses is still the forward-backward one.

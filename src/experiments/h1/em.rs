@@ -105,20 +105,50 @@ pub fn fit_layers(
             }
             prev_ll = ll;
         }
+        // Dead-component detection: components that converged onto the same motion are one
+        // component. Leaving duplicates in place is the classic mixture singularity: the
+        // log-sum-exp gains log(M) per observation for free, so BIC prefers more copies of the
+        // same model. Duplicates are collapsed before the likelihood is scored.
+        let mut keep: Vec<usize> = Vec::new();
+        for k in 0..models.len() {
+            if !cfg.dedupe_duplicate_modes {
+                keep.push(k);
+                continue;
+            }
+            let mut dup = false;
+            for j in &keep {
+                let mut same = true;
+                for c in 0..6 {
+                    if (models[k].affine[c] - models[*j].affine[c]).abs() > 1e-3 {
+                        same = false;
+                        break;
+                    }
+                }
+                if same && (models[k].covariance - models[*j].covariance).abs() < 1e-2 {
+                    dup = true;
+                    break;
+                }
+            }
+            if !dup {
+                keep.push(k);
+            }
+        }
+        let effective_modes = keep.len().max(1);
+
         // Final responsibilities and log-likelihood.
         let mut ll = 0.0;
         {
-            let mut acc = vec![vec![0.0; modes]; n_groups];
+            let mut acc = vec![vec![0.0; effective_modes]; n_groups];
             for i in 0..n {
                 let o = &obs[i];
                 if !o.visible {
                     continue;
                 }
                 let g = groups[i];
-                for k in 0..modes {
-                    let r = models[k].residual(o, width, height);
-                    let var = o.variance + models[k].covariance.max(cfg.covariance_floor);
-                    acc[g][k] += -0.5 * ((r[0] * r[0] + r[1] * r[1]) / var + var.ln());
+                for (slot, k) in keep.iter().enumerate() {
+                    let r = models[*k].residual(o, width, height);
+                    let var = o.variance + models[*k].covariance.max(cfg.covariance_floor);
+                    acc[g][slot] += -0.5 * ((r[0] * r[0] + r[1] * r[1]) / var + var.ln());
                 }
             }
             for a in acc.iter() {
@@ -129,16 +159,17 @@ pub fn fit_layers(
             }
         }
         if best.as_ref().map(|(b, _, _, _)| ll > *b).unwrap_or(true) {
-            let fits: Vec<LayerFit> = models
+            let fits: Vec<LayerFit> = keep
                 .iter()
                 .enumerate()
-                .map(|(k, m)| {
+                .map(|(new_id, k)| {
+                    let m = &models[*k];
                     let support: f64 = (0..n)
                         .filter(|i| obs[*i].visible)
-                        .map(|i| q[groups[i]][k] * obs[i].weight)
+                        .map(|i| q[groups[i]][*k] * obs[i].weight)
                         .sum();
                     LayerFit {
-                        mode: k,
+                        mode: new_id,
                         family: m.family,
                         affine: m.affine,
                         flexible: m.flexible.clone(),
@@ -153,18 +184,20 @@ pub fn fit_layers(
     let (ll, fits, iterations, converged) = best.unwrap_or((0.0, Vec::new(), 0, false));
     // BIC with an effective sample size that does not count every pixel as independent.
     let n_eff = effective_sample_size(obs, cfg);
-    let params = fits.iter().map(|f| 6 + f.flexible.len()).sum::<usize>() + modes;
+    let effective = fits.len().max(1);
+    let params = fits.iter().map(|f| 6 + f.flexible.len()).sum::<usize>() + effective;
     let bic = -2.0 * ll + params as f64 * n_eff.ln();
     (
         fits,
         LayerResult {
-            modes,
+            modes: effective,
             uncertain_modes: false,
             bic,
             held_out_log_likelihood: ll,
             iterations,
             converged,
             restarts: cfg.em_restarts,
+            boundary_statistics: Vec::new(),
         },
     )
 }
@@ -367,4 +400,131 @@ pub fn merge_similar_modes(
         out.push(f);
     }
     out
+}
+
+/// Boundary evidence test between adjacent modes (Q3 diagnostic, review direction 1).
+///
+/// For two modes sharing a boundary, `delta(x) = phi_k(x) - phi_l(x)` and
+/// `Sigma_delta = Sigma_k + Sigma_l + N_x * Sigma_flow`. The mean Mahalanobis statistic over the
+/// boundary points is compared with a chi-square threshold: below it the two sides are not
+/// distinguishable and the modes describe one surface; above it they are.
+///
+/// `N_x` inflates the per-point uncertainty by the residual correlation length, because
+/// neighbouring pixels do not carry independent evidence.
+pub fn boundary_test_merge(
+    fits: &[LayerFit],
+    obs: &[Observation],
+    cfg: &H1Config,
+    width: f64,
+    height: f64,
+) -> (Vec<LayerFit>, Vec<f64>) {
+    let models: Vec<Model> = fits
+        .iter()
+        .map(|f| Model {
+            family: f.family,
+            affine: f.affine,
+            covariance: f.covariance,
+            flexible: f.flexible.clone(),
+        })
+        .collect();
+    // Hard assignment per observation.
+    let assign: Vec<usize> = obs
+        .iter()
+        .map(|o| {
+            let mut best = (0usize, f64::INFINITY);
+            for (k, m) in models.iter().enumerate() {
+                let r = m.residual(o, width, height);
+                let var = o.variance + m.covariance.max(cfg.covariance_floor);
+                let d = (r[0] * r[0] + r[1] * r[1]) / var;
+                if d < best.1 {
+                    best = (k, d);
+                }
+            }
+            best.0
+        })
+        .collect();
+    let mut stats: Vec<f64> = Vec::new();
+    let mut merge: Vec<Option<usize>> = vec![None; models.len()];
+    for k in 0..models.len() {
+        for l in (k + 1)..models.len() {
+            // Boundary points: observations of k with a neighbour of l (or the reverse).
+            let mut sum = 0.0;
+            let mut n = 0.0;
+            for i in 0..obs.len() {
+                if !obs[i].visible {
+                    continue;
+                }
+                let a = assign[i];
+                if a != k && a != l {
+                    continue;
+                }
+                let other = if a == k { l } else { k };
+                let mut touches = false;
+                for j in 0..obs.len() {
+                    if j == i || !obs[j].visible || assign[j] != other {
+                        continue;
+                    }
+                    let dx = obs[i].x - obs[j].x;
+                    let dy = obs[i].y - obs[j].y;
+                    if dx * dx + dy * dy <= 2.5 * 2.5 {
+                        touches = true;
+                        break;
+                    }
+                }
+                if !touches {
+                    continue;
+                }
+                let dk = models[k].predict(&obs[i], width, height);
+                let dl = models[l].predict(&obs[i], width, height);
+                let du = dk[0] - dl[0];
+                let dv = dk[1] - dl[1];
+                let sigma_flow = obs[i].variance;
+                let var = models[k].covariance.max(cfg.covariance_floor)
+                    + models[l].covariance.max(cfg.covariance_floor)
+                    + cfg.n_x_px * sigma_flow;
+                sum += (du * du + dv * dv) / var.max(1e-9);
+                n += 1.0;
+            }
+            if n < 3.0 {
+                continue;
+            }
+            let stat = sum / n;
+            stats.push(stat);
+            if stat < cfg.boundary_chi2 && merge[l].is_none() {
+                merge[l] = Some(k);
+            }
+        }
+    }
+    // Apply merges: mode l folds into k when the boundary evidence cannot separate them.
+    let mut remap: Vec<usize> = (0..models.len()).collect();
+    for (l, target) in merge.iter().enumerate() {
+        if let Some(k) = target {
+            if *k != l {
+                remap[l] = *k;
+            }
+        }
+    }
+    let mut kept: Vec<LayerFit> = Vec::new();
+    let mut index_of: Vec<Option<usize>> = vec![None; models.len()];
+    for k in 0..models.len() {
+        let root = remap[k];
+        if root != k {
+            continue;
+        }
+        index_of[k] = Some(kept.len());
+        let mut f = fits[k].clone();
+        f.mode = kept.len();
+        kept.push(f);
+    }
+    for k in 0..models.len() {
+        let root = remap[k];
+        if root == k {
+            continue;
+        }
+        if let Some(idx) = index_of[root] {
+            let support = fits[k].support;
+            kept[idx].support += support;
+        }
+    }
+    (kept, stats)
 }
