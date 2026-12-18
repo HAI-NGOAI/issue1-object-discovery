@@ -324,3 +324,50 @@ Distinct parameter vectors on oracle: `[-0.0012,0.0002,0.2008,-0.0003,0.0000,0.0
 `[-0.0171,0.0008,2.2299,-0.0043,0.0002,0.5575]`, a Euclidean distance of 2.07 in parameter space
 and 2.03 px in u-translation. On estimated flow all four vectors are identical to four decimals,
 so the pairwise distance is 0.0000.
+
+## Calibrated sigma: applied, and it does not produce a second motion on estimated flow
+
+`sigma_inflation = 2.8` is applied wherever an observation variance is built, with its provenance
+in the config file (Q3: inside a body the forward-backward sigma is 2.8x too small).
+
+Median r after calibration, H1-A estimated:
+
+| seed | object interior | object boundary | background |
+|---|---|---|---|
+| 11 | 0.99 | 0.43 | 0.26 |
+| 13 | 0.99 | 0.41 | 0.25 |
+| 17 | 0.99 | 0.44 | 0.24 |
+
+The object interior is now calibrated exactly as intended (2.77 -> 0.99). The boundary and the
+background are **over-corrected**: their median r falls from 1.22 and 0.74 to 0.43 and 0.26, which
+means sigma is now too large there. A single uniform multiplier is right where it was measured and
+wrong elsewhere; the correction needs to be region-dependent, and the natural observable for that
+is the per-mode residual covariance, which is already estimated.
+
+H1-A, development seeds, seed 11, calibrated sigma:
+
+| condition | modes | distinct parameter vectors | covering components | coverage | pair F1 | object precision | object recall |
+|---|---|---|---|---|---|---|---|
+| oracle | 4 | 1 | 2 | 0.94 | 0.95 | 0.79 | 0.94 |
+| estimated | 4 | 1 | 17 | 0.43 | 0.47 | 0.96 | 0.43 |
+
+**On estimated flow the calibrated sigma does not produce a second distinct motion.** The oracle
+condition also loses its distinct pair (2 -> 1), because the inflation makes every component's
+likelihood flat enough that one global fit wins. So the inflation buys precision on estimated flow
+(0.96 against 0.49) at the cost of coverage (0.43 against 0.58) and does not change the mode
+structure.
+
+## Boundary test re-enabled: it still cannot separate
+
+With the calibrated sigma and the boundary test on:
+
+| condition | modes before | modes after | boundary statistics | coverage | pair F1 | object precision |
+|---|---|---|---|---|---|---|
+| oracle | 4 | 3 | 1.7e-12 | 0.94 | 0.95 | 0.79 |
+| estimated | 4 | 1 | 1e-17 to 1e-15 | 1.00 | 1.00 | 0.11 |
+
+On oracle it removes one duplicate and leaves every metric unchanged, which is the correct
+behaviour for a test that finds no evidence of a boundary between identical components. On
+estimated flow it still merges everything, because the components are identical there and the
+statistic is numerically zero. It cannot be judged as a separator until components stay distinct
+on estimated flow, and that is not a threshold question.

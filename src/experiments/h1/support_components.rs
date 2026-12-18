@@ -35,13 +35,17 @@ pub fn build_components(
                 weight: conf,
                 // The propagated per-pixel uncertainty, not a fixed nominal variance: a pixel in
                 // a flow hole must not be as trustworthy as a measured one.
-                variance: cfg.sigma0_px * cfg.sigma0_px
-                    + cfg.kappa * {
-                        let fb2 =
-                            (-conf.clamp(1e-9, 1.0).ln() * 2.0 * cfg.sigma_fb_px * cfg.sigma_fb_px)
+                variance: cfg.sigma_inflation
+                    * cfg.sigma_inflation
+                    * (cfg.sigma0_px * cfg.sigma0_px
+                        + cfg.kappa * {
+                            let fb2 = (-conf.clamp(1e-9, 1.0).ln()
+                                * 2.0
+                                * cfg.sigma_fb_px
+                                * cfg.sigma_fb_px)
                                 .max(0.0);
-                        fb2
-                    },
+                            fb2
+                        }),
                 intensity: [0.0; 3],
                 visible: true,
                 group: usize::MAX,

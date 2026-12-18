@@ -117,11 +117,12 @@ pub fn run_one(
                             cfg.sigma0_px * cfg.sigma0_px + cfg.kappa * fb2
                         })
                         .collect();
-                    if vars.is_empty() {
+                    let base = if vars.is_empty() {
                         cfg.sigma0_px * cfg.sigma0_px
                     } else {
                         vars.iter().sum::<f64>() / vars.len() as f64
-                    }
+                    };
+                    cfg.sigma_inflation * cfg.sigma_inflation * base
                 },
                 intensity: [0.0; 3],
                 visible: t.mean_confidence > 0.0,

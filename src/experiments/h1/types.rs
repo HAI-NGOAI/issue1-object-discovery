@@ -58,6 +58,10 @@ pub struct H1Config {
     /// identically on every development seed (see Q3_FLOW_UNCERTAINTY_DIAGNOSTIC.md). It is
     /// the number of neighbouring pixels whose error must be treated as one observation.
     pub n_x_px: f64,
+    /// Multiplier on the reported flow uncertainty, measured by the Q3 diagnostic: inside a body
+    /// the forward-backward sigma is optimistic by this factor (median r 2.77 against 1.0 after
+    /// calibration). It is a measured calibration constant with its provenance, not a tuning knob.
+    pub sigma_inflation: f64,
     /// Chi-square threshold for the boundary evidence test, 2 degrees of freedom, 95%.
     pub boundary_chi2: f64,
     /// Enable the boundary evidence test between adjacent modes.
@@ -116,6 +120,7 @@ impl Default for H1Config {
             lambda_coherence: 1.0,
             coherence_min_px: 8,
             n_x_px: 3.0,
+            sigma_inflation: 2.8,
             boundary_chi2: 5.991,
             use_boundary_test: false,
             dedupe_duplicate_modes: false,
