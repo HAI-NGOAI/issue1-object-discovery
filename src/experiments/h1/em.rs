@@ -315,6 +315,12 @@ pub fn fit_layers(
                 let g = groups[i];
                 for k in 0..modes {
                     let r = models[k].residual(o, width, height);
+                    // Model-residual sigma was tried here (sigma^2 = sigma0^2 + N_x * mode
+                    // covariance) and it broke the oracle canary: the likelihood became identical
+                    // for every M on H1-A oracle, because every component starts at the covariance
+                    // floor and a duplicate pair then has exactly the same covariance. Reverted to
+                    // the per-observation variance, which carries the tracker's propagated
+                    // uncertainty. See H1_DEV_STATUS.md.
                     let var = o.variance + models[k].covariance.max(cfg.covariance_floor);
                     let maha = (r[0] * r[0] + r[1] * r[1]) / var;
                     // Mixture weight. Without it M identical components add ln M per group for

@@ -570,3 +570,30 @@ precision 0.05 and false-merge rate 1.000; H1-C coverage 1.00 with precision 0.2
 maximum-entropy answer when the evidence does not separate two motions, and the correct
 normalisation now lets it win. That is the next defect to diagnose and it is independent of the
 uncertainty question.
+
+## Model-residual sigma: implemented, broke the canary, reverted
+
+Tried sigma driven by the model residual rather than the tracker residual:
+`var = sigma0^2 + N_x * mode_covariance` in the E-step and the final likelihood, with the mode
+covariance being the weighted residual spread of the points assigned to that mode.
+
+Result, H1-A oracle seed 11: the likelihood became **identical for every M** (395.271 for M=1, 2
+and 3) and the criterion selected M=1. The canary regressed from 2 modes to 1.
+
+Cause: every component starts at the covariance floor, and a pair of duplicate components has
+exactly the same covariance, so with sigma driven by that covariance the duplicates are
+indistinguishable by construction - the per-observation variance was the only term that
+distinguished a point near a mode from a point far from it. The change was reverted and the canary
+re-reads 2 modes with coverage 0.89 and object precision 0.80.
+
+Recorded as a negative result. The observation that motivated it stands and is not explained away:
+on H1-B1 the within-cluster spread is 1.22 and 1.04 px against a reported sigma of 3.01 and 2.13,
+so the tracker's propagated uncertainty is 2.0 to 2.9 times larger than the residual the data
+exhibits. What that means for the separation ratio, computed against the within-cluster spread:
+
+    separation 3.01 px / sqrt(1.22^2 + 1.04^2) = 3.01 / 1.60 = 1.88
+
+Above one. So on the residual the data actually exhibits, the two motions on H1-B1 **are**
+distinguishable, and it is the tracker-derived sigma that hides them. The open question is how to
+use that residual inside the likelihood without making duplicate components indistinguishable,
+which is what the naive substitution did.
