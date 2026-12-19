@@ -629,3 +629,106 @@ fraction 0.474 and BIC margin favouring the split. Nothing here changes that num
 rule at Stage D would be a separate mechanism with a separate claim, not a repair of the motion
 result. No merge rule is registered from this table: the edge threshold cannot be derived on an
 independent set, the size signal does not separate, and the motion signal is the wrong question.
+
+## DW: the Otsu rule, registered before the run
+
+Registered before measurement, dev seed 11, no merge code in the tree.
+
+**The rule, not the number.** tau_edge is Otsu's two-class split of the per-frame Sobel-magnitude
+histogram, computed by the image itself. No constant is written anywhere. A contacting pair merges
+when its boundary is on the weak side of tau.
+
+**Frame scope, fixed before the run.** One tau per window: the median of the per-frame Otsu
+thresholds over the scene's frames (8 frames at 160x120), and one decision per pair taken from the
+boundary samples in the last frame. Per-frame decisions were rejected in advance because a
+threshold that flips frame to frame is the temporal-instability risk the specification names, and
+because a single window threshold has no free choice to make after the data are seen.
+
+**Fallback order, registered in advance.** If Otsu does not put tau between the background and the
+silhouette on all three scenes, the fallback is a threshold calibrated on a different scene at the
+same dev seed (H1-B1 or H1-D2), applied blind to H1-A. If that also fails, the edge values are
+reported descriptively and no edge rule is registered.
+
+**Prediction registered alongside it, by the parent, before the run:** Otsu will split between
+interior texture and background on H1-A rather than at the silhouette, because those two modes hold
+most of the pixels and Otsu trades between-class variance against class mass.
+
+### Check 1, Otsu tau per image: FAILS, and not in the direction predicted
+
+| scene | tau per frame | window median | mass below / above | mean below | mean above |
+|---|---|---|---|---|---|
+| h1-a | 22.36 to 22.55 | 22.361 | 0.984 / 0.016 | 5.64 | 39.50 |
+| h1-b1 | - | 23.949 | same structure | - | - |
+| h1-d2 | - | 24.870 | same structure | - | - |
+
+Otsu did not split between interior texture and background. It split the bulk of the image (98.4 per
+cent of pixels, mean gradient 5.64) from a thin high-gradient tail (1.6 per cent, mean 39.50): the
+silhouette band. The prediction is wrong in direction, and the reason is visible in the masses:
+the silhouette's gradients are seven times the bulk, so between-class variance is maximised by
+cutting above the silhouette, not inside the texture.
+
+The consequence is decisive: tau 22.4 sits four times above the body/background boundary median
+(8.6). Every contacting pair on all three scenes has a boundary median below tau, so a rule "merge
+when the boundary is weak" would merge every pair, including body with background. Check 1 fails and
+the registered fallback applies.
+
+### Check 2, the three H1-A boundary pairs: FAILS on the absolute statistic
+
+Whole field, k=3 forced, dev seed 11 (the only configuration that holds body, background and
+split-off at once). Boundary gradient median with IQR, and the ratio to the frame median (5.72):
+
+| pair | boundary pairs | median | IQR | mean | ratio to frame median |
+|---|---|---|---|---|---|
+| body / split-off | 6 | 8.25 | 2.73 to 10.36 | 6.18 | 1.080 |
+| body / background | 116 | 8.75 | 5.65 to 22.21 | 15.09 | 2.636 |
+| split-off / background | 12 | 7.01 | 3.23 to 9.87 | 12.73 | 2.225 |
+
+The required ordering, split-off/body below tau below body/background, does not hold on the median:
+8.25 against 8.75 is no separation at all, and only six boundary samples carry the first number. The
+ordering does hold on the mean and the ratio (1.08 against 2.64), because the body/background
+boundary is heavy-tailed: most of its samples are ordinary texture and a minority are silhouette.
+A median test cannot see that, and the mean is the statistic the earlier tables used.
+
+Body support is different and is not the inference path: there the split-off is the 19-particle
+silhouette band, its boundary to the body has median 3.38 (IQR 3.12 to 7.21, 21 samples) against a
+frame median of 5.72, and the ratio is 1.343. That is a real, weak boundary, and it is measured on a
+fit that only exists because ground truth chose the particles.
+
+### Check 3, size ratios
+
+Whole field k=3, seed 11: split-off/body 5/568 = 0.0088, split-off/background 5/4227 = 0.0012.
+Body support: 19/501 = 0.0379. On the derivation set of DV the must-keep pairs already reach
+0.0021, 0.0031, 0.0032 and 0.0037, so smallness alone does not mark a fragmentation, and this check
+does not separate the split-off either. Reported, not promoted.
+
+### Check 4, no refit: verified bit-identical
+
+Refitting the same member set reproduces the stored `t` and `theta_dot` bit for bit on every cluster
+of all three scenes, whole field and body support, so a unit that holds the Stage C fit cannot drift
+from it:
+
+| scene / cluster | t before | theta before | bit-identical after refit |
+|---|---|---|---|
+| h1-a body | (3.983292, 0.969176) | -0.00260645 | true |
+| h1-a split-off | (1.973809, 0.581122) | -0.00330321 | true |
+| h1-b1 body 1 | (3.393653, 0.019946) | -0.00532127 | true |
+| h1-b1 body 2 | (3.524864, 0.049241) | -0.00196474 | true |
+| h1-d2 body 1 | (-2.940441, 0.043919) | 0.00283127 | true |
+| h1-d2 body 2 | (-4.967450, 0.036134) | -0.00008747 | true |
+
+The contrast is the point: if the unit refitted on the union, the body fit would move from
+(3.982, 0.992) to (3.915, 0.980) on body support, 0.068 px/frame, and the rotation from -0.001034
+to -0.001295. With no refit that change is zero by construction, and it is shown rather than
+asserted.
+
+### DW verdict: no edge rule is registered
+
+Check 1 fails, and its registered fallback fails for the same reason: the same histogram shape
+appears on H1-B1 and H1-D2, whose window taus are 23.9 and 24.9 against boundary medians of 6.7 to
+7.9. Check 2 fails on the median, and its ratio form fails on the DV derivation set, where must-keep
+pairs reach 0.688 and 0.945 against the split-off's 1.08. Check 3 does not separate. Check 4 passes.
+
+Three of the four checks that gate the merge do not pass, so no Stage D merge code is written and no
+threshold is registered; the edge statistic is recorded descriptively with its numbers. H1-A's
+motion result is untouched: whole-field k=2, body and background, no third cluster at the selected
+count; body support k=2 with the 19-particle split-off at boundary fraction 0.474.

@@ -1676,6 +1676,24 @@ fn main() -> Result<()> {
             let (stats, pairs) = v2::units::pair_report(&particles, &fit, best);
             let frame = &scene.frames[last];
             let grad_frame_median = v2::units::frame_grad_median(frame);
+            // Frame scope of tau, registered before the run: one tau per window, the median of the
+            // per-frame Otsu thresholds, with one decision per pair from the last frame's boundary.
+            let mut taus: Vec<f64> = Vec::new();
+            for (i, fr) in scene.frames.iter().enumerate() {
+                let o = v2::units::otsu_threshold(fr);
+                println!(
+                    "otsu frame={} tau={:.3} mass_low={:.3} mass_high={:.3} mean_low={:.2} mean_high={:.2} between={:.3}",
+                    i, o.tau, o.mass_low, o.mass_high, o.mean_low, o.mean_high, o.between_variance
+                );
+                taus.push(o.tau);
+            }
+            taus.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+            let tau_window = if taus.is_empty() {
+                f64::NAN
+            } else {
+                taus[taus.len() / 2]
+            };
+            println!("tau_window_median={:.3} frames={}", tau_window, taus.len());
             let mut members: Vec<Vec<usize>> = vec![Vec::new(); best];
             for (i, &a) in fit.assign.iter().enumerate() {
                 if a < best {
@@ -1758,9 +1776,39 @@ fn main() -> Result<()> {
                     f64::NAN
                 };
                 println!(
-                    "  edge c{}-c{} ratio={:.3} grad_mean={:.2} frame_median={:.2} boundary_pairs={} | size_ratio={:.4}",
-                    p.i, p.j, e.edge_ratio, e.grad_mean, e.grad_frame_median, e.boundary_pairs, size_ratio
+                    "  edge c{}-c{} ratio={:.3} median={:.2} iqr=[{:.2},{:.2}] grad_mean={:.2} frame_median={:.2} boundary_pairs={} | size_ratio={:.4}",
+                    p.i, p.j, e.edge_ratio, e.grad_median, e.grad_q1, e.grad_q3, e.grad_mean, e.grad_frame_median, e.boundary_pairs, size_ratio
                 );
+                println!(
+                    "    edge_vs_tau c{}-c{} below_tau={} (median {:.2} vs tau {:.3})",
+                    p.i,
+                    p.j,
+                    e.grad_median < tau_window,
+                    e.grad_median,
+                    tau_window
+                );
+            }
+            // Check 4: with no refit, a unit's motion is the Stage C cluster's fit itself, copied.
+            // Shown rather than asserted: refitting the same member set reproduces the stored values
+            // bit for bit, so a unit that references the fit cannot drift from it.
+            for c in 0..best {
+                if members[c].is_empty() {
+                    continue;
+                }
+                let again = v2::fit_rigid(&particles, &members[c], true, chi2);
+                match again {
+                    Some(r) => {
+                        let same = r.t[0].to_bits() == fit.clusters[c].t[0].to_bits()
+                            && r.t[1].to_bits() == fit.clusters[c].t[1].to_bits()
+                            && r.theta_dot.to_bits() == fit.clusters[c].theta_dot.to_bits();
+                        println!(
+                            "  no_refit c{} t_before=({:.6},{:.6}) theta_before={:.8} t_after=({:.6},{:.6}) theta_after={:.8} bit_identical={}",
+                            c, fit.clusters[c].t[0], fit.clusters[c].t[1], fit.clusters[c].theta_dot,
+                            r.t[0], r.t[1], r.theta_dot, same
+                        );
+                    }
+                    None => println!("  no_refit c{} refit_failed", c),
+                }
             }
             // Fallback under test: assign each small cluster to the large cluster it is closest to in
             // motion. Reported with its margins, because equidistance is the failure mode.

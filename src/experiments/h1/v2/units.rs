@@ -369,6 +369,10 @@ pub struct EdgeStat {
     pub boundary_pairs: usize,
     /// Mean gradient magnitude at the boundary midpoints, grey levels per pixel.
     pub grad_mean: f64,
+    /// Median and quartiles of the same boundary samples, grey levels per pixel.
+    pub grad_median: f64,
+    pub grad_q1: f64,
+    pub grad_q3: f64,
     /// Median gradient magnitude over the whole frame, grey levels per pixel.
     pub grad_frame_median: f64,
     /// `grad_mean / grad_frame_median`.
@@ -387,9 +391,19 @@ fn grad_mag_at(frame: &Frame, x: usize, y: usize) -> f64 {
     if x == 0 || y == 0 || x + 1 >= frame.width || y + 1 >= frame.height {
         return 0.0;
     }
-    let gx = grey_at(frame, x + 1, y) - grey_at(frame, x - 1, y);
-    let gy = grey_at(frame, x, y + 1) - grey_at(frame, x, y - 1);
-    0.5 * (gx * gx + gy * gy).sqrt()
+    let gx = (grey_at(frame, x + 1, y - 1)
+        + 2.0 * grey_at(frame, x + 1, y)
+        + grey_at(frame, x + 1, y + 1))
+        - (grey_at(frame, x - 1, y - 1)
+            + 2.0 * grey_at(frame, x - 1, y)
+            + grey_at(frame, x - 1, y + 1));
+    let gy = (grey_at(frame, x - 1, y + 1)
+        + 2.0 * grey_at(frame, x, y + 1)
+        + grey_at(frame, x + 1, y + 1))
+        - (grey_at(frame, x - 1, y - 1)
+            + 2.0 * grey_at(frame, x, y - 1)
+            + grey_at(frame, x + 1, y - 1));
+    (gx * gx + gy * gy).sqrt() / 8.0
 }
 
 /// Median gradient magnitude over the frame, the reference a boundary is judged against.
@@ -418,6 +432,7 @@ pub fn pair_edge(
 ) -> EdgeStat {
     let mut sum = 0.0;
     let mut count = 0usize;
+    let mut samples: Vec<f64> = Vec::new();
     let r2 = radius * radius;
     for &a in idx_i {
         let pa = &particles[a];
@@ -434,6 +449,7 @@ pub fn pair_edge(
                 continue;
             }
             sum += grad_mag_at(frame, mx, my);
+            samples.push(grad_mag_at(frame, mx, my));
             count += 1;
         }
     }
@@ -442,14 +458,121 @@ pub fn pair_edge(
     } else {
         f64::NAN
     };
+    samples.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+    let q = |p: f64| -> f64 {
+        if samples.is_empty() {
+            return f64::NAN;
+        }
+        let idx = ((samples.len() as f64 - 1.0) * p).round() as usize;
+        samples[idx.min(samples.len() - 1)]
+    };
     EdgeStat {
         boundary_pairs: count,
         grad_mean,
+        grad_median: q(0.5),
+        grad_q1: q(0.25),
+        grad_q3: q(0.75),
         grad_frame_median,
         edge_ratio: if grad_frame_median > 0.0 {
             grad_mean / grad_frame_median
         } else {
             f64::NAN
         },
+    }
+}
+
+/// Otsu's two-class split of a frame's Sobel-magnitude histogram, in grey levels per pixel.
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct OtsuStat {
+    /// Threshold between the two classes.
+    pub tau: f64,
+    /// Fraction of pixels below and above the threshold.
+    pub mass_low: f64,
+    pub mass_high: f64,
+    /// Mean magnitude of each class.
+    pub mean_low: f64,
+    pub mean_high: f64,
+    /// Between-class variance at the split, the quantity Otsu maximises.
+    pub between_variance: f64,
+}
+
+/// Otsu two-class threshold on the frame's Sobel magnitude. No free parameter: the image picks
+/// its own split. Which pair of modes that split separates is reported, not assumed.
+pub fn otsu_threshold(frame: &Frame) -> OtsuStat {
+    let mut mags = Vec::with_capacity(frame.width * frame.height);
+    let mut max = 0.0f64;
+    for y in 1..frame.height.saturating_sub(1) {
+        for x in 1..frame.width.saturating_sub(1) {
+            let m = grad_mag_at(frame, x, y);
+            if m > max {
+                max = m;
+            }
+            mags.push(m);
+        }
+    }
+    if mags.is_empty() || max <= 0.0 {
+        return OtsuStat {
+            tau: f64::NAN,
+            mass_low: f64::NAN,
+            mass_high: f64::NAN,
+            mean_low: f64::NAN,
+            mean_high: f64::NAN,
+            between_variance: f64::NAN,
+        };
+    }
+    const BINS: usize = 256;
+    let mut hist = vec![0.0f64; BINS];
+    for m in &mags {
+        let b = ((m / max) * (BINS as f64 - 1.0)).round() as usize;
+        hist[b.min(BINS - 1)] += 1.0;
+    }
+    let total: f64 = hist.iter().sum();
+    let mut sum_all = 0.0;
+    for (i, h) in hist.iter().enumerate() {
+        sum_all += (i as f64) * h;
+    }
+    let mut w_low = 0.0;
+    let mut sum_low = 0.0;
+    let mut best = (0.0f64, 0usize);
+    for (i, h) in hist.iter().enumerate() {
+        w_low += h;
+        sum_low += (i as f64) * h;
+        let w_high = total - w_low;
+        if w_low <= 0.0 || w_high <= 0.0 {
+            continue;
+        }
+        let m_low = sum_low / w_low;
+        let m_high = (sum_all - sum_low) / w_high;
+        let between = w_low * w_high * (m_low - m_high) * (m_low - m_high);
+        if between > best.0 {
+            best = (between, i);
+        }
+    }
+    let (between_variance, split) = best;
+    let bin_w = max / (BINS as f64 - 1.0);
+    let mut w_low = 0.0;
+    let mut sum_low = 0.0;
+    for (i, h) in hist.iter().enumerate() {
+        if i <= split {
+            w_low += h;
+            sum_low += (i as f64) * h;
+        }
+    }
+    let w_high = total - w_low;
+    OtsuStat {
+        tau: (split as f64 + 0.5) * bin_w,
+        mass_low: w_low / total,
+        mass_high: w_high / total,
+        mean_low: if w_low > 0.0 {
+            sum_low / w_low * bin_w
+        } else {
+            f64::NAN
+        },
+        mean_high: if w_high > 0.0 {
+            (sum_all - sum_low) / w_high * bin_w
+        } else {
+            f64::NAN
+        },
+        between_variance: between_variance / (total * total),
     }
 }
