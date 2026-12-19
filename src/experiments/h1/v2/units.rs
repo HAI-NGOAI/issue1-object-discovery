@@ -377,6 +377,10 @@ pub struct EdgeStat {
     pub grad_frame_median: f64,
     /// `grad_mean / grad_frame_median`.
     pub edge_ratio: f64,
+    /// Fraction of boundary samples strictly above the frame's Otsu tau (the strong class).
+    pub frac_above_tau: f64,
+    /// The tau the fraction was taken against.
+    pub tau: f64,
 }
 
 fn grey_at(frame: &Frame, x: usize, y: usize) -> f64 {
@@ -429,6 +433,7 @@ pub fn pair_edge(
     idx_j: &[usize],
     radius: f64,
     grad_frame_median: f64,
+    tau: f64,
 ) -> EdgeStat {
     let mut sum = 0.0;
     let mut count = 0usize;
@@ -478,6 +483,12 @@ pub fn pair_edge(
         } else {
             f64::NAN
         },
+        frac_above_tau: if samples.is_empty() {
+            f64::NAN
+        } else {
+            samples.iter().filter(|m| **m > tau).count() as f64 / samples.len() as f64
+        },
+        tau,
     }
 }
 

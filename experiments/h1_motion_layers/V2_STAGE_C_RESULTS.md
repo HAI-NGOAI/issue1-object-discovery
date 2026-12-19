@@ -732,3 +732,70 @@ Three of the four checks that gate the merge do not pass, so no Stage D merge co
 threshold is registered; the edge statistic is recorded descriptively with its numbers. H1-A's
 motion result is untouched: whole-field k=2, body and background, no third cluster at the selected
 count; body support k=2 with the 19-particle split-off at boundary fraction 0.474.
+
+## DX: strong-class fraction, registered before the run
+
+Registered before measurement, dev seed 11, no merge code in the tree.
+
+**Statistic.** The boundary is heavy-tailed, so the median throws the signal away. For each pair,
+the fraction of boundary gradient samples strictly above the frame's Otsu tau, which is the
+strong-class boundary the image chose for itself. Reported with a Wilson 95 per cent interval.
+
+**Success criterion, on the derivation set only** (every H1 scenario except H1-A, whole field, seed
+11): let V be the smallest Wilson lower bound among the must-keep pairs. Separation counts if, and
+only if, V is above zero and the H1-A split-off's Wilson upper bound is below V. If the must-keep
+fractions reach down to zero on the derivation set, the route ends there and no threshold is taken
+from H1-A.
+
+**Frame scope** stays as in DW: one tau per window, the median of the per-frame Otsu thresholds.
+
+### DX result: the fraction test fails on the derivation set, so the edge route ends
+
+Strong-class fraction (boundary samples above the frame's Otsu tau), Wilson 95 per cent interval:
+
+| pair | count / n | fraction | Wilson 95% |
+|---|---|---|---|
+| h1-a body / split-off, whole field k=3 | 0 / 6 | 0.000 | 0.000 to 0.390 |
+| h1-a body / background, whole field k=3 | 29 / 116 | 0.250 | 0.180 to 0.336 |
+| h1-a split-off / background, whole field k=3 | 3 / 12 | 0.250 | 0.089 to 0.532 |
+| h1-a body / split-off, body support | 2 / 21 | 0.095 | 0.027 to 0.289 |
+| h1-e c0-c3, must keep | 0 / 58 | 0.000 | 0.000 to 0.062 |
+| h1-c c0-c2, must keep | 0 / 14 | 0.000 | 0.000 to 0.215 |
+| h1-e c0-c1, must keep | 0 / 11 | 0.000 | 0.000 to 0.259 |
+| test-r c2-c3, must keep | 0 / 11 | 0.000 | 0.000 to 0.259 |
+| h1-b1 c1-c3, must keep | 2 / 6 | 0.333 | 0.097 to 0.700 |
+
+The derivation set reaches down to zero on nine pairs, one of them with 58 samples (h1-e c0-c3).
+Under the registered criterion V is therefore zero, and the criterion says the route ends there. It
+does: the H1-A split-off's 0.000 cannot be separated from a must-keep pair with the same statistic
+and a larger sample. The fraction test is the third edge statistic to fail, after the absolute
+median (DW check 2) and the ratio (DV derivation set), and it fails for the same underlying reason:
+the boundary between a surface and its own silhouette band is not distinguishable, by any single
+number, from the boundary between two surfaces on this renderer.
+
+### Which support H1-A's registered criterion evaluates
+
+`H1_PROTOCOL.md`, "Acceptance criteria (preregistered)", first bullet: **H1-A** requires a 50 per
+cent reduction in mean fragmentation against the SLIC baseline on the **estimated-flow** test run,
+mean pixel purity at least 0.8, foreground recall not more than 0.05 below the baseline, and
+consistency on at least 70 per cent of test seeds. The scenario is one rigid surface, one object,
+one motion mode.
+
+Nothing in that criterion names a cluster count, a split-off group, or body support: the measure is
+fragmentation on the estimated-flow run, and the test seeds 101-149 are still unexecuted. The
+19-particle split-off at boundary fraction 0.474 is a ground-truth-restricted diagnostic
+(`support=body`), which is evaluator-only and not the inference path. A motion NO-GO recorded on the
+strength of the split-off alone is therefore stronger than the registered criterion supports, and
+`H1_PROTOCOL.md` already records the criterion as unsatisfiable as written, with replacement wording
+pending.
+
+The narrower, defensible statement: on the inference path H1-A selects k=2 (body and background)
+with no third cluster at dev seed 11; the body-support diagnostic shows a boundary-layer split; the
+registered criterion cannot be evaluated until its wording is amended and the frozen test seeds run.
+
+### DX recommendation, not built
+
+No third edge statistic is tried. The recommendation to the owner is to stop repairing, keep the
+motion claim as measured, and register the silhouette band as an ambiguity class under the Issue 11
+mechanism, because those pixels are mixed coverage by construction and belong to neither unit. That
+is a proposal for the owner to rule on; no code for it exists.

@@ -1,6 +1,6 @@
 # Common-factor separation: measured identifiability results
 
-Schema `issue1.factors.v1`, config hash `fnv1a128:d9a237224bd7e19b2d9368f9bb8e049b`, 5 seeds (1000, 1017, 1034, 1051, 1068), 90 cases, 10.9 s wall clock.
+Schema `issue1.factors.v1`, config hash `fnv1a128:d9a237224bd7e19b2d9368f9bb8e049b`, 5 seeds (1000, 1017, 1034, 1051, 1068), 90 cases, 10.5 s wall clock.
 
 ## Registered pass rule
 
@@ -16,109 +16,109 @@ Schema `issue1.factors.v1`, config hash `fnv1a128:d9a237224bd7e19b2d9368f9bb8e04
 | scenario | family | method | recon | subspace | faL | faF | iter | ms | status |
 |---|---|---|---|---|---|---|---|---|---|
 | abrupt_changes | temporal | low_rank_only | 0.108 | 0.138 | 1.000 | 0.000 | 6 | 0.12 | converged,converged,converged,converged,converged |
-| abrupt_changes | temporal | low_rank_plus_elementwise_sparse | 0.108 | 0.138 | 1.000 | 1.000 | 283 | 6.45 | converged,converged,converged,converged,converged |
+| abrupt_changes | temporal | low_rank_plus_elementwise_sparse | 0.108 | 0.138 | 1.000 | 1.000 | 283 | 6.31 | converged,converged,converged,converged,converged |
 | abrupt_changes | temporal | measured_nuisance_regression | 0.000 | 0.163 | 0.999 | 1.000 | 1 | 0.02 | converged,converged,converged,converged,converged |
 | abrupt_changes | temporal | no_separation | 1.000 | 1.000 | 0.000 | 0.000 | 0 | 0.00 | converged,converged,converged,converged,converged |
-| abrupt_changes | temporal | selected_pdhg_group_local | 0.049 | 1.000 | 0.000 | 1.000 | 133 | 3.10 | degenerate_components,weak_separation_angle |
+| abrupt_changes | temporal | selected_pdhg_group_local | 0.049 | 1.000 | 0.000 | 1.000 | 133 | 3.02 | degenerate_components,weak_separation_angle |
 | dense_local_effects | model_mismatch | low_rank_only | 0.307 | 0.167 | 0.992 | 0.000 | 5 | 0.11 | converged,converged,converged,converged,converged |
-| dense_local_effects | model_mismatch | low_rank_plus_elementwise_sparse | 0.307 | 0.167 | 0.992 | 1.000 | 282 | 6.84 | converged,converged,converged,converged,converged |
+| dense_local_effects | model_mismatch | low_rank_plus_elementwise_sparse | 0.307 | 0.167 | 0.992 | 1.000 | 282 | 6.81 | converged,converged,converged,converged,converged |
 | dense_local_effects | model_mismatch | measured_nuisance_regression | 0.000 | 0.420 | 0.440 | 1.000 | 1 | 0.02 | converged,converged,converged,converged,converged |
 | dense_local_effects | model_mismatch | no_separation | 1.000 | 1.000 | 0.000 | 0.000 | 0 | 0.00 | converged,converged,converged,converged,converged |
-| dense_local_effects | model_mismatch | selected_pdhg_group_local | 0.130 | 1.000 | 0.000 | 1.000 | 51 | 1.35 | degenerate_components,weak_separation_angle |
+| dense_local_effects | model_mismatch | selected_pdhg_group_local | 0.130 | 1.000 | 0.000 | 1.000 | 51 | 1.16 | degenerate_components,weak_separation_angle |
 | exact_overlap | overlap | low_rank_only | 0.412 | 0.079 | 0.997 | 0.000 | 5 | 0.11 | converged,converged,converged,converged,converged |
-| exact_overlap | overlap | low_rank_plus_elementwise_sparse | 0.412 | 0.079 | 0.997 | 1.000 | 264 | 6.50 | converged,converged,converged,converged,converged |
+| exact_overlap | overlap | low_rank_plus_elementwise_sparse | 0.412 | 0.079 | 0.997 | 1.000 | 264 | 6.25 | converged,converged,converged,converged,converged |
 | exact_overlap | overlap | measured_nuisance_regression | 0.000 | 0.099 | 0.995 | 1.000 | 1 | 0.02 | converged,converged,converged,converged,converged |
 | exact_overlap | overlap | no_separation | 1.000 | 1.000 | 0.000 | 0.000 | 0 | 0.00 | converged,converged,converged,converged,converged |
-| exact_overlap | overlap | selected_pdhg_group_local | 0.182 | 1.000 | 0.000 | 1.000 | 47 | 1.17 | degenerate_components,weak_separation_angle |
+| exact_overlap | overlap | selected_pdhg_group_local | 0.182 | 1.000 | 0.000 | 1.000 | 47 | 1.11 | degenerate_components,weak_separation_angle |
 | gaussian_noise | noise | low_rank_only | 0.131 | 0.173 | 0.999 | 0.000 | 5 | 0.11 | converged,converged,converged,converged,converged |
-| gaussian_noise | noise | low_rank_plus_elementwise_sparse | 0.131 | 0.173 | 0.999 | 1.000 | 284 | 6.59 | converged,converged,converged,converged,converged |
+| gaussian_noise | noise | low_rank_plus_elementwise_sparse | 0.131 | 0.173 | 0.999 | 1.000 | 284 | 6.81 | converged,converged,converged,converged,converged |
 | gaussian_noise | noise | measured_nuisance_regression | 0.000 | 0.466 | 0.994 | 1.000 | 1 | 0.02 | converged,converged,converged,converged,converged |
 | gaussian_noise | noise | no_separation | 1.000 | 1.000 | 0.000 | 0.000 | 0 | 0.00 | converged,converged,converged,converged,converged |
-| gaussian_noise | noise | selected_pdhg_group_local | 0.055 | 1.000 | 0.000 | 1.000 | 128 | 3.17 | degenerate_components,multiple_explanations,weak_separation_angle |
-| group_support_contiguous | group_support | low_rank_only | 0.074 | 0.139 | 1.000 | 0.000 | 6 | 0.13 | converged,converged,converged,converged,converged |
-| group_support_contiguous | group_support | low_rank_plus_elementwise_sparse | 0.074 | 0.139 | 1.000 | 1.000 | 284 | 7.06 | converged,converged,converged,converged,converged |
+| gaussian_noise | noise | selected_pdhg_group_local | 0.055 | 1.000 | 0.000 | 1.000 | 128 | 2.92 | degenerate_components,multiple_explanations,weak_separation_angle |
+| group_support_contiguous | group_support | low_rank_only | 0.074 | 0.139 | 1.000 | 0.000 | 6 | 0.12 | converged,converged,converged,converged,converged |
+| group_support_contiguous | group_support | low_rank_plus_elementwise_sparse | 0.074 | 0.139 | 1.000 | 1.000 | 284 | 6.33 | converged,converged,converged,converged,converged |
 | group_support_contiguous | group_support | measured_nuisance_regression | 0.000 | 0.156 | 1.000 | 1.000 | 1 | 0.02 | converged,converged,converged,converged,converged |
 | group_support_contiguous | group_support | no_separation | 1.000 | 1.000 | 0.000 | 0.000 | 0 | 0.00 | converged,converged,converged,converged,converged |
-| group_support_contiguous | group_support | selected_pdhg_group_local | 0.034 | 0.949 | 0.978 | 1.000 | 662 | 15.36 | support_overlap,weak_separation_angle |
+| group_support_contiguous | group_support | selected_pdhg_group_local | 0.034 | 0.949 | 0.978 | 1.000 | 662 | 15.23 | support_overlap,weak_separation_angle |
 | group_support_scattered | group_support | low_rank_only | 0.061 | 0.133 | 1.000 | 0.000 | 6 | 0.12 | converged,converged,converged,converged,converged |
-| group_support_scattered | group_support | low_rank_plus_elementwise_sparse | 0.061 | 0.133 | 1.000 | 1.000 | 284 | 6.43 | converged,converged,converged,converged,converged |
-| group_support_scattered | group_support | measured_nuisance_regression | 0.000 | 0.150 | 1.000 | 1.000 | 1 | 0.03 | converged,converged,converged,converged,converged |
+| group_support_scattered | group_support | low_rank_plus_elementwise_sparse | 0.061 | 0.133 | 1.000 | 1.000 | 284 | 6.64 | converged,converged,converged,converged,converged |
+| group_support_scattered | group_support | measured_nuisance_regression | 0.000 | 0.150 | 1.000 | 1.000 | 1 | 0.02 | converged,converged,converged,converged,converged |
 | group_support_scattered | group_support | no_separation | 1.000 | 1.000 | 0.000 | 0.000 | 0 | 0.00 | converged,converged,converged,converged,converged |
-| group_support_scattered | group_support | selected_pdhg_group_local | 0.026 | 0.964 | 0.994 | 1.000 | 778 | 18.30 | support_overlap,weak_separation_angle |
-| missing_observations | missing | low_rank_only | 0.121 | 0.200 | 0.999 | 0.000 | 63 | 1.29 | converged,converged,converged,converged,converged |
-| missing_observations | missing | low_rank_plus_elementwise_sparse | 0.121 | 0.200 | 0.999 | 0.952 | 274 | 6.22 | converged,converged,converged,converged,converged |
+| group_support_scattered | group_support | selected_pdhg_group_local | 0.026 | 0.964 | 0.994 | 1.000 | 778 | 17.35 | support_overlap,weak_separation_angle |
+| missing_observations | missing | low_rank_only | 0.121 | 0.200 | 0.999 | 0.000 | 63 | 1.26 | converged,converged,converged,converged,converged |
+| missing_observations | missing | low_rank_plus_elementwise_sparse | 0.121 | 0.200 | 0.999 | 0.952 | 274 | 6.09 | converged,converged,converged,converged,converged |
 | missing_observations | missing | measured_nuisance_regression | 0.000 | 0.300 | 0.997 | 0.952 | 1 | 0.03 | converged,converged,converged,converged,converged |
 | missing_observations | missing | no_separation | 1.000 | 1.000 | 0.000 | 0.000 | 0 | 0.00 | converged,converged,converged,converged,converged |
-| missing_observations | missing | selected_pdhg_group_local | 0.052 | 1.000 | 0.000 | 1.000 | 476 | 11.53 | degenerate_components,weak_separation_angle |
-| multiple_shared_factors | rank | low_rank_only | 0.097 | 0.242 | 1.000 | 0.000 | 6 | 0.13 | converged,converged,converged,converged,converged |
-| multiple_shared_factors | rank | low_rank_plus_elementwise_sparse | 0.097 | 0.242 | 1.000 | 1.000 | 284 | 6.55 | converged,converged,converged,converged,converged |
+| missing_observations | missing | selected_pdhg_group_local | 0.052 | 1.000 | 0.000 | 1.000 | 476 | 11.22 | degenerate_components,weak_separation_angle |
+| multiple_shared_factors | rank | low_rank_only | 0.097 | 0.242 | 1.000 | 0.000 | 6 | 0.12 | converged,converged,converged,converged,converged |
+| multiple_shared_factors | rank | low_rank_plus_elementwise_sparse | 0.097 | 0.242 | 1.000 | 1.000 | 284 | 6.36 | converged,converged,converged,converged,converged |
 | multiple_shared_factors | rank | measured_nuisance_regression | 0.000 | 0.253 | 1.000 | 1.000 | 1 | 0.03 | converged,converged,converged,converged,converged |
 | multiple_shared_factors | rank | no_separation | 1.000 | 1.000 | 0.000 | 0.000 | 0 | 0.00 | converged,converged,converged,converged,converged |
-| multiple_shared_factors | rank | selected_pdhg_group_local | 0.041 | 1.000 | 0.000 | 1.000 | 149 | 3.85 | degenerate_components,multiple_explanations,weak_separation_angle |
+| multiple_shared_factors | rank | selected_pdhg_group_local | 0.041 | 1.000 | 0.000 | 1.000 | 149 | 3.38 | degenerate_components,multiple_explanations,weak_separation_angle |
 | near_overlap | overlap | low_rank_only | 0.413 | 0.100 | 0.955 | 0.000 | 5 | 0.11 | converged,converged,converged,converged,converged |
-| near_overlap | overlap | low_rank_plus_elementwise_sparse | 0.413 | 0.100 | 0.955 | 1.000 | 264 | 6.74 | converged,converged,converged,converged,converged |
+| near_overlap | overlap | low_rank_plus_elementwise_sparse | 0.413 | 0.100 | 0.955 | 1.000 | 264 | 6.19 | converged,converged,converged,converged,converged |
 | near_overlap | overlap | measured_nuisance_regression | 0.000 | 0.114 | 0.906 | 1.000 | 1 | 0.02 | converged,converged,converged,converged,converged |
 | near_overlap | overlap | no_separation | 1.000 | 1.000 | 0.000 | 0.000 | 0 | 0.00 | converged,converged,converged,converged,converged |
-| near_overlap | overlap | selected_pdhg_group_local | 0.181 | 1.000 | 0.000 | 1.000 | 47 | 1.16 | degenerate_components,weak_separation_angle |
+| near_overlap | overlap | selected_pdhg_group_local | 0.181 | 1.000 | 0.000 | 1.000 | 47 | 1.12 | degenerate_components,weak_separation_angle |
 | outlier_noise | noise | low_rank_only | 0.033 | 0.130 | 1.000 | 0.000 | 6 | 0.12 | converged,converged,converged,converged,converged |
-| outlier_noise | noise | low_rank_plus_elementwise_sparse | 0.033 | 0.130 | 1.000 | 1.000 | 1159 | 26.50 | converged,converged,converged,converged,converged |
-| outlier_noise | noise | measured_nuisance_regression | 0.000 | 0.933 | 0.761 | 1.000 | 1 | 0.03 | converged,converged,converged,converged,converged |
+| outlier_noise | noise | low_rank_plus_elementwise_sparse | 0.033 | 0.130 | 1.000 | 1.000 | 1159 | 25.33 | converged,converged,converged,converged,converged |
+| outlier_noise | noise | measured_nuisance_regression | 0.000 | 0.933 | 0.761 | 1.000 | 1 | 0.02 | converged,converged,converged,converged,converged |
 | outlier_noise | noise | no_separation | 1.000 | 1.000 | 0.000 | 0.000 | 0 | 0.00 | converged,converged,converged,converged,converged |
-| outlier_noise | noise | selected_pdhg_group_local | 0.022 | 0.905 | 0.464 | 1.000 | 1912 | 40.55 | multiple_explanations,support_overlap,weak_separation_angle |
+| outlier_noise | noise | selected_pdhg_group_local | 0.022 | 0.905 | 0.464 | 1.000 | 1912 | 38.39 | multiple_explanations,support_overlap,weak_separation_angle |
 | rank_1 | rank | low_rank_only | 0.108 | 0.138 | 1.000 | 0.000 | 6 | 0.12 | converged,converged,converged,converged,converged |
-| rank_1 | rank | low_rank_plus_elementwise_sparse | 0.108 | 0.138 | 1.000 | 1.000 | 283 | 6.57 | converged,converged,converged,converged,converged |
-| rank_1 | rank | measured_nuisance_regression | 0.000 | 0.163 | 0.999 | 1.000 | 1 | 0.03 | converged,converged,converged,converged,converged |
+| rank_1 | rank | low_rank_plus_elementwise_sparse | 0.108 | 0.138 | 1.000 | 1.000 | 283 | 6.26 | converged,converged,converged,converged,converged |
+| rank_1 | rank | measured_nuisance_regression | 0.000 | 0.163 | 0.999 | 1.000 | 1 | 0.19 | converged,converged,converged,converged,converged |
 | rank_1 | rank | no_separation | 1.000 | 1.000 | 0.000 | 0.000 | 0 | 0.00 | converged,converged,converged,converged,converged |
-| rank_1 | rank | selected_pdhg_group_local | 0.049 | 1.000 | 0.000 | 1.000 | 133 | 3.15 | degenerate_components,weak_separation_angle |
-| rank_3 | rank | low_rank_only | 0.098 | 0.240 | 1.000 | 0.000 | 6 | 0.13 | converged,converged,converged,converged,converged |
-| rank_3 | rank | low_rank_plus_elementwise_sparse | 0.098 | 0.240 | 1.000 | 1.000 | 284 | 6.77 | converged,converged,converged,converged,converged |
+| rank_1 | rank | selected_pdhg_group_local | 0.049 | 1.000 | 0.000 | 1.000 | 133 | 3.02 | degenerate_components,weak_separation_angle |
+| rank_3 | rank | low_rank_only | 0.098 | 0.240 | 1.000 | 0.000 | 6 | 0.12 | converged,converged,converged,converged,converged |
+| rank_3 | rank | low_rank_plus_elementwise_sparse | 0.098 | 0.240 | 1.000 | 1.000 | 284 | 6.33 | converged,converged,converged,converged,converged |
 | rank_3 | rank | measured_nuisance_regression | 0.000 | 0.248 | 1.000 | 1.000 | 1 | 0.03 | converged,converged,converged,converged,converged |
 | rank_3 | rank | no_separation | 1.000 | 1.000 | 0.000 | 0.000 | 0 | 0.00 | converged,converged,converged,converged,converged |
-| rank_3 | rank | selected_pdhg_group_local | 0.041 | 1.000 | 0.000 | 1.000 | 145 | 3.40 | degenerate_components,multiple_explanations,weak_separation_angle |
-| rank_5 | rank | low_rank_only | 0.117 | 0.317 | 1.000 | 0.000 | 5 | 0.11 | converged,converged,converged,converged,converged |
-| rank_5 | rank | low_rank_plus_elementwise_sparse | 0.117 | 0.317 | 1.000 | 1.000 | 283 | 6.64 | converged,converged,converged,converged,converged |
-| rank_5 | rank | measured_nuisance_regression | 0.000 | 0.316 | 1.000 | 1.000 | 1 | 0.04 | converged,converged,converged,converged,converged |
+| rank_3 | rank | selected_pdhg_group_local | 0.041 | 1.000 | 0.000 | 1.000 | 145 | 3.25 | degenerate_components,multiple_explanations,weak_separation_angle |
+| rank_5 | rank | low_rank_only | 0.117 | 0.317 | 1.000 | 0.000 | 5 | 0.10 | converged,converged,converged,converged,converged |
+| rank_5 | rank | low_rank_plus_elementwise_sparse | 0.117 | 0.317 | 1.000 | 1.000 | 283 | 6.33 | converged,converged,converged,converged,converged |
+| rank_5 | rank | measured_nuisance_regression | 0.000 | 0.316 | 1.000 | 1.000 | 1 | 0.03 | converged,converged,converged,converged,converged |
 | rank_5 | rank | no_separation | 1.000 | 1.000 | 0.000 | 0.000 | 0 | 0.00 | converged,converged,converged,converged,converged |
-| rank_5 | rank | selected_pdhg_group_local | 0.049 | 1.000 | 0.000 | 1.000 | 122 | 2.88 | degenerate_components,weak_separation_angle |
-| rank_misspecification_high | rank_misspecification | low_rank_only | 0.219 | 0.721 | 0.998 | 0.000 | 5 | 0.11 | converged,converged,converged,converged,converged |
-| rank_misspecification_high | rank_misspecification | low_rank_plus_elementwise_sparse | 0.219 | 0.721 | 0.998 | 1.000 | 281 | 6.43 | converged,converged,converged,converged,converged |
+| rank_5 | rank | selected_pdhg_group_local | 0.049 | 1.000 | 0.000 | 1.000 | 122 | 2.75 | degenerate_components,weak_separation_angle |
+| rank_misspecification_high | rank_misspecification | low_rank_only | 0.219 | 0.721 | 0.998 | 0.000 | 5 | 0.10 | converged,converged,converged,converged,converged |
+| rank_misspecification_high | rank_misspecification | low_rank_plus_elementwise_sparse | 0.219 | 0.721 | 0.998 | 1.000 | 281 | 6.32 | converged,converged,converged,converged,converged |
 | rank_misspecification_high | rank_misspecification | measured_nuisance_regression | 0.000 | 0.248 | 1.000 | 1.000 | 1 | 0.03 | converged,converged,converged,converged,converged |
 | rank_misspecification_high | rank_misspecification | no_separation | 1.000 | 1.000 | 0.000 | 0.000 | 0 | 0.00 | converged,converged,converged,converged,converged |
-| rank_misspecification_high | rank_misspecification | selected_pdhg_group_local | 0.109 | 1.000 | 0.000 | 1.000 | 235 | 5.47 | degenerate_components,weak_separation_angle |
+| rank_misspecification_high | rank_misspecification | selected_pdhg_group_local | 0.109 | 1.000 | 0.000 | 1.000 | 235 | 5.40 | degenerate_components,weak_separation_angle |
 | rank_misspecification_low | rank_misspecification | low_rank_only | 0.035 | 0.044 | 1.000 | 0.000 | 6 | 0.13 | converged,converged,converged,converged,converged |
-| rank_misspecification_low | rank_misspecification | low_rank_plus_elementwise_sparse | 0.035 | 0.044 | 1.000 | 1.000 | 295 | 6.99 | converged,converged,converged,converged,converged |
-| rank_misspecification_low | rank_misspecification | measured_nuisance_regression | 0.000 | 0.163 | 0.999 | 1.000 | 1 | 0.02 | converged,converged,converged,converged,converged |
+| rank_misspecification_low | rank_misspecification | low_rank_plus_elementwise_sparse | 0.035 | 0.044 | 1.000 | 1.000 | 295 | 6.69 | converged,converged,converged,converged,converged |
+| rank_misspecification_low | rank_misspecification | measured_nuisance_regression | 0.000 | 0.163 | 0.999 | 1.000 | 1 | 0.03 | converged,converged,converged,converged,converged |
 | rank_misspecification_low | rank_misspecification | no_separation | 1.000 | 1.000 | 0.000 | 0.000 | 0 | 0.00 | converged,converged,converged,converged,converged |
-| rank_misspecification_low | rank_misspecification | selected_pdhg_group_local | 0.016 | 0.980 | 0.994 | 1.000 | 2565 | 60.67 | support_overlap,weak_separation_angle |
-| strong_separation | separable | low_rank_only | 0.108 | 0.138 | 1.000 | 0.000 | 6 | 0.12 | converged,converged,converged,converged,converged |
-| strong_separation | separable | low_rank_plus_elementwise_sparse | 0.108 | 0.138 | 1.000 | 1.000 | 283 | 6.54 | converged,converged,converged,converged,converged |
+| rank_misspecification_low | rank_misspecification | selected_pdhg_group_local | 0.016 | 0.980 | 0.994 | 1.000 | 2565 | 57.66 | support_overlap,weak_separation_angle |
+| strong_separation | separable | low_rank_only | 0.108 | 0.138 | 1.000 | 0.000 | 6 | 0.13 | converged,converged,converged,converged,converged |
+| strong_separation | separable | low_rank_plus_elementwise_sparse | 0.108 | 0.138 | 1.000 | 1.000 | 283 | 6.33 | converged,converged,converged,converged,converged |
 | strong_separation | separable | measured_nuisance_regression | 0.000 | 0.163 | 0.999 | 1.000 | 1 | 0.02 | converged,converged,converged,converged,converged |
 | strong_separation | separable | no_separation | 1.000 | 1.000 | 0.000 | 0.000 | 0 | 0.00 | converged,converged,converged,converged,converged |
-| strong_separation | separable | selected_pdhg_group_local | 0.049 | 1.000 | 0.000 | 1.000 | 133 | 3.21 | degenerate_components,weak_separation_angle |
-| temporal_smoothness | temporal | low_rank_only | 0.130 | 0.126 | 1.000 | 0.000 | 5 | 0.11 | converged,converged,converged,converged,converged |
-| temporal_smoothness | temporal | low_rank_plus_elementwise_sparse | 0.130 | 0.126 | 1.000 | 1.000 | 282 | 6.51 | converged,converged,converged,converged,converged |
+| strong_separation | separable | selected_pdhg_group_local | 0.049 | 1.000 | 0.000 | 1.000 | 133 | 3.06 | degenerate_components,weak_separation_angle |
+| temporal_smoothness | temporal | low_rank_only | 0.130 | 0.126 | 1.000 | 0.000 | 5 | 0.10 | converged,converged,converged,converged,converged |
+| temporal_smoothness | temporal | low_rank_plus_elementwise_sparse | 0.130 | 0.126 | 1.000 | 1.000 | 282 | 6.31 | converged,converged,converged,converged,converged |
 | temporal_smoothness | temporal | measured_nuisance_regression | 0.000 | 0.143 | 0.999 | 1.000 | 1 | 0.02 | converged,converged,converged,converged,converged |
 | temporal_smoothness | temporal | no_separation | 1.000 | 1.000 | 0.000 | 0.000 | 0 | 0.00 | converged,converged,converged,converged,converged |
-| temporal_smoothness | temporal | selected_pdhg_group_local | 0.055 | 1.000 | 0.000 | 1.000 | 82 | 1.98 | degenerate_components,weak_separation_angle |
+| temporal_smoothness | temporal | selected_pdhg_group_local | 0.055 | 1.000 | 0.000 | 1.000 | 82 | 1.92 | degenerate_components,weak_separation_angle |
 | weak_separation_angle | overlap | low_rank_only | 0.459 | 0.130 | 0.965 | 0.000 | 5 | 0.11 | converged,converged,converged,converged,converged |
-| weak_separation_angle | overlap | low_rank_plus_elementwise_sparse | 0.459 | 0.130 | 0.965 | 1.000 | 264 | 6.44 | converged,converged,converged,converged,converged |
+| weak_separation_angle | overlap | low_rank_plus_elementwise_sparse | 0.459 | 0.130 | 0.965 | 1.000 | 264 | 6.03 | converged,converged,converged,converged,converged |
 | weak_separation_angle | overlap | measured_nuisance_regression | 0.000 | 0.146 | 0.911 | 1.000 | 1 | 0.02 | converged,converged,converged,converged,converged |
 | weak_separation_angle | overlap | no_separation | 1.000 | 1.000 | 0.000 | 0.000 | 0 | 0.00 | converged,converged,converged,converged,converged |
-| weak_separation_angle | overlap | selected_pdhg_group_local | 0.202 | 1.000 | 0.000 | 1.000 | 45 | 1.11 | degenerate_components,weak_separation_angle |
+| weak_separation_angle | overlap | selected_pdhg_group_local | 0.202 | 1.000 | 0.000 | 1.000 | 45 | 1.07 | degenerate_components,weak_separation_angle |
 
 ## Family summary and verdicts
 
 | family | scenarios | cases | pass | fail | mean recon | sd recon | mean faL | sd faL | mean faF | mean iter | mean ms | unresolved |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| group_support | 2 | 10 | 0 | 10 | 0.030 | 0.005 | 0.986 | 0.010 | 1.000 | 720 | 16.83 | 10 |
-| missing | 1 | 5 | 0 | 5 | 0.052 | 0.006 | 0.000 | 0.000 | 1.000 | 476 | 11.53 | 5 |
-| model_mismatch | 1 | 5 | 5 | 0 | 0.130 | 0.004 | 0.000 | 0.000 | 1.000 | 51 | 1.35 | 5 |
-| noise | 2 | 10 | 5 | 5 | 0.038 | 0.018 | 0.232 | 0.314 | 1.000 | 1020 | 21.86 | 10 |
-| overlap | 3 | 15 | 15 | 0 | 0.188 | 0.039 | 0.000 | 0.000 | 1.000 | 46 | 1.15 | 15 |
-| rank | 4 | 20 | 0 | 20 | 0.045 | 0.005 | 0.000 | 0.000 | 1.000 | 137 | 3.32 | 20 |
-| rank_misspecification | 2 | 10 | 10 | 0 | 0.062 | 0.049 | 0.497 | 0.524 | 1.000 | 1400 | 33.07 | 10 |
-| separable | 1 | 5 | 0 | 5 | 0.049 | 0.004 | 0.000 | 0.000 | 1.000 | 133 | 3.21 | 5 |
-| temporal | 2 | 10 | 0 | 10 | 0.052 | 0.005 | 0.000 | 0.000 | 1.000 | 107 | 2.54 | 10 |
+| group_support | 2 | 10 | 0 | 10 | 0.030 | 0.005 | 0.986 | 0.010 | 1.000 | 720 | 16.29 | 10 |
+| missing | 1 | 5 | 0 | 5 | 0.052 | 0.006 | 0.000 | 0.000 | 1.000 | 476 | 11.22 | 5 |
+| model_mismatch | 1 | 5 | 5 | 0 | 0.130 | 0.004 | 0.000 | 0.000 | 1.000 | 51 | 1.16 | 5 |
+| noise | 2 | 10 | 5 | 5 | 0.038 | 0.018 | 0.232 | 0.314 | 1.000 | 1020 | 20.66 | 10 |
+| overlap | 3 | 15 | 15 | 0 | 0.188 | 0.039 | 0.000 | 0.000 | 1.000 | 46 | 1.10 | 15 |
+| rank | 4 | 20 | 0 | 20 | 0.045 | 0.005 | 0.000 | 0.000 | 1.000 | 137 | 3.10 | 20 |
+| rank_misspecification | 2 | 10 | 10 | 0 | 0.062 | 0.049 | 0.497 | 0.524 | 1.000 | 1400 | 31.53 | 10 |
+| separable | 1 | 5 | 0 | 5 | 0.049 | 0.004 | 0.000 | 0.000 | 1.000 | 133 | 3.06 | 5 |
+| temporal | 2 | 10 | 0 | 10 | 0.052 | 0.005 | 0.000 | 0.000 | 1.000 | 107 | 2.47 | 10 |
 
 ## Per-case verdicts
 
@@ -219,93 +219,93 @@ Schema `issue1.factors.v1`, config hash `fnv1a128:d9a237224bd7e19b2d9368f9bb8e04
 
 | scenario | seed | kappa | support overlap | F sensitivity | explanations | diagnostic ms |
 |---|---|---|---|---|---|---|
-| strong_separation | 1000 | 0.0000 | 0.0000 | 0.0040 | 2 | 17.5 |
-| strong_separation | 1017 | 0.0000 | 0.0000 | 0.0035 | 2 | 36.9 |
-| strong_separation | 1034 | 0.0000 | 0.0000 | 0.0043 | 2 | 17.5 |
-| strong_separation | 1051 | 0.0000 | 0.0000 | 0.0039 | 2 | 22.1 |
-| strong_separation | 1068 | 0.0000 | 0.0000 | 0.0042 | 2 | 27.9 |
-| exact_overlap | 1000 | 0.0000 | 0.0000 | 0.0156 | 2 | 6.4 |
-| exact_overlap | 1017 | 0.0000 | 0.0000 | 0.0202 | 2 | 6.3 |
-| exact_overlap | 1034 | 0.0000 | 0.0000 | 0.0184 | 2 | 6.4 |
-| exact_overlap | 1051 | 0.0000 | 0.0000 | 0.0090 | 2 | 7.4 |
-| exact_overlap | 1068 | 0.0000 | 0.0000 | 0.0171 | 2 | 6.7 |
-| near_overlap | 1000 | 0.0000 | 0.0000 | 0.0155 | 2 | 6.2 |
-| near_overlap | 1017 | 0.0000 | 0.0000 | 0.0198 | 2 | 6.0 |
-| near_overlap | 1034 | 0.0000 | 0.0000 | 0.0184 | 2 | 6.2 |
-| near_overlap | 1051 | 0.0000 | 0.0000 | 0.0090 | 2 | 7.2 |
-| near_overlap | 1068 | 0.0000 | 0.0000 | 0.0171 | 2 | 6.6 |
-| weak_separation_angle | 1000 | 0.0000 | 0.0000 | 0.0166 | 2 | 6.2 |
-| weak_separation_angle | 1017 | 0.0000 | 0.0000 | 0.0187 | 2 | 6.1 |
-| weak_separation_angle | 1034 | 0.0000 | 0.0000 | 0.0191 | 2 | 6.4 |
-| weak_separation_angle | 1051 | 0.0000 | 0.0000 | 0.0125 | 2 | 6.4 |
-| weak_separation_angle | 1068 | 0.0000 | 0.0000 | 0.0231 | 2 | 5.7 |
-| rank_1 | 1000 | 0.0000 | 0.0000 | 0.0040 | 2 | 17.2 |
-| rank_1 | 1017 | 0.0000 | 0.0000 | 0.0035 | 2 | 41.4 |
-| rank_1 | 1034 | 0.0000 | 0.0000 | 0.0043 | 2 | 17.6 |
-| rank_1 | 1051 | 0.0000 | 0.0000 | 0.0039 | 2 | 22.5 |
-| rank_1 | 1068 | 0.0000 | 0.0000 | 0.0042 | 2 | 27.5 |
-| rank_3 | 1000 | 0.0000 | 0.0000 | 0.0034 | 2 | 25.1 |
-| rank_3 | 1017 | 0.0000 | 0.0000 | 0.0032 | 2 | 49.2 |
-| rank_3 | 1034 | 0.0000 | 0.0000 | 0.0035 | 2 | 28.7 |
-| rank_3 | 1051 | 0.0000 | 0.0000 | 0.0035 | 3 | 38.2 |
-| rank_3 | 1068 | 0.0000 | 0.0000 | 0.0038 | 2 | 28.0 |
-| rank_5 | 1000 | 0.0000 | 0.0000 | 0.0040 | 2 | 20.0 |
-| rank_5 | 1017 | 0.0000 | 0.0000 | 0.0045 | 2 | 14.3 |
-| rank_5 | 1034 | 0.0000 | 0.0000 | 0.0042 | 2 | 22.4 |
-| rank_5 | 1051 | 0.0000 | 0.0000 | 0.0041 | 2 | 17.4 |
-| rank_5 | 1068 | 0.0000 | 0.0000 | 0.0043 | 2 | 18.7 |
-| group_support_contiguous | 1000 | 0.0000 | 0.9939 | 0.0074 | 2 | 58.0 |
-| group_support_contiguous | 1017 | 0.0000 | 0.9867 | 0.0091 | 2 | 76.9 |
+| strong_separation | 1000 | 0.0000 | 0.0000 | 0.0040 | 2 | 16.4 |
+| strong_separation | 1017 | 0.0000 | 0.0000 | 0.0035 | 2 | 35.6 |
+| strong_separation | 1034 | 0.0000 | 0.0000 | 0.0043 | 2 | 18.6 |
+| strong_separation | 1051 | 0.0000 | 0.0000 | 0.0039 | 2 | 20.7 |
+| strong_separation | 1068 | 0.0000 | 0.0000 | 0.0042 | 2 | 27.0 |
+| exact_overlap | 1000 | 0.0000 | 0.0000 | 0.0156 | 2 | 6.0 |
+| exact_overlap | 1017 | 0.0000 | 0.0000 | 0.0202 | 2 | 6.0 |
+| exact_overlap | 1034 | 0.0000 | 0.0000 | 0.0184 | 2 | 6.0 |
+| exact_overlap | 1051 | 0.0000 | 0.0000 | 0.0090 | 2 | 8.6 |
+| exact_overlap | 1068 | 0.0000 | 0.0000 | 0.0171 | 2 | 6.3 |
+| near_overlap | 1000 | 0.0000 | 0.0000 | 0.0155 | 2 | 6.0 |
+| near_overlap | 1017 | 0.0000 | 0.0000 | 0.0198 | 2 | 5.7 |
+| near_overlap | 1034 | 0.0000 | 0.0000 | 0.0184 | 2 | 6.1 |
+| near_overlap | 1051 | 0.0000 | 0.0000 | 0.0090 | 2 | 7.9 |
+| near_overlap | 1068 | 0.0000 | 0.0000 | 0.0171 | 2 | 6.2 |
+| weak_separation_angle | 1000 | 0.0000 | 0.0000 | 0.0166 | 2 | 5.9 |
+| weak_separation_angle | 1017 | 0.0000 | 0.0000 | 0.0187 | 2 | 5.8 |
+| weak_separation_angle | 1034 | 0.0000 | 0.0000 | 0.0191 | 2 | 6.0 |
+| weak_separation_angle | 1051 | 0.0000 | 0.0000 | 0.0125 | 2 | 8.9 |
+| weak_separation_angle | 1068 | 0.0000 | 0.0000 | 0.0231 | 2 | 5.3 |
+| rank_1 | 1000 | 0.0000 | 0.0000 | 0.0040 | 2 | 16.3 |
+| rank_1 | 1017 | 0.0000 | 0.0000 | 0.0035 | 2 | 35.5 |
+| rank_1 | 1034 | 0.0000 | 0.0000 | 0.0043 | 2 | 16.7 |
+| rank_1 | 1051 | 0.0000 | 0.0000 | 0.0039 | 2 | 20.8 |
+| rank_1 | 1068 | 0.0000 | 0.0000 | 0.0042 | 2 | 26.1 |
+| rank_3 | 1000 | 0.0000 | 0.0000 | 0.0034 | 2 | 22.7 |
+| rank_3 | 1017 | 0.0000 | 0.0000 | 0.0032 | 2 | 46.5 |
+| rank_3 | 1034 | 0.0000 | 0.0000 | 0.0035 | 2 | 27.5 |
+| rank_3 | 1051 | 0.0000 | 0.0000 | 0.0035 | 3 | 36.5 |
+| rank_3 | 1068 | 0.0000 | 0.0000 | 0.0038 | 2 | 26.4 |
+| rank_5 | 1000 | 0.0000 | 0.0000 | 0.0040 | 2 | 19.0 |
+| rank_5 | 1017 | 0.0000 | 0.0000 | 0.0045 | 2 | 13.7 |
+| rank_5 | 1034 | 0.0000 | 0.0000 | 0.0042 | 2 | 19.6 |
+| rank_5 | 1051 | 0.0000 | 0.0000 | 0.0041 | 2 | 16.3 |
+| rank_5 | 1068 | 0.0000 | 0.0000 | 0.0043 | 2 | 18.0 |
+| group_support_contiguous | 1000 | 0.0000 | 0.9939 | 0.0074 | 2 | 57.6 |
+| group_support_contiguous | 1017 | 0.0000 | 0.9867 | 0.0091 | 2 | 72.8 |
 | group_support_contiguous | 1034 | 0.0000 | 0.9998 | 0.0101 | 2 | 74.9 |
-| group_support_contiguous | 1051 | 0.0000 | 0.9999 | 0.0097 | 2 | 75.2 |
-| group_support_contiguous | 1068 | 0.0000 | 0.9999 | 0.0109 | 2 | 78.3 |
-| group_support_scattered | 1000 | 0.0000 | 0.9998 | 0.0113 | 2 | 82.6 |
-| group_support_scattered | 1017 | 0.0000 | 0.9999 | 0.0175 | 2 | 106.1 |
-| group_support_scattered | 1034 | 0.0000 | 0.9995 | 0.0156 | 2 | 98.3 |
-| group_support_scattered | 1051 | 0.0000 | 1.0000 | 0.0144 | 2 | 96.7 |
-| group_support_scattered | 1068 | 0.0000 | 1.0000 | 0.0136 | 2 | 89.8 |
-| missing_observations | 1000 | 0.0000 | 0.0000 | 0.0113 | 2 | 57.9 |
-| missing_observations | 1017 | 0.0000 | 0.0000 | 0.0075 | 2 | 44.7 |
-| missing_observations | 1034 | 0.0000 | 0.0000 | 0.0051 | 2 | 31.4 |
-| missing_observations | 1051 | 0.0000 | 0.0000 | 0.0079 | 2 | 46.5 |
-| missing_observations | 1068 | 0.0000 | 0.0000 | 0.0128 | 2 | 61.8 |
-| gaussian_noise | 1000 | 0.0000 | 0.0000 | 0.0052 | 2 | 13.9 |
-| gaussian_noise | 1017 | 0.0000 | 0.0000 | 0.0044 | 2 | 32.9 |
-| gaussian_noise | 1034 | 0.0000 | 0.0000 | 0.0055 | 2 | 13.9 |
-| gaussian_noise | 1051 | 0.0000 | 0.0000 | 0.0050 | 3 | 32.3 |
-| gaussian_noise | 1068 | 0.0000 | 0.0000 | 0.0052 | 3 | 26.2 |
-| outlier_noise | 1000 | 0.0000 | 0.9997 | 0.0377 | 2 | 156.2 |
-| outlier_noise | 1017 | 0.0000 | 0.9999 | 0.0340 | 2 | 151.1 |
-| outlier_noise | 1034 | 0.0000 | 0.9999 | 0.0276 | 3 | 139.2 |
-| outlier_noise | 1051 | 0.0000 | 0.9999 | 0.0310 | 2 | 156.1 |
-| outlier_noise | 1068 | 0.0000 | 1.0000 | 0.0383 | 2 | 174.2 |
-| temporal_smoothness | 1000 | 0.0000 | 0.0000 | 0.0043 | 2 | 10.9 |
-| temporal_smoothness | 1017 | 0.0000 | 0.0000 | 0.0038 | 2 | 12.5 |
-| temporal_smoothness | 1034 | 0.0000 | 0.0000 | 0.0048 | 2 | 10.7 |
-| temporal_smoothness | 1051 | 0.0000 | 0.0000 | 0.0042 | 2 | 13.2 |
-| temporal_smoothness | 1068 | 0.0000 | 0.0000 | 0.0046 | 2 | 10.4 |
-| abrupt_changes | 1000 | 0.0000 | 0.0000 | 0.0040 | 2 | 16.7 |
-| abrupt_changes | 1017 | 0.0000 | 0.0000 | 0.0035 | 2 | 36.6 |
-| abrupt_changes | 1034 | 0.0000 | 0.0000 | 0.0043 | 2 | 18.1 |
-| abrupt_changes | 1051 | 0.0000 | 0.0000 | 0.0039 | 2 | 21.4 |
-| abrupt_changes | 1068 | 0.0000 | 0.0000 | 0.0042 | 2 | 27.1 |
-| multiple_shared_factors | 1000 | 0.0000 | 0.0000 | 0.0034 | 2 | 29.5 |
-| multiple_shared_factors | 1017 | 0.0000 | 0.0000 | 0.0031 | 2 | 50.4 |
-| multiple_shared_factors | 1034 | 0.0000 | 0.0000 | 0.0035 | 2 | 30.3 |
-| multiple_shared_factors | 1051 | 0.0000 | 0.0000 | 0.0034 | 3 | 39.1 |
-| multiple_shared_factors | 1068 | 0.0000 | 0.0000 | 0.0035 | 2 | 35.2 |
+| group_support_contiguous | 1051 | 0.0000 | 0.9999 | 0.0097 | 2 | 74.0 |
+| group_support_contiguous | 1068 | 0.0000 | 0.9999 | 0.0109 | 2 | 75.9 |
+| group_support_scattered | 1000 | 0.0000 | 0.9998 | 0.0113 | 2 | 78.2 |
+| group_support_scattered | 1017 | 0.0000 | 0.9999 | 0.0175 | 2 | 101.3 |
+| group_support_scattered | 1034 | 0.0000 | 0.9995 | 0.0156 | 2 | 96.6 |
+| group_support_scattered | 1051 | 0.0000 | 1.0000 | 0.0144 | 2 | 93.0 |
+| group_support_scattered | 1068 | 0.0000 | 1.0000 | 0.0136 | 2 | 86.8 |
+| missing_observations | 1000 | 0.0000 | 0.0000 | 0.0113 | 2 | 55.9 |
+| missing_observations | 1017 | 0.0000 | 0.0000 | 0.0075 | 2 | 42.9 |
+| missing_observations | 1034 | 0.0000 | 0.0000 | 0.0051 | 2 | 31.3 |
+| missing_observations | 1051 | 0.0000 | 0.0000 | 0.0079 | 2 | 44.1 |
+| missing_observations | 1068 | 0.0000 | 0.0000 | 0.0128 | 2 | 59.9 |
+| gaussian_noise | 1000 | 0.0000 | 0.0000 | 0.0052 | 2 | 13.8 |
+| gaussian_noise | 1017 | 0.0000 | 0.0000 | 0.0044 | 2 | 32.7 |
+| gaussian_noise | 1034 | 0.0000 | 0.0000 | 0.0055 | 2 | 13.5 |
+| gaussian_noise | 1051 | 0.0000 | 0.0000 | 0.0050 | 3 | 32.5 |
+| gaussian_noise | 1068 | 0.0000 | 0.0000 | 0.0052 | 3 | 25.0 |
+| outlier_noise | 1000 | 0.0000 | 0.9997 | 0.0377 | 2 | 151.4 |
+| outlier_noise | 1017 | 0.0000 | 0.9999 | 0.0340 | 2 | 146.9 |
+| outlier_noise | 1034 | 0.0000 | 0.9999 | 0.0276 | 3 | 135.0 |
+| outlier_noise | 1051 | 0.0000 | 0.9999 | 0.0310 | 2 | 153.9 |
+| outlier_noise | 1068 | 0.0000 | 1.0000 | 0.0383 | 2 | 171.1 |
+| temporal_smoothness | 1000 | 0.0000 | 0.0000 | 0.0043 | 2 | 9.7 |
+| temporal_smoothness | 1017 | 0.0000 | 0.0000 | 0.0038 | 2 | 12.2 |
+| temporal_smoothness | 1034 | 0.0000 | 0.0000 | 0.0048 | 2 | 10.5 |
+| temporal_smoothness | 1051 | 0.0000 | 0.0000 | 0.0042 | 2 | 11.2 |
+| temporal_smoothness | 1068 | 0.0000 | 0.0000 | 0.0046 | 2 | 10.0 |
+| abrupt_changes | 1000 | 0.0000 | 0.0000 | 0.0040 | 2 | 18.2 |
+| abrupt_changes | 1017 | 0.0000 | 0.0000 | 0.0035 | 2 | 35.6 |
+| abrupt_changes | 1034 | 0.0000 | 0.0000 | 0.0043 | 2 | 16.7 |
+| abrupt_changes | 1051 | 0.0000 | 0.0000 | 0.0039 | 2 | 20.9 |
+| abrupt_changes | 1068 | 0.0000 | 0.0000 | 0.0042 | 2 | 26.1 |
+| multiple_shared_factors | 1000 | 0.0000 | 0.0000 | 0.0034 | 2 | 31.7 |
+| multiple_shared_factors | 1017 | 0.0000 | 0.0000 | 0.0031 | 2 | 49.9 |
+| multiple_shared_factors | 1034 | 0.0000 | 0.0000 | 0.0035 | 2 | 29.6 |
+| multiple_shared_factors | 1051 | 0.0000 | 0.0000 | 0.0034 | 3 | 37.5 |
+| multiple_shared_factors | 1068 | 0.0000 | 0.0000 | 0.0035 | 2 | 34.5 |
 | dense_local_effects | 1000 | 0.0000 | 0.0000 | 0.0128 | 2 | 6.1 |
-| dense_local_effects | 1017 | 0.0000 | 0.0000 | 0.0129 | 2 | 6.6 |
-| dense_local_effects | 1034 | 0.0000 | 0.0000 | 0.0142 | 2 | 6.7 |
-| dense_local_effects | 1051 | 0.0000 | 0.0000 | 0.0135 | 2 | 6.0 |
-| dense_local_effects | 1068 | 0.0000 | 0.0000 | 0.0133 | 2 | 5.0 |
-| rank_misspecification_low | 1000 | 0.0000 | 0.9999 | 0.0701 | 2 | 178.4 |
-| rank_misspecification_low | 1017 | 0.0000 | 0.9994 | 0.0829 | 2 | 222.7 |
-| rank_misspecification_low | 1034 | 0.0000 | 0.9990 | 0.0722 | 2 | 182.3 |
-| rank_misspecification_low | 1051 | 0.0000 | 1.0000 | 0.0789 | 2 | 201.9 |
-| rank_misspecification_low | 1068 | 0.0000 | 1.0000 | 0.0748 | 2 | 196.9 |
-| rank_misspecification_high | 1000 | 0.0000 | 0.0000 | 0.0077 | 2 | 33.7 |
-| rank_misspecification_high | 1017 | 0.0000 | 0.0000 | 0.0072 | 2 | 29.3 |
-| rank_misspecification_high | 1034 | 0.0000 | 0.0000 | 0.0074 | 2 | 28.6 |
-| rank_misspecification_high | 1051 | 0.0000 | 0.0000 | 0.0076 | 2 | 26.3 |
-| rank_misspecification_high | 1068 | 0.0000 | 0.0000 | 0.0083 | 2 | 29.7 |
+| dense_local_effects | 1017 | 0.0000 | 0.0000 | 0.0129 | 2 | 6.4 |
+| dense_local_effects | 1034 | 0.0000 | 0.0000 | 0.0142 | 2 | 4.7 |
+| dense_local_effects | 1051 | 0.0000 | 0.0000 | 0.0135 | 2 | 5.8 |
+| dense_local_effects | 1068 | 0.0000 | 0.0000 | 0.0133 | 2 | 4.7 |
+| rank_misspecification_low | 1000 | 0.0000 | 0.9999 | 0.0701 | 2 | 172.6 |
+| rank_misspecification_low | 1017 | 0.0000 | 0.9994 | 0.0829 | 2 | 211.1 |
+| rank_misspecification_low | 1034 | 0.0000 | 0.9990 | 0.0722 | 2 | 173.9 |
+| rank_misspecification_low | 1051 | 0.0000 | 1.0000 | 0.0789 | 2 | 195.3 |
+| rank_misspecification_low | 1068 | 0.0000 | 1.0000 | 0.0748 | 2 | 196.2 |
+| rank_misspecification_high | 1000 | 0.0000 | 0.0000 | 0.0077 | 2 | 31.2 |
+| rank_misspecification_high | 1017 | 0.0000 | 0.0000 | 0.0072 | 2 | 30.2 |
+| rank_misspecification_high | 1034 | 0.0000 | 0.0000 | 0.0074 | 2 | 28.0 |
+| rank_misspecification_high | 1051 | 0.0000 | 0.0000 | 0.0076 | 2 | 25.3 |
+| rank_misspecification_high | 1068 | 0.0000 | 0.0000 | 0.0083 | 2 | 30.2 |

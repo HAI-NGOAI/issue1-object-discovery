@@ -1769,6 +1769,7 @@ fn main() -> Result<()> {
                     &members[p.j],
                     2.0,
                     grad_frame_median,
+                    tau_window,
                 );
                 let size_ratio = if stats[p.i].n.max(stats[p.j].n) > 0 {
                     stats[p.i].n.min(stats[p.j].n) as f64 / stats[p.i].n.max(stats[p.j].n) as f64
@@ -1778,6 +1779,15 @@ fn main() -> Result<()> {
                 println!(
                     "  edge c{}-c{} ratio={:.3} median={:.2} iqr=[{:.2},{:.2}] grad_mean={:.2} frame_median={:.2} boundary_pairs={} | size_ratio={:.4}",
                     p.i, p.j, e.edge_ratio, e.grad_median, e.grad_q1, e.grad_q3, e.grad_mean, e.grad_frame_median, e.boundary_pairs, size_ratio
+                );
+                println!(
+                    "    strong_frac c{}-c{} above_tau={:.4} count={}/{} tau={:.3}",
+                    p.i,
+                    p.j,
+                    e.frac_above_tau,
+                    (e.frac_above_tau * e.boundary_pairs as f64).round() as usize,
+                    e.boundary_pairs,
+                    e.tau
                 );
                 println!(
                     "    edge_vs_tau c{}-c{} below_tau={} (median {:.2} vs tau {:.3})",
