@@ -799,3 +799,13 @@ No third edge statistic is tried. The recommendation to the owner is to stop rep
 motion claim as measured, and register the silhouette band as an ambiguity class under the Issue 11
 mechanism, because those pixels are mixed coverage by construction and belong to neither unit. That
 is a proposal for the owner to rule on; no code for it exists.
+
+### Retraction, recorded next to the protocol quote
+
+The parent's morning record of "H1-A motion NO-GO" is retracted, and the retraction belongs here so
+no later reader revives it. What stands at commit `b7db4ec`, and nothing more: on the inference path
+H1-A selects k=2, body plus background, with no third cluster at dev seed 11; the body-support
+diagnostic shows the boundary-layer split (19 particles, boundary fraction 0.474); the registered
+H1-A criterion cannot be evaluated as written, its replacement wording is the owner's, and test
+seeds 101-149 have not been run. The prepared frozen run is in `FROZEN_RUN_PREP.md` and is not
+executed.
