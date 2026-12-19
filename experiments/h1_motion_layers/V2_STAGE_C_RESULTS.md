@@ -436,3 +436,196 @@ size of the group, not the fact of it.
 Regression set after all of this, dev seed 11: h1-a object precision 0.842 estimated / 0.911 oracle,
 h1-b1 0.707 / 0.872, false merge rate 0.000 on h1-a and 0.011 on h1-b1 oracle, fit time 222.8 ms
 estimated against 218.99 ms at 6919e41. `cargo test --release`: 227 passed, 2 ignored.
+
+## DU: pair statistics before any merge rule exists
+
+Registered before the merge was written. Stage D's merge rule needs a motion-difference statistic,
+and the specification's formula `T = ||v_i - v_j||^2 / (sigma_i^2 + sigma_j^2)` leaves the noise
+scale open: per-point noise, or the uncertainty of the difference of two cluster means. The choice
+is the design, not the threshold, so it is measured before the rule is written.
+
+Command, dev seed 11, whole-field support (4800 particles on the step-2 grid), estimated flow,
+cluster count by BIC except where a count is forced:
+
+```
+issue1 h1v2-unit-pairs --scenario h1-a|h1-b1|h1-d2 --seed 11 --config experiments/h1_motion_layers/config.toml [--k N]
+```
+
+Code: `src/experiments/h1/v2/units.rs` (`pair_report`), reported by `h1v2-unit-pairs`.
+`v` is each cluster's rigid model evaluated at the midpoint of the two centroids; `dv_t` is the
+distance between the fitted translations. `sigma_med` is the cluster's own median per-point sigma.
+
+### Clusters, whole-field, BIC-selected count
+
+| scene | k | cluster | n | t (px/frame) | theta_dot | sigma_med | residual rms | composition |
+|---|---|---|---|---|---|---|---|---|
+| h1-a | 2 | c0 body | 568 | (3.983, 0.969) | -0.002606 | 0.398 | 0.204 | obj1=491, obj0=77 |
+| h1-a | 2 | c1 background | 4232 | (0.005, 0.001) | 0.000009 | 0.393 | 0.145 | obj0=4203, obj1=29 |
+| h1-b1 | 4 | c0 body 2 | 253 | (3.525, 0.049) | -0.001965 | 0.520 | 0.402 | obj2=213, obj0=40 |
+| h1-b1 | 4 | c1 background | 4261 | (0.011, 0.001) | 0.000023 | 0.393 | 0.401 | obj0=4241 |
+| h1-b1 | 4 | c2 body 1 | 277 | (3.394, 0.020) | -0.005321 | 0.519 | 0.519 | obj1=217, obj0=60 |
+| h1-b1 | 4 | c3 stray | 9 | (2.353, 1.453) | -0.152800 | 0.482 | 0.193 | obj0=5, obj2=4 |
+| h1-d2 | 4 | c0 body 2 | 371 | (-4.967, 0.036) | -0.000087 | 0.490 | 0.206 | obj2=293, obj0=78 |
+| h1-d2 | 4 | c1 collapsed | 0 | - | - | - | - | - |
+| h1-d2 | 4 | c2 background | 4025 | (-0.009, -0.004) | 0.000118 | 0.393 | 0.303 | obj0=4015 |
+| h1-d2 | 4 | c3 body 1 | 404 | (-2.940, 0.044) | 0.002831 | 0.464 | 0.284 | obj1=309, obj0=92 |
+
+### The four pairs the decision needs, three denominators
+
+| pair | contact | min particle distance | dv at midpoint | D1 cluster sigma | D1 global sigma (0.393) | D2 means, reported sigma | D3 means, measured residual |
+|---|---|---|---|---|---|---|---|
+| h1-a body / background | yes | 2.0 px | 4.085 | 53.46 separate | 54.06 separate | 52996 separate | 212379 separate |
+| h1-a body / split-off (k=3, 5 particles) | yes | 2.0 px | 2.078 | 8.63 ambiguous | 13.98 separate | 62.90 separate | 3911 separate |
+| h1-b1 body 1 / body 2 | **no** | 26.0 px | 0.578 (dv_t 0.134) | 0.62 merge | 1.08 merge | 167.01 separate | 189.03 separate |
+| h1-d2 body 1 / body 2 | **yes** | 2.0 px | 1.982 | 8.62 ambiguous | 12.70 separate | 3326.71 separate | 12502.36 separate |
+
+Thresholds: 5.991 (95%) and 9.21 (99%), 2 dof, as registered.
+
+### What the measurement says
+
+1. **D2 and D3 cannot be the merge rule.** With 250 to 4300 particles per cluster the cluster mean
+   is measured to about 0.02 px, so any real motion difference is significant by three to five
+   orders of magnitude. Under those denominators nothing ever merges, including the boundary layer
+   that is supposed to merge. They answer "is the mean difference resolvable", not "is this the
+   same motion", and the first question is always yes at this sample size.
+2. **D1 with the cluster's own sigma is the only usable denominator**, and it is the one the
+   observation model itself uses for those points. The whole-field sigma is a different number:
+   `h1-calibration` reports 0.609 over all 19200 pixels, while the particles that reach Stage C
+   carry a median of 0.393, because densification spreads confidence over interpolated pixels that
+   are not sampled as particles. Using 0.609 for every point moves h1-a body/background from 53.5
+   to 22.5, still separate, but it is not the sigma of the points being compared.
+3. **The specification's expected numbers do not reproduce on this build.** Body/split-off is 8.63
+   (ambiguous band), not 2.56; body/background is 53.5, not 10.2. The reason is measured: the body
+   moves at 4.0 px/frame after the renderer texture fix and the boundary layer at half of that, so
+   the motion difference is 2.08 px/frame against a per-point sigma of 0.4 to 0.6. T = 2.56 would
+   need sigma 0.65 for both clusters.
+4. **H1-A has no split-off cluster at the BIC-selected count.** Whole-field k=2 gives body (568)
+   and background (4232) and nothing else; the split-off is a body-support phenomenon (19 of 520
+   without the sigma correction, 14 with it), and on the whole-field path at k=3 it is 5 particles,
+   not 14. Stage D therefore has nothing to merge on H1-A at the count the inference path selects.
+5. **Rule 2 is load-bearing, measured.** The two H1-B1 bodies differ by 0.134 px/frame of
+   translation, T = 0.62, so motion alone merges them; only their 26 px separation prevents it.
+   This is the case Rule 2 exists for, and it is the only thing between Stage D and a false merge
+   on H1-B1.
+6. **H1-D2's two bodies are in contact at particle resolution** (minimum distance 2.0 px, T = 8.62,
+   ambiguous band), so Rule 2 does not protect them and Rule 3 fires instead of a decision. The
+   contact is created by contaminating particles: the body clusters carry 78 of 371 and 92 of 404
+   background particles, and it is those assigned particles that touch. Contact measured on
+   particle adjacency is contact between assignments, including wrong ones.
+7. **Small clusters are unstable and can carry nonsense.** h1-b1 at k=4 has a 9-particle cluster
+   with theta_dot = -0.153 rad/frame; h1-d2 at k=4 has an empty cluster; h1-d2 at k=3 collapses
+   both bodies into one 768-particle cluster with theta_dot = 0.0164. A merge rule has to run on a
+   fit whose k is defensible, and cannot repair a fit that has already absorbed a body.
+
+### Decision taken from this measurement, before writing the rule
+
+The merge rule uses D1 with each cluster's own median per-point sigma. It is the only denominator
+that separates the pairs that must separate and can merge the ones that should, and it is the
+noise the observation model already assigns to those points. D2 and D3 are recorded and rejected
+with their numbers. The rule keeps the registered thresholds, the contact requirement, the
+ambiguity band and the falsification list unchanged.
+
+## DV: the three signals, and whether an edge threshold can be derived independently
+
+Registered before any merge commit. The motion statistic alone was measured to be the wrong
+question: it asks whether two clusters move alike, and the boundary layer of one surface does not.
+The second signal is the image edge on the shared boundary. Command, dev seed 11, whole field
+unless stated:
+
+```
+issue1 h1v2-unit-pairs --scenario S --seed N [--k K] [--support body] --config experiments/h1_motion_layers/config.toml
+```
+
+Edge statistic (`units::pair_edge`): mean grey-level gradient magnitude at the midpoints of
+touching particle pairs, divided by the frame's median gradient magnitude. A silhouette reads
+high; a line inside one surface reads about 1. Size ratio is min(n_i,n_j)/max(n_i,n_j).
+
+### H1-A, the pair the merge is for, under every configuration measured
+
+| configuration | clusters | n (body / split-off) | dv at midpoint | T (D1, cluster sigma) | edge ratio to body | edge ratio to background | size ratio | fallback margin |
+|---|---|---|---|---|---|---|---|---|
+| whole field, BIC k=2 | 2 | 568 / none | - | - | - | 2.676 | - | - |
+| whole field, k=3, seed 11 | 3 | 568 / 5 | 2.078 | 8.63 ambiguous | 0.999 | 2.530 | 0.0088 | 1.04 |
+| whole field, k=3, seed 13 | 2 | 571 / none | - | - | - | 2.874 | - | - |
+| whole field, k=3, seed 17 | 3 | 568 / 9 (all background) | 0.610 | 0.81 merge | 3.548 | 1.066 | 0.0158 | 27.8 |
+| body support, BIC k=2, seed 11 | 2 | 501 / 19 | 4.428 | 26.65 separate | 1.481 | - | 0.0379 | - |
+
+The split-off is not stable across development seeds: 5 particles on seed 11, absent on seed 13,
+9 particles of pure background on seed 17. On body support at seed 11 it is the 19 particles the DT
+table records, and its fitted translation is -0.335 px/frame, near the background's zero, not half
+the body's velocity: a rigid fit over a scattered silhouette band is degenerate and its rotation
+comes out at -0.0146 rad/frame.
+
+### Can tau_edge be derived on a set that excludes H1-A?
+
+Contacting pairs, dev seed 11, every other H1 scenario, edge ratio:
+
+| scene | pair | edge ratio | boundary pairs | size ratio |
+|---|---|---|---|---|
+| h1-b1 | c0-c1 | 2.850 | 68 | 0.0594 |
+| h1-b1 | c0-c3 | 1.895 | 8 | 0.0356 |
+| h1-b1 | c1-c2 | 2.764 | 84 | 0.0650 |
+| h1-b1 | c1-c3 | 4.652 | 6 | 0.0021 |
+| h1-b2 | c0-c1 | 1.635 | 6 | 0.0073 |
+| h1-b2 | c0-c2 | 0.688 | 38 | 0.0472 |
+| h1-b2 | c1-c2 | 1.384 | 226 | 0.1536 |
+| h1-c | c0-c1 | 1.800 | 1 | 0.0367 |
+| h1-c | c0-c2 | 1.193 | 14 | 0.0031 |
+| h1-c | c0-c3 | 1.933 | 5 | 0.0491 |
+| h1-c | c1-c2 | 1.401 | 147 | 0.0849 |
+| h1-c | c1-c3 | 1.221 | 2 | 0.7486 |
+| h1-c | c2-c3 | 2.779 | 103 | 0.0636 |
+| h1-d1 | c0-c1 | 1.412 | 6 | 0.0037 |
+| h1-d1 | c0-c2 | 2.817 | 22 | 0.0207 |
+| h1-d1 | c1-c2 | 2.154 | 194 | 0.1780 |
+| h1-d2 | c0-c2 | 1.954 | 76 | 0.0922 |
+| h1-d2 | c0-c3 | 2.572 | 24 | 0.9183 |
+| h1-d2 | c2-c3 | 1.978 | 122 | 0.1004 |
+| h1-e | c0-c1 | 1.184 | 11 | 0.6648 |
+| h1-e | c0-c2 | 2.012 | 19 | 0.4497 |
+| h1-e | c0-c3 | 0.945 | 58 | 0.0436 |
+| h1-e | c1-c2 | 1.054 | 32 | 0.2990 |
+| h1-e | c1-c3 | 1.843 | 79 | 0.0290 |
+| h1-e | c2-c3 | 2.073 | 183 | 0.0970 |
+| test-r | c0-c3 | 2.033 | 86 | 0.0925 |
+| test-r | c1-c2 | 1.200 | 7 | 0.0342 |
+| test-r | c1-c3 | 2.024 | 89 | 0.0942 |
+| test-r | c2-c3 | 1.077 | 11 | 0.0032 |
+
+Minimum on this set: 0.688 (h1-b2 c0-c2), then 0.945 (h1-e c0-c3), 1.054, 1.077, 1.184, 1.193,
+1.200, 1.221. The H1-A split-off reads 0.999 whole-field and 1.481 on body support.
+
+**No threshold separates the split-off from the rest of this set.** A merge rule "edge below tau"
+must have tau above 0.999 to merge the H1-A split-off, and every tau above 0.999 also merges the
+h1-b2 0.688 pair and the h1-e 0.945 pair. Those pairs are unlabelled here: they look like the same
+boundary-layer phenomenon, and if they are, the edge signal is consistent across scenes rather than
+wrong. But consistency is not validation, and this set contains no ground-truth label for either
+pair, so no tau can be derived from it and none is registered.
+
+### The other two signals, reported and not promoted
+
+- **Size ratio** does not separate either. The split-off's 0.0088 (whole field) and 0.0379 (body
+  support) sit inside the range of pairs that must stay apart: 0.0021, 0.0031, 0.0032, 0.0037 on
+  the derivation set. Smallness is not fragmentation.
+- **Nearest large cluster by motion** is unreliable exactly where it is needed, as the specification
+  anticipated. On the whole-field split-off the two distances are 8.63 to the body and 8.29 to the
+  background, a margin of 1.04, so the assignment is a coin toss between the two. Where the margin
+  is clean (h1-b1's 9-particle cluster, margin 116) the cluster is background contamination and
+  merging it into a body is the wrong answer.
+
+### What merging does to the unit's motion, measured
+
+If the merged unit refits on the union, the boundary particles re-enter the body's motion estimate.
+Body support, seed 11: the body fit moves from t = (3.982, 0.992) to (3.915, 0.980), a change of
+0.068 px/frame, 1.7 per cent of the body's 4.0 px/frame, and the rotation moves from -0.001034 to
+-0.001295. If the unit keeps the body's fit and only relabels membership, the change is zero by
+construction. Both are recorded; the rule that ships must state which it does.
+
+### Consequence for H1-A's claim
+
+H1-A's motion-only result stands as it was measured: whole-field k=2, body and background, no
+third cluster at the selected count; body support k=2 with a 19-particle split-off at boundary
+fraction 0.474 and BIC margin favouring the split. Nothing here changes that number, and an edge
+rule at Stage D would be a separate mechanism with a separate claim, not a repair of the motion
+result. No merge rule is registered from this table: the edge threshold cannot be derived on an
+independent set, the size signal does not separate, and the motion signal is the wrong question.

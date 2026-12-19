@@ -13,6 +13,7 @@
 //! Isolation: nothing here is reachable from `pipeline::runner` or from any production command.
 
 pub mod calib;
+pub mod units;
 
 use super::types::{FlowField, H1Config};
 

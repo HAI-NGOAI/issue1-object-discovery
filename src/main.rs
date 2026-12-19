@@ -225,6 +225,32 @@ enum Command {
         #[arg(long, default_value = "experiments/h1_motion_layers/config.toml")]
         config: PathBuf,
     },
+    /// H1 v2 DU: cluster-pair motion-difference chi-square under three denominators, before any
+    /// Stage D merge rule exists.
+    H1V2UnitPairs {
+        #[arg(long, default_value = "h1-a")]
+        scenario: String,
+        #[arg(long, default_value = "11")]
+        seed: u64,
+        #[arg(long, default_value = "estimated")]
+        flow: String,
+        #[arg(long, default_value = "2")]
+        step: usize,
+        /// `all` for the whole field, `body` for ground-truth body pixels only (evaluator-only).
+        #[arg(long, default_value = "all")]
+        support: String,
+        #[arg(long, default_value = "4")]
+        max_clusters: usize,
+        /// Force the cluster count instead of selecting it by BIC; 0 keeps BIC.
+        #[arg(long, default_value = "0")]
+        k: usize,
+        #[arg(long, default_value = "auto")]
+        nu: String,
+        #[arg(long, default_value = "false", action = clap::ArgAction::Set)]
+        sigma_corrected: bool,
+        #[arg(long, default_value = "experiments/h1_motion_layers/config.toml")]
+        config: PathBuf,
+    },
     /// H1 v2 DK/DL: is the flow sigma miscalibrated where the flow gradient is large?
     H1V2SigmaCalib {
         #[arg(long, default_value = "h1-a")]
@@ -1537,6 +1563,246 @@ fn main() -> Result<()> {
                         .map(|(c, v)| format!("c{}={:.3}", c, v))
                         .collect();
                     println!("  pruned obj{} -> {}", obj, parts.join(" "));
+                }
+            }
+        }
+        Command::H1V2UnitPairs {
+            scenario,
+            seed,
+            flow,
+            step,
+            support,
+            max_clusters,
+            k,
+            nu,
+            sigma_corrected,
+            config,
+        } => {
+            use issue1::experiments::h1::v2;
+            let cfg = issue1::experiments::h1::load_config(&config)?;
+            let sc = issue1::experiments::h1::scenarios::Scenario::parse(&scenario)
+                .ok_or_else(|| anyhow::anyhow!("unknown H1 scenario {scenario}"))?;
+            let scene = issue1::experiments::h1::scenarios::render(sc, seed, &cfg);
+            let last = scene.frames.len().saturating_sub(2);
+            let f = if flow == "oracle" {
+                scene.truth[last].true_flow.clone()
+            } else {
+                issue1::experiments::h1::flow_observations::estimate_flow(
+                    &scene.frames[last],
+                    &scene.frames[last + 1],
+                    &cfg,
+                )
+            };
+            let particles = v2::particles_from_flow_with(&f, &cfg, step, sigma_corrected);
+            let particles = if support == "body" {
+                let oid = &scene.truth[last].object_id;
+                particles
+                    .into_iter()
+                    .filter(|p| {
+                        let (px, py) = (p.x as usize, p.y as usize);
+                        px < cfg.width && oid.get(py * cfg.width + px).copied().unwrap_or(0) != 0
+                    })
+                    .collect()
+            } else {
+                particles
+            };
+            let chi2 = cfg.boundary_chi2;
+            let s_floor = cfg.sigma0_px.max(0.5);
+            let rotation = true;
+            let init = "velocity";
+            // Cluster count by BIC, exactly as the Stage C command selects it, unless forced.
+            let (reports, nu_by_k) = if k > 0 {
+                let nu_fixed = if nu == "auto" || nu == "gauss" {
+                    1e6
+                } else {
+                    nu.parse::<f64>()?
+                };
+                let fit =
+                    v2::fit_clusters(&particles, k, 40, rotation, chi2, s_floor, init, nu_fixed);
+                (
+                    vec![(k, v2::bic(fit.loglik, k, particles.len()))],
+                    Some(vec![nu_fixed; max_clusters.max(k)]),
+                )
+            } else if nu == "auto" {
+                let mut reps = Vec::new();
+                let mut nus = Vec::new();
+                for k in 1..=max_clusters {
+                    let prof = v2::profile_nu(&particles, k, 40, rotation, chi2, s_floor, init);
+                    let bestp = prof
+                        .iter()
+                        .max_by(|x, y| {
+                            x.loglik
+                                .partial_cmp(&y.loglik)
+                                .unwrap_or(std::cmp::Ordering::Equal)
+                        })
+                        .cloned()
+                        .unwrap();
+                    let fit = v2::fit_clusters(
+                        &particles, k, 40, rotation, chi2, s_floor, init, bestp.nu,
+                    );
+                    nus.push(bestp.nu);
+                    reps.push((k, v2::bic(fit.loglik, k, particles.len())));
+                }
+                (reps, Some(nus))
+            } else {
+                let nu_fixed = if nu == "gauss" {
+                    1e6
+                } else {
+                    nu.parse::<f64>()?
+                };
+                let reps = (1..=max_clusters)
+                    .map(|k| {
+                        let fit = v2::fit_clusters(
+                            &particles, k, 40, rotation, chi2, s_floor, init, nu_fixed,
+                        );
+                        (k, v2::bic(fit.loglik, k, particles.len()))
+                    })
+                    .collect();
+                (reps, None)
+            };
+            let best = reports
+                .iter()
+                .min_by(|a, b| a.1.partial_cmp(&b.1).unwrap_or(std::cmp::Ordering::Equal))
+                .map(|r| r.0)
+                .unwrap_or(1);
+            let nu_hat = nu_by_k.as_ref().map(|v| v[best - 1]).unwrap_or_else(|| {
+                if nu == "gauss" {
+                    1e6
+                } else {
+                    nu.parse().unwrap_or(1e6)
+                }
+            });
+            let fit = v2::fit_clusters(&particles, best, 40, rotation, chi2, s_floor, init, nu_hat);
+            let (stats, pairs) = v2::units::pair_report(&particles, &fit, best);
+            let frame = &scene.frames[last];
+            let grad_frame_median = v2::units::frame_grad_median(frame);
+            let mut members: Vec<Vec<usize>> = vec![Vec::new(); best];
+            for (i, &a) in fit.assign.iter().enumerate() {
+                if a < best {
+                    members[a].push(i);
+                }
+            }
+            let comp = v2::composition(
+                &particles,
+                &scene.truth[last].object_id,
+                cfg.width,
+                &fit,
+                best,
+            );
+            println!(
+                "scenario={} seed={} flow={} step={} particles={} best_k={} nu={:.2} chi2_thresholds={:.3}/{:.2}",
+                sc.id(),
+                seed,
+                flow,
+                step,
+                particles.len(),
+                best,
+                nu_hat,
+                v2::units::CHI2_95,
+                v2::units::CHI2_99
+            );
+            for st in &stats {
+                let parts: Vec<String> = comp.per_cluster[st.index]
+                    .iter()
+                    .map(|(o, n)| format!("obj{}={}", o, n))
+                    .collect();
+                println!(
+                    "cluster c{} n={} centroid=({:.1},{:.1}) t=({:.3},{:.3}) theta={:.6} sigma_med={:.3} sigma_mean={:.3} resid_rms={:.3} extent=x[{:.0},{:.0}] y[{:.0},{:.0}] {}",
+                    st.index,
+                    st.n,
+                    st.centroid[0],
+                    st.centroid[1],
+                    st.t[0],
+                    st.t[1],
+                    st.theta_dot,
+                    st.sigma_median,
+                    st.sigma_mean,
+                    st.residual_rms,
+                    st.min_x,
+                    st.max_x,
+                    st.min_y,
+                    st.max_y,
+                    parts.join(" ")
+                );
+            }
+            for p in &pairs {
+                println!(
+                    "pair c{}-c{} contact={} min_d={:.1} dv_t={:.3} dv_mid={:.3} | D1 cluster-sigma T={:.2} {} | D1 global-sigma T={:.2} {} (sigma_global={:.3}) | D2 means/reported T={:.2} {} | D3 means/measured T={:.2} {}",
+                    p.i,
+                    p.j,
+                    p.contact,
+                    p.min_particle_distance,
+                    p.dv_translation,
+                    p.dv_at_midpoint,
+                    p.t_per_point,
+                    p.decision_per_point,
+                    p.t_per_point_global,
+                    p.decision_per_point_global,
+                    p.sigma_global,
+                    p.t_mean_reported,
+                    p.decision_mean_reported,
+                    p.t_mean_measured,
+                    p.decision_mean_measured
+                );
+                let e = v2::units::pair_edge(
+                    frame,
+                    &particles,
+                    &members[p.i],
+                    &members[p.j],
+                    2.0,
+                    grad_frame_median,
+                );
+                let size_ratio = if stats[p.i].n.max(stats[p.j].n) > 0 {
+                    stats[p.i].n.min(stats[p.j].n) as f64 / stats[p.i].n.max(stats[p.j].n) as f64
+                } else {
+                    f64::NAN
+                };
+                println!(
+                    "  edge c{}-c{} ratio={:.3} grad_mean={:.2} frame_median={:.2} boundary_pairs={} | size_ratio={:.4}",
+                    p.i, p.j, e.edge_ratio, e.grad_mean, e.grad_frame_median, e.boundary_pairs, size_ratio
+                );
+            }
+            // Fallback under test: assign each small cluster to the large cluster it is closest to in
+            // motion. Reported with its margins, because equidistance is the failure mode.
+            let total = particles.len() as f64;
+            for c in 0..best {
+                let n = members[c].len();
+                if n == 0 || n as f64 >= 0.05 * total {
+                    continue;
+                }
+                let mut scored: Vec<(usize, f64)> = pairs
+                    .iter()
+                    .filter_map(|p| {
+                        if p.i == c {
+                            Some((p.j, p.t_per_point))
+                        } else if p.j == c {
+                            Some((p.i, p.t_per_point))
+                        } else {
+                            None
+                        }
+                    })
+                    .collect();
+                scored.sort_by(|a, b| a.1.partial_cmp(&b.1).unwrap_or(std::cmp::Ordering::Equal));
+                if scored.is_empty() {
+                    continue;
+                }
+                let (target, best_t) = scored[0];
+                let next = scored.get(1).map(|s| s.1).unwrap_or(f64::NAN);
+                let margin = next / best_t;
+                let mut union: Vec<usize> = members[target].clone();
+                union.extend_from_slice(&members[c]);
+                let refit = v2::fit_rigid(&particles, &union, true, chi2);
+                let before = stats[target].t;
+                match refit {
+                    Some(r) => println!(
+                        "fallback small c{} n={} nearest large c{} T={:.2} next T={:.2} margin={:.2} | refit c{} t=({:.3},{:.3}) -> ({:.3},{:.3}) theta={:.6} delta_t={:.3}",
+                        c, n, target, best_t, next, margin, target, before[0], before[1], r.t[0], r.t[1], r.theta_dot,
+                        ((r.t[0] - before[0]).powi(2) + (r.t[1] - before[1]).powi(2)).sqrt()
+                    ),
+                    None => println!(
+                        "fallback small c{} n={} nearest large c{} T={:.2} next T={:.2} margin={:.2} | refit failed",
+                        c, n, target, best_t, next, margin
+                    ),
                 }
             }
         }
