@@ -475,3 +475,49 @@ document claim a registration date it did not have.
 | R8 | Neighbour potential in the E-step, `(lambda_spatial/4) * sum_neighbours (1 - w_rs) * q_neighbour[k]`, plus the same potential on the label field by ICM, and the pairwise energy included in the criterion's log-likelihood | 18:44 EET | the coordination message to the reviewer and `H1_DEV_STATUS.md` (v10 section of `H1_VERDICT.md` for the results) | `1b6beb6`, fixed in `049459c` |
 
 Code comments that cited "amendment v7" and "amendment v8" now cite R7 and R8 instead.
+
+---
+
+# Amendment v10: frozen H1-A criterion and frozen test seed set
+
+**Registered before any test seed runs. Owner-approved wording, 2026-12-19 13:34 EET.**
+
+This amendment replaces the H1-A bullet of "Acceptance criteria (preregistered)" for the purposes of
+the frozen run. The earlier bullet is not deleted; it is superseded for H1-A, and it stays in the
+record as what was registered before.
+
+## Frozen criterion, H1-A
+
+Evaluated on the estimated-flow condition, over the frozen test seed set below, at the frozen commit
+and configuration recorded in the same commit as this text.
+
+| item | condition |
+|---|---|
+| dominant coverage | `candidate.coverage_fraction >= 0.8` |
+| purity | `candidate.pixel_purity >= 0.8` |
+| recall | `candidate.foreground_recall >= baseline.foreground_recall - 0.05` |
+| stability | the four other items hold on at least 7 of the 10 seeds (70 per cent) |
+| false merges | `candidate.false_merge_rate <= 0.2` |
+
+Field mapping, stated so the criterion cannot drift: dominant coverage is `coverage_fraction`,
+purity is `pixel_purity`, recall is `foreground_recall` against the SLIC baseline in `baseline`,
+stability is counted per seed over the other four items, and false merges are `false_merge_rate`.
+`largest_mode_share` is reported alongside coverage as supporting evidence and is not part of the
+criterion. No other threshold is added and none is adjusted.
+
+**Reported but not evaluated:** the mean fragmentation reduction of `candidate.mean_fragmentation`
+against `baseline.mean_fragmentation`, per seed and averaged. The owner's frozen wording does not
+include the earlier 50 per cent reduction clause, so this number no longer decides H1-A. It is
+reported as a measured column because it is the quantity the experiment exists to measure, and it is
+explicitly not a pass or fail line.
+
+## Frozen test seed set
+
+Ten seeds, the set already in `config.toml`: **101, 103, 107, 109, 113, 127, 131, 137, 139, 149**.
+Not 101-149 as a contiguous range. Consistency is therefore 7 of these 10.
+
+## What the verdict will and will not establish
+
+It closes Issue 1's physical claim on the H1 synthetic scenes at 160x120 with the repository's own
+renderer. It says nothing about real video, shadows, reflections, full occlusion, the main pipeline,
+or any scene outside the seven H1 scenarios.
