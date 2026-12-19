@@ -1,0 +1,4407 @@
+[
+  {
+    "baseline": {
+      "components": 140,
+      "condition": "estimated",
+      "coverage_fraction": 0.0504844467108618,
+      "false_merge_rate": 0.0,
+      "foreground_precision": 0.20427083333333335,
+      "foreground_recall": 1.0,
+      "gt_mode_count": 3,
+      "gt_mode_count_whole_frame": 4,
+      "largest_mode_share": 1.0,
+      "mean_covering_components": 29.0,
+      "mean_fragmentation": 0.0,
+      "mean_iou": 0.20427083333333335,
+      "median_fragmentation": 0.0,
+      "method": "slic_baseline",
+      "mode_ari": 0.0,
+      "mode_count": 1,
+      "object_modes": 1,
+      "object_precision": 1.0,
+      "object_recall": 0.0504844467108618,
+      "objects": 1,
+      "pair_f1": 0.06688985844174455,
+      "pair_precision": 1.0,
+      "pair_recall": 0.034602197259089175,
+      "pixel_purity": 1.0,
+      "scenario": "h1-c",
+      "worst_fragmentation": 0
+    },
+    "candidate": {
+      "components": 4,
+      "condition": "estimated",
+      "coverage_fraction": 0.8518612952575216,
+      "false_merge_rate": 0.0,
+      "foreground_precision": 0.20427083333333335,
+      "foreground_recall": 1.0,
+      "gt_mode_count": 3,
+      "gt_mode_count_whole_frame": 4,
+      "largest_mode_share": 0.8518612952575216,
+      "mean_covering_components": 4.0,
+      "mean_fragmentation": 1.0,
+      "mean_iou": 0.20427083333333335,
+      "median_fragmentation": 1.0,
+      "method": "h1_candidate",
+      "mode_ari": -0.0671812609074436,
+      "mode_count": 2,
+      "object_modes": 2,
+      "object_precision": 0.780607476635514,
+      "object_recall": 0.8518612952575216,
+      "objects": 1,
+      "pair_f1": 0.8513649362414758,
+      "pair_precision": 1.0,
+      "pair_recall": 0.7411970634569248,
+      "pixel_purity": 0.9351649970427036,
+      "scenario": "h1-c",
+      "worst_fragmentation": 1
+    },
+    "component_truth": [
+      {
+        "centroid": [
+          42.31940928270042,
+          52.93164556962025
+        ],
+        "component": 0,
+        "label_pixels": 9480,
+        "mode": 1,
+        "mode_flow_at_centroid": [
+          0.040942758713975576,
+          -0.0033017485112762906
+        ],
+        "pixels": 9480,
+        "truth_flow_mean": [
+          0.0037974683544303796,
+          -0.0006329113924050633
+        ],
+        "truth_objects": [
+          0,
+          1
+        ]
+      },
+      {
+        "centroid": [
+          98.53878504672898,
+          59.60023364485981
+        ],
+        "component": 1,
+        "label_pixels": 4280,
+        "mode": 0,
+        "mode_flow_at_centroid": [
+          2.9752447001608426,
+          -1.0960414919796815
+        ],
+        "pixels": 4280,
+        "truth_flow_mean": [
+          2.341822429906542,
+          0.03294392523364486
+        ],
+        "truth_objects": [
+          0,
+          1
+        ]
+      },
+      {
+        "centroid": [
+          134.03088612591276,
+          74.35198342214328
+        ],
+        "component": 2,
+        "label_pixels": 5067,
+        "mode": 1,
+        "mode_flow_at_centroid": [
+          0.10218446746310704,
+          -0.03456992731086248
+        ],
+        "pixels": 5067,
+        "truth_flow_mean": [
+          0.11604499703966845,
+          -0.02664298401420959
+        ],
+        "truth_objects": [
+          0,
+          1
+        ]
+      },
+      {
+        "centroid": [
+          90.96916890080429,
+          49.26943699731903
+        ],
+        "component": 3,
+        "label_pixels": 373,
+        "mode": 1,
+        "mode_flow_at_centroid": [
+          0.08018276010090601,
+          -0.028976423818816426
+        ],
+        "pixels": 373,
+        "truth_flow_mean": [
+          3.0,
+          0.0
+        ],
+        "truth_objects": [
+          1
+        ]
+      }
+    ],
+    "components": 4,
+    "flow": "estimated",
+    "layer": {
+      "bic": 6931.421987006203,
+      "boundary_statistics": [],
+      "converged": true,
+      "held_out_log_likelihood": -3422.93262494318,
+      "iterations": 17,
+      "log_likelihood": -3422.93262494318,
+      "mode_counts": {
+        "modes_declared": 2,
+        "modes_effective": 2,
+        "modes_predictively_distinct": 2,
+        "parameter_distance_diagnostic": 2
+      },
+      "modes": 2,
+      "restarts": 3,
+      "uncertain_modes": false
+    },
+    "mode_pieces": [
+      {
+        "distinct_truth_objects": [
+          1
+        ],
+        "largest_piece": 4280,
+        "largest_piece_share": 1.0,
+        "mode": 0,
+        "piece_sizes": [
+          4280
+        ],
+        "piece_truth_objects": [
+          1
+        ],
+        "pieces": 1,
+        "support_mass": 601.7254259102023,
+        "support_pixels": 4280
+      },
+      {
+        "distinct_truth_objects": [
+          0,
+          1
+        ],
+        "largest_piece": 9480,
+        "largest_piece_share": 0.6353887399463807,
+        "mode": 1,
+        "piece_sizes": [
+          9480,
+          5067,
+          373
+        ],
+        "piece_truth_objects": [
+          0,
+          0,
+          1
+        ],
+        "pieces": 3,
+        "support_mass": 2720.0896393912867,
+        "support_pixels": 14920
+      }
+    ],
+    "object_assignment": [
+      {
+        "dominant_unit": 1,
+        "dominant_unit_share": 0.8518612952575216,
+        "pixels": 3922,
+        "truth_object": 1,
+        "units_covering_1pct": 3
+      },
+      {
+        "dominant_unit": 0,
+        "dominant_unit_share": 0.6197146223327661,
+        "pixels": 15278,
+        "truth_object": 0,
+        "units_covering_1pct": 3
+      }
+    ],
+    "observations": 4661,
+    "output": "out/frozen/h1-c",
+    "outputs": {
+      "motion_modes": {
+        "count": 2,
+        "modes": [
+          {
+            "affine": [
+              0.000286413447727528,
+              0.002303816598867659,
+              2.8097138594333084,
+              -0.1142801075999642,
+              -0.00606347967644333,
+              10.526366271347129
+            ],
+            "covariance": 0.3773880974993012,
+            "family": "affine",
+            "flexible_terms": 0,
+            "id": 0,
+            "support": 601.7254259102023
+          },
+          {
+            "affine": [
+              0.0007727461940121462,
+              -0.0004494787148074745,
+              0.0320322442812042,
+              -0.0004822131300816264,
+              0.000604859718020823,
+              -0.014910993911478541
+            ],
+            "covariance": 0.33207153717280274,
+            "family": "affine",
+            "flexible_terms": 0,
+            "id": 1,
+            "support": 2720.0896393912867
+          }
+        ]
+      },
+      "physical_units": {
+        "count": 4,
+        "method": "support components grouped by shared motion model and spatial adjacency; articulated and contact relations not yet implemented; no physical_unit_id is emitted per pixel",
+        "reference_object_count": 2,
+        "unit_of_component": [
+          [
+            0,
+            0
+          ],
+          [
+            1,
+            1
+          ],
+          [
+            2,
+            2
+          ],
+          [
+            3,
+            3
+          ]
+        ],
+        "units": [
+          {
+            "id": 0,
+            "motion_model_ids": [
+              1
+            ],
+            "pixels": 9480,
+            "relationship": "unresolved",
+            "support_component_ids": [
+              0
+            ]
+          },
+          {
+            "id": 1,
+            "motion_model_ids": [
+              0
+            ],
+            "pixels": 4280,
+            "relationship": "unresolved",
+            "support_component_ids": [
+              1
+            ]
+          },
+          {
+            "id": 2,
+            "motion_model_ids": [
+              1
+            ],
+            "pixels": 5067,
+            "relationship": "unresolved",
+            "support_component_ids": [
+              2
+            ]
+          },
+          {
+            "id": 3,
+            "motion_model_ids": [
+              1
+            ],
+            "pixels": 373,
+            "relationship": "unresolved",
+            "support_component_ids": [
+              3
+            ]
+          }
+        ],
+        "unresolved_pairs": 3
+      },
+      "support_components": {
+        "components": [
+          {
+            "bbox": [
+              0,
+              0,
+              119,
+              119
+            ],
+            "id": 0,
+            "mean_confidence": 0.9956972002983093,
+            "motion_model_id": 1,
+            "physical_relationship": "unresolved",
+            "pixels": 9480
+          },
+          {
+            "bbox": [
+              60,
+              0,
+              138,
+              119
+            ],
+            "id": 1,
+            "mean_confidence": 0.8190237879753113,
+            "motion_model_id": 0,
+            "physical_relationship": "unresolved",
+            "pixels": 4280
+          },
+          {
+            "bbox": [
+              79,
+              0,
+              159,
+              119
+            ],
+            "id": 2,
+            "mean_confidence": 0.9743847250938416,
+            "motion_model_id": 1,
+            "physical_relationship": "unresolved",
+            "pixels": 5067
+          },
+          {
+            "bbox": [
+              81,
+              37,
+              102,
+              65
+            ],
+            "id": 3,
+            "mean_confidence": 0.46868425607681274,
+            "motion_model_id": 1,
+            "physical_relationship": "unresolved",
+            "pixels": 373
+          }
+        ],
+        "count": 4
+      }
+    },
+    "scenario": "h1-c",
+    "seed": 101,
+    "stage_b_regions": null,
+    "timings_ms": {
+      "baseline": 7.621942,
+      "fit": 250.512405,
+      "render": 13.923681
+    },
+    "trace": [],
+    "unit_assignment": [
+      {
+        "majority_truth_object": 1,
+        "pixels": 4280,
+        "purity": 0.780607476635514,
+        "truth_objects": {
+          "0": 939,
+          "1": 3341
+        },
+        "unit": 1
+      },
+      {
+        "majority_truth_object": 0,
+        "pixels": 9480,
+        "purity": 0.9987341772151899,
+        "truth_objects": {
+          "0": 9468,
+          "1": 12
+        },
+        "unit": 0
+      },
+      {
+        "majority_truth_object": 1,
+        "pixels": 373,
+        "purity": 1.0,
+        "truth_objects": {
+          "1": 373
+        },
+        "unit": 3
+      },
+      {
+        "majority_truth_object": 0,
+        "pixels": 5067,
+        "purity": 0.9613183343201105,
+        "truth_objects": {
+          "0": 4871,
+          "1": 196
+        },
+        "unit": 2
+      }
+    ]
+  },
+  {
+    "baseline": {
+      "components": 141,
+      "condition": "estimated",
+      "coverage_fraction": 0.05022947475777664,
+      "false_merge_rate": 0.0,
+      "foreground_precision": 0.20427083333333335,
+      "foreground_recall": 1.0,
+      "gt_mode_count": 3,
+      "gt_mode_count_whole_frame": 4,
+      "largest_mode_share": 1.0,
+      "mean_covering_components": 29.0,
+      "mean_fragmentation": 0.0,
+      "mean_iou": 0.20427083333333335,
+      "median_fragmentation": 0.0,
+      "method": "slic_baseline",
+      "mode_ari": 0.0,
+      "mode_count": 1,
+      "object_modes": 1,
+      "object_precision": 1.0,
+      "object_recall": 0.05022947475777664,
+      "objects": 1,
+      "pair_f1": 0.06688216303149247,
+      "pair_precision": 1.0,
+      "pair_recall": 0.034598078685351266,
+      "pixel_purity": 1.0,
+      "scenario": "h1-c",
+      "worst_fragmentation": 0
+    },
+    "candidate": {
+      "components": 4,
+      "condition": "estimated",
+      "coverage_fraction": 0.8544110147883732,
+      "false_merge_rate": 0.0,
+      "foreground_precision": 0.20384655477952673,
+      "foreground_recall": 0.9971953085160632,
+      "gt_mode_count": 3,
+      "gt_mode_count_whole_frame": 4,
+      "largest_mode_share": 0.85721570627231,
+      "mean_covering_components": 5.0,
+      "mean_fragmentation": 1.0,
+      "mean_iou": 0.20372974944001668,
+      "median_fragmentation": 1.0,
+      "method": "h1_candidate",
+      "mode_ari": -0.06409321250373698,
+      "mode_count": 2,
+      "object_modes": 2,
+      "object_precision": 0.7912632821723731,
+      "object_recall": 0.8544110147883732,
+      "objects": 1,
+      "pair_f1": 0.848840792717618,
+      "pair_precision": 1.0,
+      "pair_recall": 0.7373791456018781,
+      "pixel_purity": 0.9575970524136036,
+      "scenario": "h1-c",
+      "worst_fragmentation": 1
+    },
+    "component_truth": [
+      {
+        "centroid": [
+          42.47813977929585,
+          52.87204414083027
+        ],
+        "component": 0,
+        "label_pixels": 9515,
+        "mode": 1,
+        "mode_flow_at_centroid": [
+          0.03973701748106363,
+          -0.00330602018867298
+        ],
+        "pixels": 9515,
+        "truth_flow_mean": [
+          0.006621124540199684,
+          -0.003468208092485549
+        ],
+        "truth_objects": [
+          0,
+          1
+        ]
+      },
+      {
+        "centroid": [
+          98.50377804014168,
+          59.940850059031874
+        ],
+        "component": 1,
+        "label_pixels": 4235,
+        "mode": 0,
+        "mode_flow_at_centroid": [
+          2.9749572557825514,
+          -1.0921689498526703
+        ],
+        "pixels": 4235,
+        "truth_flow_mean": [
+          2.3737898465171194,
+          0.03896103896103896
+        ],
+        "truth_objects": [
+          0,
+          1
+        ]
+      },
+      {
+        "centroid": [
+          133.99243168861804,
+          74.03528602319638
+        ],
+        "component": 2,
+        "label_pixels": 5087,
+        "mode": 1,
+        "mode_flow_at_centroid": [
+          0.10188774319026327,
+          -0.03237035490830618
+        ],
+        "pixels": 5087,
+        "truth_flow_mean": [
+          0.11322980145468842,
+          -0.02594849616669943
+        ],
+        "truth_objects": [
+          0,
+          1
+        ]
+      },
+      {
+        "centroid": [
+          90.0243553008596,
+          50.316618911174785
+        ],
+        "component": 4,
+        "label_pixels": 349,
+        "mode": 1,
+        "mode_flow_at_centroid": [
+          0.0780753416619005,
+          -0.026903031546698708
+        ],
+        "pixels": 349,
+        "truth_flow_mean": [
+          2.982808022922636,
+          0.0
+        ],
+        "truth_objects": [
+          0,
+          1
+        ]
+      }
+    ],
+    "components": 4,
+    "flow": "estimated",
+    "layer": {
+      "bic": 6949.1045443240355,
+      "boundary_statistics": [],
+      "converged": true,
+      "held_out_log_likelihood": -3431.773903602096,
+      "iterations": 18,
+      "log_likelihood": -3431.773903602096,
+      "mode_counts": {
+        "modes_declared": 2,
+        "modes_effective": 2,
+        "modes_predictively_distinct": 2,
+        "parameter_distance_diagnostic": 2
+      },
+      "modes": 2,
+      "restarts": 3,
+      "uncertain_modes": false
+    },
+    "mode_pieces": [
+      {
+        "distinct_truth_objects": [
+          0,
+          1
+        ],
+        "largest_piece": 4235,
+        "largest_piece_share": 0.9967051070840197,
+        "mode": 0,
+        "piece_sizes": [
+          4235,
+          11,
+          3
+        ],
+        "piece_truth_objects": [
+          1,
+          1,
+          0
+        ],
+        "pieces": 3,
+        "support_mass": 602.0751387304988,
+        "support_pixels": 4249
+      },
+      {
+        "distinct_truth_objects": [
+          0,
+          1
+        ],
+        "largest_piece": 9515,
+        "largest_piece_share": 0.6364122801150425,
+        "mode": 1,
+        "piece_sizes": [
+          9515,
+          5087,
+          349
+        ],
+        "piece_truth_objects": [
+          0,
+          0,
+          1
+        ],
+        "pieces": 3,
+        "support_mass": 2734.9546300139837,
+        "support_pixels": 14951
+      }
+    ],
+    "object_assignment": [
+      {
+        "dominant_unit": 0,
+        "dominant_unit_share": 0.6214977742864625,
+        "pixels": 15276,
+        "truth_object": 0,
+        "units_covering_1pct": 3
+      },
+      {
+        "dominant_unit": 1,
+        "dominant_unit_share": 0.9402356902356902,
+        "pixels": 3564,
+        "truth_object": 1,
+        "units_covering_1pct": 2
+      }
+    ],
+    "observations": 4661,
+    "output": "out/frozen/h1-c",
+    "outputs": {
+      "motion_modes": {
+        "count": 2,
+        "modes": [
+          {
+            "affine": [
+              0.0002529292470789193,
+              0.002430969835741753,
+              2.8043283709462035,
+              -0.11454042462295236,
+              -0.0060606633177323855,
+              10.55377692501668
+            ],
+            "covariance": 0.40127944968386803,
+            "family": "affine",
+            "flexible_terms": 0,
+            "id": 0,
+            "support": 602.0751387304988
+          },
+          {
+            "affine": [
+              0.0007823502876992535,
+              -0.0004463166346230887,
+              0.030101905410381175,
+              -0.00046259626146443833,
+              0.0006270227719336986,
+              -0.01680776720779114
+            ],
+            "covariance": 0.33478842154977173,
+            "family": "affine",
+            "flexible_terms": 0,
+            "id": 1,
+            "support": 2734.9546300139837
+          }
+        ]
+      },
+      "physical_units": {
+        "count": 4,
+        "method": "support components grouped by shared motion model and spatial adjacency; articulated and contact relations not yet implemented; no physical_unit_id is emitted per pixel",
+        "reference_object_count": 2,
+        "unit_of_component": [
+          [
+            0,
+            0
+          ],
+          [
+            1,
+            1
+          ],
+          [
+            2,
+            2
+          ],
+          [
+            3,
+            3
+          ]
+        ],
+        "units": [
+          {
+            "id": 0,
+            "motion_model_ids": [
+              1
+            ],
+            "pixels": 9515,
+            "relationship": "unresolved",
+            "support_component_ids": [
+              0
+            ]
+          },
+          {
+            "id": 1,
+            "motion_model_ids": [
+              0
+            ],
+            "pixels": 4235,
+            "relationship": "unresolved",
+            "support_component_ids": [
+              1
+            ]
+          },
+          {
+            "id": 2,
+            "motion_model_ids": [
+              1
+            ],
+            "pixels": 5087,
+            "relationship": "unresolved",
+            "support_component_ids": [
+              2
+            ]
+          },
+          {
+            "id": 3,
+            "motion_model_ids": [
+              4294967295
+            ],
+            "pixels": 0,
+            "relationship": "unresolved",
+            "support_component_ids": [
+              3
+            ]
+          }
+        ],
+        "unresolved_pairs": 3
+      },
+      "support_components": {
+        "components": [
+          {
+            "bbox": [
+              0,
+              0,
+              119,
+              119
+            ],
+            "id": 0,
+            "mean_confidence": 0.994422972202301,
+            "motion_model_id": 1,
+            "physical_relationship": "unresolved",
+            "pixels": 9515
+          },
+          {
+            "bbox": [
+              60,
+              0,
+              138,
+              119
+            ],
+            "id": 1,
+            "mean_confidence": 0.8051508665084839,
+            "motion_model_id": 0,
+            "physical_relationship": "unresolved",
+            "pixels": 4235
+          },
+          {
+            "bbox": [
+              79,
+              0,
+              159,
+              119
+            ],
+            "id": 2,
+            "mean_confidence": 0.9753789901733398,
+            "motion_model_id": 1,
+            "physical_relationship": "unresolved",
+            "pixels": 5087
+          },
+          {
+            "bbox": [
+              81,
+              36,
+              98,
+              67
+            ],
+            "id": 4,
+            "mean_confidence": 0.4279438555240631,
+            "motion_model_id": 1,
+            "physical_relationship": "unresolved",
+            "pixels": 349
+          }
+        ],
+        "count": 4
+      }
+    },
+    "scenario": "h1-c",
+    "seed": 103,
+    "stage_b_regions": null,
+    "timings_ms": {
+      "baseline": 8.351953,
+      "fit": 246.606769,
+      "render": 16.148395
+    },
+    "trace": [],
+    "unit_assignment": [
+      {
+        "majority_truth_object": 1,
+        "pixels": 4235,
+        "purity": 0.7912632821723731,
+        "truth_objects": {
+          "0": 884,
+          "1": 3351
+        },
+        "unit": 1
+      },
+      {
+        "majority_truth_object": 0,
+        "pixels": 9515,
+        "purity": 0.9977929584866001,
+        "truth_objects": {
+          "0": 9494,
+          "1": 21
+        },
+        "unit": 0
+      },
+      {
+        "majority_truth_object": 0,
+        "pixels": 5087,
+        "purity": 0.9622567328484372,
+        "truth_objects": {
+          "0": 4895,
+          "1": 192
+        },
+        "unit": 2
+      },
+      {
+        "majority_truth_object": 0,
+        "pixels": 3,
+        "purity": 1.0,
+        "truth_objects": {
+          "0": 3
+        },
+        "unit": 3
+      }
+    ]
+  },
+  {
+    "baseline": {
+      "components": 140,
+      "condition": "estimated",
+      "coverage_fraction": 0.05099439061703213,
+      "false_merge_rate": 0.0,
+      "foreground_precision": 0.20427083333333335,
+      "foreground_recall": 1.0,
+      "gt_mode_count": 3,
+      "gt_mode_count_whole_frame": 4,
+      "largest_mode_share": 1.0,
+      "mean_covering_components": 29.0,
+      "mean_fragmentation": 0.0,
+      "mean_iou": 0.20427083333333335,
+      "median_fragmentation": 0.0,
+      "method": "slic_baseline",
+      "mode_ari": 0.0,
+      "mode_count": 1,
+      "object_modes": 1,
+      "object_precision": 1.0,
+      "object_recall": 0.05099439061703213,
+      "objects": 1,
+      "pair_f1": 0.06684368506118679,
+      "pair_precision": 1.0,
+      "pair_recall": 0.03457748581666169,
+      "pixel_purity": 1.0,
+      "scenario": "h1-c",
+      "worst_fragmentation": 0
+    },
+    "candidate": {
+      "components": 4,
+      "condition": "estimated",
+      "coverage_fraction": 0.8732789393166752,
+      "false_merge_rate": 0.0,
+      "foreground_precision": 0.20427083333333335,
+      "foreground_recall": 1.0,
+      "gt_mode_count": 3,
+      "gt_mode_count_whole_frame": 4,
+      "largest_mode_share": 0.8732789393166752,
+      "mean_covering_components": 4.0,
+      "mean_fragmentation": 1.0,
+      "mean_iou": 0.20427083333333335,
+      "median_fragmentation": 1.0,
+      "method": "h1_candidate",
+      "mode_ari": -0.06336484663594585,
+      "mode_count": 2,
+      "object_modes": 2,
+      "object_precision": 0.7848304307974335,
+      "object_recall": 0.8732789393166752,
+      "objects": 1,
+      "pair_f1": 0.8796669489003268,
+      "pair_precision": 1.0,
+      "pair_recall": 0.7851834309778524,
+      "pixel_purity": 0.9358692230542813,
+      "scenario": "h1-c",
+      "worst_fragmentation": 1
+    },
+    "component_truth": [
+      {
+        "centroid": [
+          42.33175105485232,
+          52.844409282700425
+        ],
+        "component": 0,
+        "label_pixels": 9480,
+        "mode": 1,
+        "mode_flow_at_centroid": [
+          0.042308340946567005,
+          -0.004314622222607669
+        ],
+        "pixels": 9480,
+        "truth_flow_mean": [
+          0.0022151898734177216,
+          -0.0022151898734177216
+        ],
+        "truth_objects": [
+          0,
+          1
+        ]
+      },
+      {
+        "centroid": [
+          98.39894592117324,
+          59.7621448212649
+        ],
+        "component": 1,
+        "label_pixels": 4364,
+        "mode": 0,
+        "mode_flow_at_centroid": [
+          2.9719575281808392,
+          -1.0845468887738718
+        ],
+        "pixels": 4364,
+        "truth_flow_mean": [
+          2.3544912923923005,
+          0.03643446379468378
+        ],
+        "truth_objects": [
+          0,
+          1
+        ]
+      },
+      {
+        "centroid": [
+          134.04455835962145,
+          74.31328864353313
+        ],
+        "component": 2,
+        "label_pixels": 5072,
+        "mode": 1,
+        "mode_flow_at_centroid": [
+          0.10993370247117737,
+          -0.0357037018242721
+        ],
+        "pixels": 5072,
+        "truth_flow_mean": [
+          0.12184542586750789,
+          -0.02720820189274448
+        ],
+        "truth_objects": [
+          0,
+          1
+        ]
+      },
+      {
+        "centroid": [
+          89.46478873239437,
+          46.88732394366197
+        ],
+        "component": 3,
+        "label_pixels": 284,
+        "mode": 1,
+        "mode_flow_at_centroid": [
+          0.08643292837989171,
+          -0.03217889255250381
+        ],
+        "pixels": 284,
+        "truth_flow_mean": [
+          3.0,
+          0.0
+        ],
+        "truth_objects": [
+          1
+        ]
+      }
+    ],
+    "components": 4,
+    "flow": "estimated",
+    "layer": {
+      "bic": 7092.084085374701,
+      "boundary_statistics": [],
+      "converged": true,
+      "held_out_log_likelihood": -3503.263674127429,
+      "iterations": 18,
+      "log_likelihood": -3503.263674127429,
+      "mode_counts": {
+        "modes_declared": 2,
+        "modes_effective": 2,
+        "modes_predictively_distinct": 2,
+        "parameter_distance_diagnostic": 2
+      },
+      "modes": 2,
+      "restarts": 3,
+      "uncertain_modes": false
+    },
+    "mode_pieces": [
+      {
+        "distinct_truth_objects": [
+          1
+        ],
+        "largest_piece": 4364,
+        "largest_piece_share": 1.0,
+        "mode": 0,
+        "piece_sizes": [
+          4364
+        ],
+        "piece_truth_objects": [
+          1
+        ],
+        "pieces": 1,
+        "support_mass": 590.9461733818086,
+        "support_pixels": 4364
+      },
+      {
+        "distinct_truth_objects": [
+          0,
+          1
+        ],
+        "largest_piece": 9480,
+        "largest_piece_share": 0.6389862496629819,
+        "mode": 1,
+        "piece_sizes": [
+          9480,
+          5072,
+          284
+        ],
+        "piece_truth_objects": [
+          0,
+          0,
+          1
+        ],
+        "pieces": 3,
+        "support_mass": 2720.2597674466847,
+        "support_pixels": 14836
+      }
+    ],
+    "object_assignment": [
+      {
+        "dominant_unit": 0,
+        "dominant_unit_share": 0.6200418902997774,
+        "pixels": 15278,
+        "truth_object": 0,
+        "units_covering_1pct": 3
+      },
+      {
+        "dominant_unit": 1,
+        "dominant_unit_share": 0.8732789393166752,
+        "pixels": 3922,
+        "truth_object": 1,
+        "units_covering_1pct": 3
+      }
+    ],
+    "observations": 4661,
+    "output": "out/frozen/h1-c",
+    "outputs": {
+      "motion_modes": {
+        "count": 2,
+        "modes": [
+          {
+            "affine": [
+              0.00032562309744812426,
+              0.002417576519137535,
+              2.7954370005711695,
+              -0.11491629306348,
+              -0.0065122778201491364,
+              10.612282908045255
+            ],
+            "covariance": 0.4034270419392732,
+            "family": "affine",
+            "flexible_terms": 0,
+            "id": 0,
+            "support": 590.9461733818086
+          },
+          {
+            "affine": [
+              0.0008664648851954288,
+              -0.0005515222908778613,
+              0.034774234796385174,
+              -0.0005039049476902096,
+              0.000690555734959075,
+              -0.019475453312370692
+            ],
+            "covariance": 0.3536584925418042,
+            "family": "affine",
+            "flexible_terms": 0,
+            "id": 1,
+            "support": 2720.2597674466847
+          }
+        ]
+      },
+      "physical_units": {
+        "count": 4,
+        "method": "support components grouped by shared motion model and spatial adjacency; articulated and contact relations not yet implemented; no physical_unit_id is emitted per pixel",
+        "reference_object_count": 2,
+        "unit_of_component": [
+          [
+            0,
+            0
+          ],
+          [
+            1,
+            1
+          ],
+          [
+            2,
+            2
+          ],
+          [
+            3,
+            3
+          ]
+        ],
+        "units": [
+          {
+            "id": 0,
+            "motion_model_ids": [
+              1
+            ],
+            "pixels": 9480,
+            "relationship": "unresolved",
+            "support_component_ids": [
+              0
+            ]
+          },
+          {
+            "id": 1,
+            "motion_model_ids": [
+              0
+            ],
+            "pixels": 4364,
+            "relationship": "unresolved",
+            "support_component_ids": [
+              1
+            ]
+          },
+          {
+            "id": 2,
+            "motion_model_ids": [
+              1
+            ],
+            "pixels": 5072,
+            "relationship": "unresolved",
+            "support_component_ids": [
+              2
+            ]
+          },
+          {
+            "id": 3,
+            "motion_model_ids": [
+              1
+            ],
+            "pixels": 284,
+            "relationship": "unresolved",
+            "support_component_ids": [
+              3
+            ]
+          }
+        ],
+        "unresolved_pairs": 3
+      },
+      "support_components": {
+        "components": [
+          {
+            "bbox": [
+              0,
+              0,
+              119,
+              119
+            ],
+            "id": 0,
+            "mean_confidence": 0.995792806148529,
+            "motion_model_id": 1,
+            "physical_relationship": "unresolved",
+            "pixels": 9480
+          },
+          {
+            "bbox": [
+              60,
+              0,
+              138,
+              119
+            ],
+            "id": 1,
+            "mean_confidence": 0.8062481880187988,
+            "motion_model_id": 0,
+            "physical_relationship": "unresolved",
+            "pixels": 4364
+          },
+          {
+            "bbox": [
+              79,
+              0,
+              159,
+              119
+            ],
+            "id": 2,
+            "mean_confidence": 0.9735854864120483,
+            "motion_model_id": 1,
+            "physical_relationship": "unresolved",
+            "pixels": 5072
+          },
+          {
+            "bbox": [
+              81,
+              37,
+              99,
+              58
+            ],
+            "id": 3,
+            "mean_confidence": 0.3908286690711975,
+            "motion_model_id": 1,
+            "physical_relationship": "unresolved",
+            "pixels": 284
+          }
+        ],
+        "count": 4
+      }
+    },
+    "scenario": "h1-c",
+    "seed": 107,
+    "stage_b_regions": null,
+    "timings_ms": {
+      "baseline": 7.4652709999999995,
+      "fit": 252.762459,
+      "render": 12.694129
+    },
+    "trace": [],
+    "unit_assignment": [
+      {
+        "majority_truth_object": 0,
+        "pixels": 9480,
+        "purity": 0.9992616033755274,
+        "truth_objects": {
+          "0": 9473,
+          "1": 7
+        },
+        "unit": 0
+      },
+      {
+        "majority_truth_object": 1,
+        "pixels": 284,
+        "purity": 1.0,
+        "truth_objects": {
+          "1": 284
+        },
+        "unit": 3
+      },
+      {
+        "majority_truth_object": 1,
+        "pixels": 4364,
+        "purity": 0.7848304307974335,
+        "truth_objects": {
+          "0": 939,
+          "1": 3425
+        },
+        "unit": 1
+      },
+      {
+        "majority_truth_object": 0,
+        "pixels": 5072,
+        "purity": 0.9593848580441641,
+        "truth_objects": {
+          "0": 4866,
+          "1": 206
+        },
+        "unit": 2
+      }
+    ]
+  },
+  {
+    "baseline": {
+      "components": 140,
+      "condition": "estimated",
+      "coverage_fraction": 0.05022947475777664,
+      "false_merge_rate": 0.0,
+      "foreground_precision": 0.20427083333333335,
+      "foreground_recall": 1.0,
+      "gt_mode_count": 3,
+      "gt_mode_count_whole_frame": 4,
+      "largest_mode_share": 1.0,
+      "mean_covering_components": 29.0,
+      "mean_fragmentation": 0.0,
+      "mean_iou": 0.20427083333333335,
+      "median_fragmentation": 0.0,
+      "method": "slic_baseline",
+      "mode_ari": 0.0,
+      "mode_count": 1,
+      "object_modes": 1,
+      "object_precision": 1.0,
+      "object_recall": 0.05022947475777664,
+      "objects": 1,
+      "pair_f1": 0.06685522861311428,
+      "pair_precision": 1.0,
+      "pair_recall": 0.03458366367726856,
+      "pixel_purity": 1.0,
+      "scenario": "h1-c",
+      "worst_fragmentation": 0
+    },
+    "candidate": {
+      "components": 4,
+      "condition": "estimated",
+      "coverage_fraction": 0.86511983681795,
+      "false_merge_rate": 0.0,
+      "foreground_precision": 0.20427083333333335,
+      "foreground_recall": 1.0,
+      "gt_mode_count": 3,
+      "gt_mode_count_whole_frame": 4,
+      "largest_mode_share": 0.86511983681795,
+      "mean_covering_components": 4.0,
+      "mean_fragmentation": 1.0,
+      "mean_iou": 0.20427083333333335,
+      "median_fragmentation": 1.0,
+      "method": "h1_candidate",
+      "mode_ari": -0.06550028033617313,
+      "mode_count": 2,
+      "object_modes": 2,
+      "object_precision": 0.7912779850746269,
+      "object_recall": 0.86511983681795,
+      "objects": 1,
+      "pair_f1": 0.8635993995111375,
+      "pair_precision": 1.0,
+      "pair_recall": 0.759942751825043,
+      "pixel_purity": 0.9377608503560726,
+      "scenario": "h1-c",
+      "worst_fragmentation": 1
+    },
+    "component_truth": [
+      {
+        "centroid": [
+          42.44480075701819,
+          52.917831984018505
+        ],
+        "component": 0,
+        "label_pixels": 9511,
+        "mode": 1,
+        "mode_flow_at_centroid": [
+          0.04261899685156087,
+          -0.0027997956781911602
+        ],
+        "pixels": 9511,
+        "truth_flow_mean": [
+          0.005046787929765535,
+          -0.0018925454736620755
+        ],
+        "truth_objects": [
+          0,
+          1
+        ]
+      },
+      {
+        "centroid": [
+          98.56226679104478,
+          59.77985074626866
+        ],
+        "component": 1,
+        "label_pixels": 4288,
+        "mode": 0,
+        "mode_flow_at_centroid": [
+          2.971640322091363,
+          -1.1024720890064597
+        ],
+        "pixels": 4288,
+        "truth_flow_mean": [
+          2.3738339552238807,
+          0.030783582089552237
+        ],
+        "truth_objects": [
+          0,
+          1
+        ]
+      },
+      {
+        "centroid": [
+          133.96538158929977,
+          74.21066089693154
+        ],
+        "component": 2,
+        "label_pixels": 5084,
+        "mode": 1,
+        "mode_flow_at_centroid": [
+          0.10666055438885454,
+          -0.035880322216797905
+        ],
+        "pixels": 5084,
+        "truth_flow_mean": [
+          0.11565696302124312,
+          -0.022423288749016522
+        ],
+        "truth_objects": [
+          0,
+          1
+        ]
+      },
+      {
+        "centroid": [
+          90.19716088328076,
+          47.556782334384856
+        ],
+        "component": 3,
+        "label_pixels": 317,
+        "mode": 1,
+        "mode_flow_at_centroid": [
+          0.08501989753472115,
+          -0.031063076540487764
+        ],
+        "pixels": 317,
+        "truth_flow_mean": [
+          3.0,
+          0.0
+        ],
+        "truth_objects": [
+          1
+        ]
+      }
+    ],
+    "components": 4,
+    "flow": "estimated",
+    "layer": {
+      "bic": 6999.022572462179,
+      "boundary_statistics": [],
+      "converged": true,
+      "held_out_log_likelihood": -3456.732917671168,
+      "iterations": 18,
+      "log_likelihood": -3456.732917671168,
+      "mode_counts": {
+        "modes_declared": 2,
+        "modes_effective": 2,
+        "modes_predictively_distinct": 2,
+        "parameter_distance_diagnostic": 2
+      },
+      "modes": 2,
+      "restarts": 3,
+      "uncertain_modes": false
+    },
+    "mode_pieces": [
+      {
+        "distinct_truth_objects": [
+          1
+        ],
+        "largest_piece": 4288,
+        "largest_piece_share": 1.0,
+        "mode": 0,
+        "piece_sizes": [
+          4288
+        ],
+        "piece_truth_objects": [
+          1
+        ],
+        "pieces": 1,
+        "support_mass": 585.9197590375495,
+        "support_pixels": 4288
+      },
+      {
+        "distinct_truth_objects": [
+          0,
+          1
+        ],
+        "largest_piece": 9511,
+        "largest_piece_share": 0.6378084763948498,
+        "mode": 1,
+        "piece_sizes": [
+          9511,
+          5084,
+          317
+        ],
+        "piece_truth_objects": [
+          0,
+          0,
+          1
+        ],
+        "pieces": 3,
+        "support_mass": 2732.189883270709,
+        "support_pixels": 14912
+      }
+    ],
+    "object_assignment": [
+      {
+        "dominant_unit": 0,
+        "dominant_unit_share": 0.6214818693546276,
+        "pixels": 15278,
+        "truth_object": 0,
+        "units_covering_1pct": 3
+      },
+      {
+        "dominant_unit": 1,
+        "dominant_unit_share": 0.86511983681795,
+        "pixels": 3922,
+        "truth_object": 1,
+        "units_covering_1pct": 3
+      }
+    ],
+    "observations": 4661,
+    "output": "out/frozen/h1-c",
+    "outputs": {
+      "motion_modes": {
+        "count": 2,
+        "modes": [
+          {
+            "affine": [
+              0.00036244609045397454,
+              0.002579822252427209,
+              2.781695424624666,
+              -0.11480640168649207,
+              -0.006169832817142686,
+              10.581938788275645
+            ],
+            "covariance": 0.3914742998393818,
+            "family": "affine",
+            "flexible_terms": 0,
+            "id": 0,
+            "support": 585.9197590375495
+          },
+          {
+            "affine": [
+              0.0008266823301177671,
+              -0.0005455775522539072,
+              0.036401411304789036,
+              -0.0005168743864335534,
+              0.0006680238489351223,
+              -0.016211539128879116
+            ],
+            "covariance": 0.34733311976155024,
+            "family": "affine",
+            "flexible_terms": 0,
+            "id": 1,
+            "support": 2732.189883270709
+          }
+        ]
+      },
+      "physical_units": {
+        "count": 4,
+        "method": "support components grouped by shared motion model and spatial adjacency; articulated and contact relations not yet implemented; no physical_unit_id is emitted per pixel",
+        "reference_object_count": 2,
+        "unit_of_component": [
+          [
+            0,
+            0
+          ],
+          [
+            1,
+            1
+          ],
+          [
+            2,
+            2
+          ],
+          [
+            3,
+            3
+          ]
+        ],
+        "units": [
+          {
+            "id": 0,
+            "motion_model_ids": [
+              1
+            ],
+            "pixels": 9511,
+            "relationship": "unresolved",
+            "support_component_ids": [
+              0
+            ]
+          },
+          {
+            "id": 1,
+            "motion_model_ids": [
+              0
+            ],
+            "pixels": 4288,
+            "relationship": "unresolved",
+            "support_component_ids": [
+              1
+            ]
+          },
+          {
+            "id": 2,
+            "motion_model_ids": [
+              1
+            ],
+            "pixels": 5084,
+            "relationship": "unresolved",
+            "support_component_ids": [
+              2
+            ]
+          },
+          {
+            "id": 3,
+            "motion_model_ids": [
+              1
+            ],
+            "pixels": 317,
+            "relationship": "unresolved",
+            "support_component_ids": [
+              3
+            ]
+          }
+        ],
+        "unresolved_pairs": 3
+      },
+      "support_components": {
+        "components": [
+          {
+            "bbox": [
+              0,
+              0,
+              119,
+              119
+            ],
+            "id": 0,
+            "mean_confidence": 0.99491286277771,
+            "motion_model_id": 1,
+            "physical_relationship": "unresolved",
+            "pixels": 9511
+          },
+          {
+            "bbox": [
+              60,
+              0,
+              138,
+              119
+            ],
+            "id": 1,
+            "mean_confidence": 0.8005676865577698,
+            "motion_model_id": 0,
+            "physical_relationship": "unresolved",
+            "pixels": 4288
+          },
+          {
+            "bbox": [
+              79,
+              0,
+              159,
+              119
+            ],
+            "id": 2,
+            "mean_confidence": 0.9745628833770752,
+            "motion_model_id": 1,
+            "physical_relationship": "unresolved",
+            "pixels": 5084
+          },
+          {
+            "bbox": [
+              81,
+              37,
+              101,
+              59
+            ],
+            "id": 3,
+            "mean_confidence": 0.41947636008262634,
+            "motion_model_id": 1,
+            "physical_relationship": "unresolved",
+            "pixels": 317
+          }
+        ],
+        "count": 4
+      }
+    },
+    "scenario": "h1-c",
+    "seed": 109,
+    "stage_b_regions": null,
+    "timings_ms": {
+      "baseline": 7.494381,
+      "fit": 255.414743,
+      "render": 13.297649999999999
+    },
+    "trace": [],
+    "unit_assignment": [
+      {
+        "majority_truth_object": 0,
+        "pixels": 5084,
+        "purity": 0.9614476789929189,
+        "truth_objects": {
+          "0": 4888,
+          "1": 196
+        },
+        "unit": 2
+      },
+      {
+        "majority_truth_object": 1,
+        "pixels": 4288,
+        "purity": 0.7912779850746269,
+        "truth_objects": {
+          "0": 895,
+          "1": 3393
+        },
+        "unit": 1
+      },
+      {
+        "majority_truth_object": 0,
+        "pixels": 9511,
+        "purity": 0.9983177373567448,
+        "truth_objects": {
+          "0": 9495,
+          "1": 16
+        },
+        "unit": 0
+      },
+      {
+        "majority_truth_object": 1,
+        "pixels": 317,
+        "purity": 1.0,
+        "truth_objects": {
+          "1": 317
+        },
+        "unit": 3
+      }
+    ]
+  },
+  {
+    "baseline": {
+      "components": 140,
+      "condition": "estimated",
+      "coverage_fraction": 0.05022947475777664,
+      "false_merge_rate": 0.0,
+      "foreground_precision": 0.20427083333333335,
+      "foreground_recall": 1.0,
+      "gt_mode_count": 3,
+      "gt_mode_count_whole_frame": 4,
+      "largest_mode_share": 1.0,
+      "mean_covering_components": 29.0,
+      "mean_fragmentation": 0.0,
+      "mean_iou": 0.20427083333333335,
+      "median_fragmentation": 0.0,
+      "method": "slic_baseline",
+      "mode_ari": 0.0,
+      "mode_count": 1,
+      "object_modes": 1,
+      "object_precision": 1.0,
+      "object_recall": 0.05022947475777664,
+      "objects": 1,
+      "pair_f1": 0.06697450391099258,
+      "pair_precision": 1.0,
+      "pair_recall": 0.03464750157020624,
+      "pixel_purity": 1.0,
+      "scenario": "h1-c",
+      "worst_fragmentation": 0
+    },
+    "candidate": {
+      "components": 4,
+      "condition": "estimated",
+      "coverage_fraction": 0.8638449770525243,
+      "false_merge_rate": 0.0,
+      "foreground_precision": 0.20427083333333335,
+      "foreground_recall": 1.0,
+      "gt_mode_count": 3,
+      "gt_mode_count_whole_frame": 4,
+      "largest_mode_share": 0.8638449770525243,
+      "mean_covering_components": 4.0,
+      "mean_fragmentation": 1.0,
+      "mean_iou": 0.20427083333333335,
+      "median_fragmentation": 1.0,
+      "method": "h1_candidate",
+      "mode_ari": -0.06585493607871945,
+      "mode_count": 2,
+      "object_modes": 2,
+      "object_precision": 0.7899277220797388,
+      "object_recall": 0.8638449770525243,
+      "objects": 1,
+      "pair_f1": 0.8639556441943842,
+      "pair_precision": 1.0,
+      "pair_recall": 0.7604946407059235,
+      "pixel_purity": 0.9378055409541733,
+      "scenario": "h1-c",
+      "worst_fragmentation": 1
+    },
+    "component_truth": [
+      {
+        "centroid": [
+          42.37663295406658,
+          52.918036241045094
+        ],
+        "component": 0,
+        "label_pixels": 9492,
+        "mode": 1,
+        "mode_flow_at_centroid": [
+          0.04031250790023681,
+          -0.00388473119216785
+        ],
+        "pixels": 9492,
+        "truth_flow_mean": [
+          0.00347661188369153,
+          -0.00347661188369153
+        ],
+        "truth_objects": [
+          0,
+          1
+        ]
+      },
+      {
+        "centroid": [
+          98.41909536022384,
+          59.777687106551646
+        ],
+        "component": 1,
+        "label_pixels": 4289,
+        "mode": 0,
+        "mode_flow_at_centroid": [
+          2.97863924076425,
+          -1.0876068709842084
+        ],
+        "pixels": 4289,
+        "truth_flow_mean": [
+          2.3697831662392166,
+          0.03707157845651667
+        ],
+        "truth_objects": [
+          0,
+          1
+        ]
+      },
+      {
+        "centroid": [
+          134.0219186160802,
+          74.0232946726951
+        ],
+        "component": 2,
+        "label_pixels": 5087,
+        "mode": 1,
+        "mode_flow_at_centroid": [
+          0.1003748641161503,
+          -0.032678947016034035
+        ],
+        "pixels": 5087,
+        "truth_flow_mean": [
+          0.11264006290544525,
+          -0.02476901906821309
+        ],
+        "truth_objects": [
+          0,
+          1
+        ]
+      },
+      {
+        "centroid": [
+          89.97590361445783,
+          50.4789156626506
+        ],
+        "component": 3,
+        "label_pixels": 332,
+        "mode": 1,
+        "mode_flow_at_centroid": [
+          0.07728343757214594,
+          -0.026769853324729784
+        ],
+        "pixels": 332,
+        "truth_flow_mean": [
+          3.0,
+          0.0
+        ],
+        "truth_objects": [
+          1
+        ]
+      }
+    ],
+    "components": 4,
+    "flow": "estimated",
+    "layer": {
+      "bic": 7049.445827616966,
+      "boundary_statistics": [],
+      "converged": true,
+      "held_out_log_likelihood": -3481.9445452485616,
+      "iterations": 18,
+      "log_likelihood": -3481.9445452485616,
+      "mode_counts": {
+        "modes_declared": 2,
+        "modes_effective": 2,
+        "modes_predictively_distinct": 2,
+        "parameter_distance_diagnostic": 2
+      },
+      "modes": 2,
+      "restarts": 3,
+      "uncertain_modes": false
+    },
+    "mode_pieces": [
+      {
+        "distinct_truth_objects": [
+          1
+        ],
+        "largest_piece": 4289,
+        "largest_piece_share": 1.0,
+        "mode": 0,
+        "piece_sizes": [
+          4289
+        ],
+        "piece_truth_objects": [
+          1
+        ],
+        "pieces": 1,
+        "support_mass": 583.9977775892737,
+        "support_pixels": 4289
+      },
+      {
+        "distinct_truth_objects": [
+          0,
+          1
+        ],
+        "largest_piece": 9492,
+        "largest_piece_share": 0.6365770236737979,
+        "mode": 1,
+        "piece_sizes": [
+          9492,
+          5087,
+          332
+        ],
+        "piece_truth_objects": [
+          0,
+          0,
+          1
+        ],
+        "pieces": 3,
+        "support_mass": 2725.2684111815674,
+        "support_pixels": 14911
+      }
+    ],
+    "object_assignment": [
+      {
+        "dominant_unit": 0,
+        "dominant_unit_share": 0.6205655190469956,
+        "pixels": 15278,
+        "truth_object": 0,
+        "units_covering_1pct": 3
+      },
+      {
+        "dominant_unit": 1,
+        "dominant_unit_share": 0.8638449770525243,
+        "pixels": 3922,
+        "truth_object": 1,
+        "units_covering_1pct": 3
+      }
+    ],
+    "observations": 4661,
+    "output": "out/frozen/h1-c",
+    "outputs": {
+      "motion_modes": {
+        "count": 2,
+        "modes": [
+          {
+            "affine": [
+              0.0002947178091103699,
+              0.002415549854615382,
+              2.8052373972055857,
+              -0.1151166602217767,
+              -0.006263498120547696,
+              10.616488119775894
+            ],
+            "covariance": 0.4065876505335379,
+            "family": "affine",
+            "flexible_terms": 0,
+            "id": 0,
+            "support": 583.9977775892737
+          },
+          {
+            "affine": [
+              0.0007546279724125487,
+              -0.0004309703154707862,
+              0.031140018069336455,
+              -0.0004504649483180254,
+              0.0005917375087307605,
+              -0.016109130350822436
+            ],
+            "covariance": 0.34978096577167545,
+            "family": "affine",
+            "flexible_terms": 0,
+            "id": 1,
+            "support": 2725.2684111815674
+          }
+        ]
+      },
+      "physical_units": {
+        "count": 4,
+        "method": "support components grouped by shared motion model and spatial adjacency; articulated and contact relations not yet implemented; no physical_unit_id is emitted per pixel",
+        "reference_object_count": 2,
+        "unit_of_component": [
+          [
+            0,
+            0
+          ],
+          [
+            1,
+            1
+          ],
+          [
+            2,
+            2
+          ],
+          [
+            3,
+            3
+          ]
+        ],
+        "units": [
+          {
+            "id": 0,
+            "motion_model_ids": [
+              1
+            ],
+            "pixels": 9492,
+            "relationship": "unresolved",
+            "support_component_ids": [
+              0
+            ]
+          },
+          {
+            "id": 1,
+            "motion_model_ids": [
+              0
+            ],
+            "pixels": 4289,
+            "relationship": "unresolved",
+            "support_component_ids": [
+              1
+            ]
+          },
+          {
+            "id": 2,
+            "motion_model_ids": [
+              1
+            ],
+            "pixels": 5087,
+            "relationship": "unresolved",
+            "support_component_ids": [
+              2
+            ]
+          },
+          {
+            "id": 3,
+            "motion_model_ids": [
+              1
+            ],
+            "pixels": 332,
+            "relationship": "unresolved",
+            "support_component_ids": [
+              3
+            ]
+          }
+        ],
+        "unresolved_pairs": 3
+      },
+      "support_components": {
+        "components": [
+          {
+            "bbox": [
+              0,
+              0,
+              119,
+              119
+            ],
+            "id": 0,
+            "mean_confidence": 0.995556116104126,
+            "motion_model_id": 1,
+            "physical_relationship": "unresolved",
+            "pixels": 9492
+          },
+          {
+            "bbox": [
+              60,
+              0,
+              138,
+              119
+            ],
+            "id": 1,
+            "mean_confidence": 0.8116780519485474,
+            "motion_model_id": 0,
+            "physical_relationship": "unresolved",
+            "pixels": 4289
+          },
+          {
+            "bbox": [
+              79,
+              0,
+              159,
+              119
+            ],
+            "id": 2,
+            "mean_confidence": 0.97516268491745,
+            "motion_model_id": 1,
+            "physical_relationship": "unresolved",
+            "pixels": 5087
+          },
+          {
+            "bbox": [
+              81,
+              38,
+              98,
+              66
+            ],
+            "id": 3,
+            "mean_confidence": 0.4038417637348175,
+            "motion_model_id": 1,
+            "physical_relationship": "unresolved",
+            "pixels": 332
+          }
+        ],
+        "count": 4
+      }
+    },
+    "scenario": "h1-c",
+    "seed": 113,
+    "stage_b_regions": null,
+    "timings_ms": {
+      "baseline": 7.526672,
+      "fit": 251.03050599999997,
+      "render": 12.913920000000001
+    },
+    "trace": [],
+    "unit_assignment": [
+      {
+        "majority_truth_object": 1,
+        "pixels": 4289,
+        "purity": 0.7899277220797388,
+        "truth_objects": {
+          "0": 901,
+          "1": 3388
+        },
+        "unit": 1
+      },
+      {
+        "majority_truth_object": 0,
+        "pixels": 5087,
+        "purity": 0.9624533123648515,
+        "truth_objects": {
+          "0": 4896,
+          "1": 191
+        },
+        "unit": 2
+      },
+      {
+        "majority_truth_object": 0,
+        "pixels": 9492,
+        "purity": 0.9988411293721028,
+        "truth_objects": {
+          "0": 9481,
+          "1": 11
+        },
+        "unit": 0
+      },
+      {
+        "majority_truth_object": 1,
+        "pixels": 332,
+        "purity": 1.0,
+        "truth_objects": {
+          "1": 332
+        },
+        "unit": 3
+      }
+    ]
+  },
+  {
+    "baseline": {
+      "components": 140,
+      "condition": "estimated",
+      "coverage_fraction": 0.05099439061703213,
+      "false_merge_rate": 0.0,
+      "foreground_precision": 0.20427083333333335,
+      "foreground_recall": 1.0,
+      "gt_mode_count": 3,
+      "gt_mode_count_whole_frame": 4,
+      "largest_mode_share": 1.0,
+      "mean_covering_components": 29.0,
+      "mean_fragmentation": 0.0,
+      "mean_iou": 0.20427083333333335,
+      "median_fragmentation": 0.0,
+      "method": "slic_baseline",
+      "mode_ari": 0.0,
+      "mode_count": 1,
+      "object_modes": 1,
+      "object_precision": 1.0,
+      "object_recall": 0.05099439061703213,
+      "objects": 1,
+      "pair_f1": 0.06691294430489596,
+      "pair_precision": 1.0,
+      "pair_recall": 0.03461455298030292,
+      "pixel_purity": 1.0,
+      "scenario": "h1-c",
+      "worst_fragmentation": 0
+    },
+    "candidate": {
+      "components": 4,
+      "condition": "estimated",
+      "coverage_fraction": 0.8686894441611422,
+      "false_merge_rate": 0.0,
+      "foreground_precision": 0.20427083333333335,
+      "foreground_recall": 1.0,
+      "gt_mode_count": 3,
+      "gt_mode_count_whole_frame": 4,
+      "largest_mode_share": 0.8686894441611422,
+      "mean_covering_components": 4.0,
+      "mean_fragmentation": 1.0,
+      "mean_iou": 0.20427083333333335,
+      "median_fragmentation": 1.0,
+      "method": "h1_candidate",
+      "mode_ari": -0.0636640299223096,
+      "mode_count": 2,
+      "object_modes": 2,
+      "object_precision": 0.7923255813953488,
+      "object_recall": 0.8686894441611422,
+      "objects": 1,
+      "pair_f1": 0.863632640739848,
+      "pair_precision": 1.0,
+      "pair_recall": 0.7599942339967669,
+      "pixel_purity": 0.9373229242436996,
+      "scenario": "h1-c",
+      "worst_fragmentation": 1
+    },
+    "component_truth": [
+      {
+        "centroid": [
+          42.48026661068542,
+          53.01411777054687
+        ],
+        "component": 0,
+        "label_pixels": 9527,
+        "mode": 1,
+        "mode_flow_at_centroid": [
+          0.039787660875613716,
+          -0.0036812785327273133
+        ],
+        "pixels": 9527,
+        "truth_flow_mean": [
+          0.0050383121654245825,
+          -0.0018893670620342186
+        ],
+        "truth_objects": [
+          0,
+          1
+        ]
+      },
+      {
+        "centroid": [
+          98.82953488372092,
+          59.28604651162791
+        ],
+        "component": 1,
+        "label_pixels": 4300,
+        "mode": 0,
+        "mode_flow_at_centroid": [
+          2.972410879444903,
+          -1.1391645784359596
+        ],
+        "pixels": 4300,
+        "truth_flow_mean": [
+          2.3769767441860465,
+          0.032790697674418605
+        ],
+        "truth_objects": [
+          0,
+          1
+        ]
+      },
+      {
+        "centroid": [
+          133.98973549151205,
+          74.38906435057244
+        ],
+        "component": 2,
+        "label_pixels": 5066,
+        "mode": 1,
+        "mode_flow_at_centroid": [
+          0.10660369119476246,
+          -0.033816724725706
+        ],
+        "pixels": 5066,
+        "truth_flow_mean": [
+          0.11429135412554284,
+          -0.02427951046190288
+        ],
+        "truth_objects": [
+          0,
+          1
+        ]
+      },
+      {
+        "centroid": [
+          89.67915309446254,
+          49.346905537459286
+        ],
+        "component": 3,
+        "label_pixels": 307,
+        "mode": 1,
+        "mode_flow_at_centroid": [
+          0.0815953668789165,
+          -0.028738922579231656
+        ],
+        "pixels": 307,
+        "truth_flow_mean": [
+          2.990228013029316,
+          0.0
+        ],
+        "truth_objects": [
+          0,
+          1
+        ]
+      }
+    ],
+    "components": 4,
+    "flow": "estimated",
+    "layer": {
+      "bic": 7014.538988981178,
+      "boundary_statistics": [],
+      "converged": true,
+      "held_out_log_likelihood": -3464.4911259306673,
+      "iterations": 18,
+      "log_likelihood": -3464.4911259306673,
+      "mode_counts": {
+        "modes_declared": 2,
+        "modes_effective": 2,
+        "modes_predictively_distinct": 2,
+        "parameter_distance_diagnostic": 2
+      },
+      "modes": 2,
+      "restarts": 3,
+      "uncertain_modes": false
+    },
+    "mode_pieces": [
+      {
+        "distinct_truth_objects": [
+          1
+        ],
+        "largest_piece": 4300,
+        "largest_piece_share": 1.0,
+        "mode": 0,
+        "piece_sizes": [
+          4300
+        ],
+        "piece_truth_objects": [
+          1
+        ],
+        "pieces": 1,
+        "support_mass": 585.3067247611427,
+        "support_pixels": 4300
+      },
+      {
+        "distinct_truth_objects": [
+          0,
+          1
+        ],
+        "largest_piece": 9527,
+        "largest_piece_share": 0.6393959731543624,
+        "mode": 1,
+        "piece_sizes": [
+          9527,
+          5066,
+          307
+        ],
+        "piece_truth_objects": [
+          0,
+          0,
+          1
+        ],
+        "pieces": 3,
+        "support_mass": 2732.545348756445,
+        "support_pixels": 14900
+      }
+    ],
+    "object_assignment": [
+      {
+        "dominant_unit": 0,
+        "dominant_unit_share": 0.622529126849064,
+        "pixels": 15278,
+        "truth_object": 0,
+        "units_covering_1pct": 3
+      },
+      {
+        "dominant_unit": 1,
+        "dominant_unit_share": 0.8686894441611422,
+        "pixels": 3922,
+        "truth_object": 1,
+        "units_covering_1pct": 3
+      }
+    ],
+    "observations": 4661,
+    "output": "out/frozen/h1-c",
+    "outputs": {
+      "motion_modes": {
+        "count": 2,
+        "modes": [
+          {
+            "affine": [
+              0.00033378178433822914,
+              0.0026727032204413277,
+              2.780969373507235,
+              -0.11506486202642002,
+              -0.006684606889533507,
+              10.628946132059486
+            ],
+            "covariance": 0.3968703495307942,
+            "family": "affine",
+            "flexible_terms": 0,
+            "id": 0,
+            "support": 585.3067247611427
+          },
+          {
+            "affine": [
+              0.0008469329457544651,
+              -0.0004999476225359315,
+              0.03031400567881565,
+              -0.00048057933055668063,
+              0.0006475858570940958,
+              -0.01759733333762173
+            ],
+            "covariance": 0.3490438153589023,
+            "family": "affine",
+            "flexible_terms": 0,
+            "id": 1,
+            "support": 2732.545348756445
+          }
+        ]
+      },
+      "physical_units": {
+        "count": 4,
+        "method": "support components grouped by shared motion model and spatial adjacency; articulated and contact relations not yet implemented; no physical_unit_id is emitted per pixel",
+        "reference_object_count": 2,
+        "unit_of_component": [
+          [
+            0,
+            0
+          ],
+          [
+            1,
+            1
+          ],
+          [
+            2,
+            2
+          ],
+          [
+            3,
+            3
+          ]
+        ],
+        "units": [
+          {
+            "id": 0,
+            "motion_model_ids": [
+              1
+            ],
+            "pixels": 9527,
+            "relationship": "unresolved",
+            "support_component_ids": [
+              0
+            ]
+          },
+          {
+            "id": 1,
+            "motion_model_ids": [
+              0
+            ],
+            "pixels": 4300,
+            "relationship": "unresolved",
+            "support_component_ids": [
+              1
+            ]
+          },
+          {
+            "id": 2,
+            "motion_model_ids": [
+              1
+            ],
+            "pixels": 5066,
+            "relationship": "unresolved",
+            "support_component_ids": [
+              2
+            ]
+          },
+          {
+            "id": 3,
+            "motion_model_ids": [
+              1
+            ],
+            "pixels": 307,
+            "relationship": "unresolved",
+            "support_component_ids": [
+              3
+            ]
+          }
+        ],
+        "unresolved_pairs": 3
+      },
+      "support_components": {
+        "components": [
+          {
+            "bbox": [
+              0,
+              0,
+              119,
+              119
+            ],
+            "id": 0,
+            "mean_confidence": 0.9945263862609863,
+            "motion_model_id": 1,
+            "physical_relationship": "unresolved",
+            "pixels": 9527
+          },
+          {
+            "bbox": [
+              60,
+              0,
+              138,
+              119
+            ],
+            "id": 1,
+            "mean_confidence": 0.8216988444328308,
+            "motion_model_id": 0,
+            "physical_relationship": "unresolved",
+            "pixels": 4300
+          },
+          {
+            "bbox": [
+              79,
+              0,
+              159,
+              119
+            ],
+            "id": 2,
+            "mean_confidence": 0.9762884378433228,
+            "motion_model_id": 1,
+            "physical_relationship": "unresolved",
+            "pixels": 5066
+          },
+          {
+            "bbox": [
+              81,
+              37,
+              98,
+              61
+            ],
+            "id": 3,
+            "mean_confidence": 0.46686235070228577,
+            "motion_model_id": 1,
+            "physical_relationship": "unresolved",
+            "pixels": 307
+          }
+        ],
+        "count": 4
+      }
+    },
+    "scenario": "h1-c",
+    "seed": 127,
+    "stage_b_regions": null,
+    "timings_ms": {
+      "baseline": 7.3418909999999995,
+      "fit": 247.611251,
+      "render": 13.100211
+    },
+    "trace": [],
+    "unit_assignment": [
+      {
+        "majority_truth_object": 1,
+        "pixels": 307,
+        "purity": 0.996742671009772,
+        "truth_objects": {
+          "0": 1,
+          "1": 306
+        },
+        "unit": 3
+      },
+      {
+        "majority_truth_object": 0,
+        "pixels": 5066,
+        "purity": 0.9619028819581524,
+        "truth_objects": {
+          "0": 4873,
+          "1": 193
+        },
+        "unit": 2
+      },
+      {
+        "majority_truth_object": 0,
+        "pixels": 9527,
+        "purity": 0.9983205626115251,
+        "truth_objects": {
+          "0": 9511,
+          "1": 16
+        },
+        "unit": 0
+      },
+      {
+        "majority_truth_object": 1,
+        "pixels": 4300,
+        "purity": 0.7923255813953488,
+        "truth_objects": {
+          "0": 893,
+          "1": 3407
+        },
+        "unit": 1
+      }
+    ]
+  },
+  {
+    "baseline": {
+      "components": 140,
+      "condition": "estimated",
+      "coverage_fraction": 0.049974502804691484,
+      "false_merge_rate": 0.0,
+      "foreground_precision": 0.20427083333333335,
+      "foreground_recall": 1.0,
+      "gt_mode_count": 3,
+      "gt_mode_count_whole_frame": 4,
+      "largest_mode_share": 1.0,
+      "mean_covering_components": 29.0,
+      "mean_fragmentation": 0.0,
+      "mean_iou": 0.20427083333333335,
+      "median_fragmentation": 0.0,
+      "method": "slic_baseline",
+      "mode_ari": 0.0,
+      "mode_count": 1,
+      "object_modes": 1,
+      "object_precision": 1.0,
+      "object_recall": 0.049974502804691484,
+      "objects": 1,
+      "pair_f1": 0.06680905357821759,
+      "pair_precision": 1.0,
+      "pair_recall": 0.034558952234841074,
+      "pixel_purity": 1.0,
+      "scenario": "h1-c",
+      "worst_fragmentation": 0
+    },
+    "candidate": {
+      "components": 4,
+      "condition": "estimated",
+      "coverage_fraction": 0.8633350331463538,
+      "false_merge_rate": 0.0,
+      "foreground_precision": 0.20381468549689927,
+      "foreground_recall": 0.9971953085160632,
+      "gt_mode_count": 3,
+      "gt_mode_count_whole_frame": 4,
+      "largest_mode_share": 0.8661397246302907,
+      "mean_covering_components": 5.0,
+      "mean_fragmentation": 1.0,
+      "mean_iou": 0.20369791666666667,
+      "median_fragmentation": 1.0,
+      "method": "h1_candidate",
+      "mode_ari": -0.0650161354656592,
+      "mode_count": 2,
+      "object_modes": 2,
+      "object_precision": 0.7769619091326296,
+      "object_recall": 0.8633350331463538,
+      "objects": 1,
+      "pair_f1": 0.8722334471306811,
+      "pair_precision": 1.0,
+      "pair_recall": 0.7734166658086304,
+      "pixel_purity": 0.9476241038814818,
+      "scenario": "h1-c",
+      "worst_fragmentation": 1
+    },
+    "component_truth": [
+      {
+        "centroid": [
+          42.282245265051316,
+          52.72907628822347
+        ],
+        "component": 0,
+        "label_pixels": 9451,
+        "mode": 1,
+        "mode_flow_at_centroid": [
+          0.04019761496571822,
+          -0.0036821083815452467
+        ],
+        "pixels": 9451,
+        "truth_flow_mean": [
+          0.003809120727965295,
+          -0.003809120727965295
+        ],
+        "truth_objects": [
+          0,
+          1
+        ]
+      },
+      {
+        "centroid": [
+          98.29348324919688,
+          59.81597062872878
+        ],
+        "component": 1,
+        "label_pixels": 4358,
+        "mode": 0,
+        "mode_flow_at_centroid": [
+          2.97182899862847,
+          -1.0582885974515346
+        ],
+        "pixels": 4358,
+        "truth_flow_mean": [
+          2.330885727397889,
+          0.03717301514456173
+        ],
+        "truth_objects": [
+          0,
+          1
+        ]
+      },
+      {
+        "centroid": [
+          134.02956298200513,
+          74.37818864939688
+        ],
+        "component": 2,
+        "label_pixels": 5057,
+        "mode": 1,
+        "mode_flow_at_centroid": [
+          0.10786136165469251,
+          -0.036358950915297505
+        ],
+        "pixels": 5057,
+        "truth_flow_mean": [
+          0.11271504844769627,
+          -0.024915958077911804
+        ],
+        "truth_objects": [
+          0,
+          1
+        ]
+      },
+      {
+        "centroid": [
+          89.67337461300309,
+          49.56501547987616
+        ],
+        "component": 3,
+        "label_pixels": 323,
+        "mode": 1,
+        "mode_flow_at_centroid": [
+          0.08281772094165456,
+          -0.030300331289954813
+        ],
+        "pixels": 323,
+        "truth_flow_mean": [
+          3.0,
+          0.0
+        ],
+        "truth_objects": [
+          1
+        ]
+      }
+    ],
+    "components": 4,
+    "flow": "estimated",
+    "layer": {
+      "bic": 7078.8702946707435,
+      "boundary_statistics": [],
+      "converged": true,
+      "held_out_log_likelihood": -3496.681820534942,
+      "iterations": 18,
+      "log_likelihood": -3496.681820534942,
+      "mode_counts": {
+        "modes_declared": 2,
+        "modes_effective": 2,
+        "modes_predictively_distinct": 2,
+        "parameter_distance_diagnostic": 2
+      },
+      "modes": 2,
+      "restarts": 3,
+      "uncertain_modes": false
+    },
+    "mode_pieces": [
+      {
+        "distinct_truth_objects": [
+          1
+        ],
+        "largest_piece": 4358,
+        "largest_piece_share": 0.9974822613870451,
+        "mode": 0,
+        "piece_sizes": [
+          4358,
+          11
+        ],
+        "piece_truth_objects": [
+          1,
+          1
+        ],
+        "pieces": 2,
+        "support_mass": 595.3683320128141,
+        "support_pixels": 4369
+      },
+      {
+        "distinct_truth_objects": [
+          0,
+          1
+        ],
+        "largest_piece": 9451,
+        "largest_piece_share": 0.6372463084080642,
+        "mode": 1,
+        "piece_sizes": [
+          9451,
+          5057,
+          323
+        ],
+        "piece_truth_objects": [
+          0,
+          0,
+          1
+        ],
+        "pieces": 3,
+        "support_mass": 2712.879172830924,
+        "support_pixels": 14831
+      }
+    ],
+    "object_assignment": [
+      {
+        "dominant_unit": 0,
+        "dominant_unit_share": 0.6178164681241,
+        "pixels": 15278,
+        "truth_object": 0,
+        "units_covering_1pct": 3
+      },
+      {
+        "dominant_unit": 1,
+        "dominant_unit_share": 0.8657632319099975,
+        "pixels": 3911,
+        "truth_object": 1,
+        "units_covering_1pct": 3
+      }
+    ],
+    "observations": 4661,
+    "output": "out/frozen/h1-c",
+    "outputs": {
+      "motion_modes": {
+        "count": 2,
+        "modes": [
+          {
+            "affine": [
+              0.000348241213159426,
+              0.002660908529483969,
+              2.7784343303307573,
+              -0.11518270776758778,
+              -0.007588634578319755,
+              10.717342502147924
+            ],
+            "covariance": 0.40133221640574346,
+            "family": "affine",
+            "flexible_terms": 0,
+            "id": 0,
+            "support": 595.3683320128141
+          },
+          {
+            "affine": [
+              0.0008636371660172373,
+              -0.0005345552547703401,
+              0.03186770130121955,
+              -0.000516347274926689,
+              0.0006788562369692182,
+              -0.017645248569040314
+            ],
+            "covariance": 0.3512850721554125,
+            "family": "affine",
+            "flexible_terms": 0,
+            "id": 1,
+            "support": 2712.879172830924
+          }
+        ]
+      },
+      "physical_units": {
+        "count": 4,
+        "method": "support components grouped by shared motion model and spatial adjacency; articulated and contact relations not yet implemented; no physical_unit_id is emitted per pixel",
+        "reference_object_count": 2,
+        "unit_of_component": [
+          [
+            0,
+            0
+          ],
+          [
+            1,
+            1
+          ],
+          [
+            2,
+            2
+          ],
+          [
+            3,
+            3
+          ]
+        ],
+        "units": [
+          {
+            "id": 0,
+            "motion_model_ids": [
+              1
+            ],
+            "pixels": 9451,
+            "relationship": "unresolved",
+            "support_component_ids": [
+              0
+            ]
+          },
+          {
+            "id": 1,
+            "motion_model_ids": [
+              0
+            ],
+            "pixels": 4358,
+            "relationship": "unresolved",
+            "support_component_ids": [
+              1
+            ]
+          },
+          {
+            "id": 2,
+            "motion_model_ids": [
+              1
+            ],
+            "pixels": 5057,
+            "relationship": "unresolved",
+            "support_component_ids": [
+              2
+            ]
+          },
+          {
+            "id": 3,
+            "motion_model_ids": [
+              1
+            ],
+            "pixels": 323,
+            "relationship": "unresolved",
+            "support_component_ids": [
+              3
+            ]
+          }
+        ],
+        "unresolved_pairs": 3
+      },
+      "support_components": {
+        "components": [
+          {
+            "bbox": [
+              0,
+              0,
+              119,
+              119
+            ],
+            "id": 0,
+            "mean_confidence": 0.9963650107383728,
+            "motion_model_id": 1,
+            "physical_relationship": "unresolved",
+            "pixels": 9451
+          },
+          {
+            "bbox": [
+              60,
+              0,
+              138,
+              119
+            ],
+            "id": 1,
+            "mean_confidence": 0.8069664239883423,
+            "motion_model_id": 0,
+            "physical_relationship": "unresolved",
+            "pixels": 4358
+          },
+          {
+            "bbox": [
+              79,
+              0,
+              159,
+              119
+            ],
+            "id": 2,
+            "mean_confidence": 0.9753294587135315,
+            "motion_model_id": 1,
+            "physical_relationship": "unresolved",
+            "pixels": 5057
+          },
+          {
+            "bbox": [
+              81,
+              37,
+              98,
+              66
+            ],
+            "id": 3,
+            "mean_confidence": 0.3865315318107605,
+            "motion_model_id": 1,
+            "physical_relationship": "unresolved",
+            "pixels": 323
+          }
+        ],
+        "count": 4
+      }
+    },
+    "scenario": "h1-c",
+    "seed": 131,
+    "stage_b_regions": null,
+    "timings_ms": {
+      "baseline": 7.652332,
+      "fit": 285.99302,
+      "render": 12.63179
+    },
+    "trace": [],
+    "unit_assignment": [
+      {
+        "majority_truth_object": 0,
+        "pixels": 5057,
+        "purity": 0.9624283171841013,
+        "truth_objects": {
+          "0": 4867,
+          "1": 190
+        },
+        "unit": 2
+      },
+      {
+        "majority_truth_object": 0,
+        "pixels": 9451,
+        "purity": 0.9987302930906783,
+        "truth_objects": {
+          "0": 9439,
+          "1": 12
+        },
+        "unit": 0
+      },
+      {
+        "majority_truth_object": 1,
+        "pixels": 323,
+        "purity": 1.0,
+        "truth_objects": {
+          "1": 323
+        },
+        "unit": 3
+      },
+      {
+        "majority_truth_object": 1,
+        "pixels": 4358,
+        "purity": 0.7769619091326296,
+        "truth_objects": {
+          "0": 972,
+          "1": 3386
+        },
+        "unit": 1
+      }
+    ]
+  },
+  {
+    "baseline": {
+      "components": 140,
+      "condition": "estimated",
+      "coverage_fraction": 0.049974502804691484,
+      "false_merge_rate": 0.0,
+      "foreground_precision": 0.20427083333333335,
+      "foreground_recall": 1.0,
+      "gt_mode_count": 3,
+      "gt_mode_count_whole_frame": 4,
+      "largest_mode_share": 1.0,
+      "mean_covering_components": 29.0,
+      "mean_fragmentation": 0.0,
+      "mean_iou": 0.20427083333333335,
+      "median_fragmentation": 0.0,
+      "method": "slic_baseline",
+      "mode_ari": 0.0,
+      "mode_count": 1,
+      "object_modes": 1,
+      "object_precision": 1.0,
+      "object_recall": 0.049974502804691484,
+      "objects": 1,
+      "pair_f1": 0.06699374048384368,
+      "pair_precision": 1.0,
+      "pair_recall": 0.03465779800455102,
+      "pixel_purity": 1.0,
+      "scenario": "h1-c",
+      "worst_fragmentation": 0
+    },
+    "candidate": {
+      "components": 4,
+      "condition": "estimated",
+      "coverage_fraction": 0.84931157572667,
+      "false_merge_rate": 0.0,
+      "foreground_precision": 0.20427083333333335,
+      "foreground_recall": 1.0,
+      "gt_mode_count": 3,
+      "gt_mode_count_whole_frame": 4,
+      "largest_mode_share": 0.84931157572667,
+      "mean_covering_components": 4.0,
+      "mean_fragmentation": 1.0,
+      "mean_iou": 0.20427083333333335,
+      "median_fragmentation": 1.0,
+      "method": "h1_candidate",
+      "mode_ari": -0.0672622037676624,
+      "mode_count": 2,
+      "object_modes": 2,
+      "object_precision": 0.7841337099811676,
+      "object_recall": 0.84931157572667,
+      "objects": 1,
+      "pair_f1": 0.8494994450123969,
+      "pair_precision": 1.0,
+      "pair_recall": 0.7383737811595844,
+      "pixel_purity": 0.9365638970111254,
+      "scenario": "h1-c",
+      "worst_fragmentation": 1
+    },
+    "component_truth": [
+      {
+        "centroid": [
+          42.41024831649832,
+          52.928030303030305
+        ],
+        "component": 0,
+        "label_pixels": 9504,
+        "mode": 1,
+        "mode_flow_at_centroid": [
+          0.03929596766701902,
+          -0.002652639447254022
+        ],
+        "pixels": 9504,
+        "truth_flow_mean": [
+          0.005050505050505051,
+          -0.001893939393939394
+        ],
+        "truth_objects": [
+          0,
+          1
+        ]
+      },
+      {
+        "centroid": [
+          98.72481167608287,
+          59.7445856873823
+        ],
+        "component": 1,
+        "label_pixels": 4248,
+        "mode": 0,
+        "mode_flow_at_centroid": [
+          2.9742566087848066,
+          -1.1047575026956213
+        ],
+        "pixels": 4248,
+        "truth_flow_mean": [
+          2.352401129943503,
+          0.03389830508474576
+        ],
+        "truth_objects": [
+          0,
+          1
+        ]
+      },
+      {
+        "centroid": [
+          134.0684335443038,
+          74.33168512658227
+        ],
+        "component": 2,
+        "label_pixels": 5056,
+        "mode": 1,
+        "mode_flow_at_centroid": [
+          0.10144018813253239,
+          -0.0332478221360826
+        ],
+        "pixels": 5056,
+        "truth_flow_mean": [
+          0.10858386075949367,
+          -0.024920886075949368
+        ],
+        "truth_objects": [
+          0,
+          1
+        ]
+      },
+      {
+        "centroid": [
+          91.07142857142857,
+          49.37755102040816
+        ],
+        "component": 3,
+        "label_pixels": 392,
+        "mode": 1,
+        "mode_flow_at_centroid": [
+          0.07975437236267346,
+          -0.028291862838254557
+        ],
+        "pixels": 392,
+        "truth_flow_mean": [
+          3.0,
+          0.0
+        ],
+        "truth_objects": [
+          1
+        ]
+      }
+    ],
+    "components": 4,
+    "flow": "estimated",
+    "layer": {
+      "bic": 7052.609019378237,
+      "boundary_statistics": [],
+      "converged": true,
+      "held_out_log_likelihood": -3483.5261411291967,
+      "iterations": 18,
+      "log_likelihood": -3483.5261411291967,
+      "mode_counts": {
+        "modes_declared": 2,
+        "modes_effective": 2,
+        "modes_predictively_distinct": 2,
+        "parameter_distance_diagnostic": 2
+      },
+      "modes": 2,
+      "restarts": 3,
+      "uncertain_modes": false
+    },
+    "mode_pieces": [
+      {
+        "distinct_truth_objects": [
+          1
+        ],
+        "largest_piece": 4248,
+        "largest_piece_share": 1.0,
+        "mode": 0,
+        "piece_sizes": [
+          4248
+        ],
+        "piece_truth_objects": [
+          1
+        ],
+        "pieces": 1,
+        "support_mass": 595.6197001341483,
+        "support_pixels": 4248
+      },
+      {
+        "distinct_truth_objects": [
+          0,
+          1
+        ],
+        "largest_piece": 9504,
+        "largest_piece_share": 0.6356340288924559,
+        "mode": 1,
+        "piece_sizes": [
+          9504,
+          5056,
+          392
+        ],
+        "piece_truth_objects": [
+          0,
+          0,
+          1
+        ],
+        "pieces": 3,
+        "support_mass": 2717.5683854501867,
+        "support_pixels": 14952
+      }
+    ],
+    "object_assignment": [
+      {
+        "dominant_unit": 0,
+        "dominant_unit_share": 0.6210236942008116,
+        "pixels": 15278,
+        "truth_object": 0,
+        "units_covering_1pct": 3
+      },
+      {
+        "dominant_unit": 1,
+        "dominant_unit_share": 0.84931157572667,
+        "pixels": 3922,
+        "truth_object": 1,
+        "units_covering_1pct": 3
+      }
+    ],
+    "observations": 4661,
+    "output": "out/frozen/h1-c",
+    "outputs": {
+      "motion_modes": {
+        "count": 2,
+        "modes": [
+          {
+            "affine": [
+              0.00045077803014139913,
+              0.0024985362967413034,
+              2.7804796167776855,
+              -0.11450156774082741,
+              -0.006482468338580922,
+              10.5866805942539
+            ],
+            "covariance": 0.41327786015369683,
+            "family": "affine",
+            "flexible_terms": 0,
+            "id": 0,
+            "support": 595.6197001341483
+          },
+          {
+            "affine": [
+              0.0007949035884554967,
+              -0.0005006247751480786,
+              0.03208099236243105,
+              -0.0004809224901720612,
+              0.0006300466021691224,
+              -0.015603722869996771
+            ],
+            "covariance": 0.3441690743525081,
+            "family": "affine",
+            "flexible_terms": 0,
+            "id": 1,
+            "support": 2717.5683854501867
+          }
+        ]
+      },
+      "physical_units": {
+        "count": 4,
+        "method": "support components grouped by shared motion model and spatial adjacency; articulated and contact relations not yet implemented; no physical_unit_id is emitted per pixel",
+        "reference_object_count": 2,
+        "unit_of_component": [
+          [
+            0,
+            0
+          ],
+          [
+            1,
+            1
+          ],
+          [
+            2,
+            2
+          ],
+          [
+            3,
+            3
+          ]
+        ],
+        "units": [
+          {
+            "id": 0,
+            "motion_model_ids": [
+              1
+            ],
+            "pixels": 9504,
+            "relationship": "unresolved",
+            "support_component_ids": [
+              0
+            ]
+          },
+          {
+            "id": 1,
+            "motion_model_ids": [
+              0
+            ],
+            "pixels": 4248,
+            "relationship": "unresolved",
+            "support_component_ids": [
+              1
+            ]
+          },
+          {
+            "id": 2,
+            "motion_model_ids": [
+              1
+            ],
+            "pixels": 5056,
+            "relationship": "unresolved",
+            "support_component_ids": [
+              2
+            ]
+          },
+          {
+            "id": 3,
+            "motion_model_ids": [
+              1
+            ],
+            "pixels": 392,
+            "relationship": "unresolved",
+            "support_component_ids": [
+              3
+            ]
+          }
+        ],
+        "unresolved_pairs": 3
+      },
+      "support_components": {
+        "components": [
+          {
+            "bbox": [
+              0,
+              0,
+              119,
+              119
+            ],
+            "id": 0,
+            "mean_confidence": 0.9951635003089905,
+            "motion_model_id": 1,
+            "physical_relationship": "unresolved",
+            "pixels": 9504
+          },
+          {
+            "bbox": [
+              60,
+              0,
+              138,
+              119
+            ],
+            "id": 1,
+            "mean_confidence": 0.8069895505905151,
+            "motion_model_id": 0,
+            "physical_relationship": "unresolved",
+            "pixels": 4248
+          },
+          {
+            "bbox": [
+              79,
+              0,
+              159,
+              119
+            ],
+            "id": 2,
+            "mean_confidence": 0.9762514233589172,
+            "motion_model_id": 1,
+            "physical_relationship": "unresolved",
+            "pixels": 5056
+          },
+          {
+            "bbox": [
+              81,
+              36,
+              101,
+              66
+            ],
+            "id": 3,
+            "mean_confidence": 0.4399580955505371,
+            "motion_model_id": 1,
+            "physical_relationship": "unresolved",
+            "pixels": 392
+          }
+        ],
+        "count": 4
+      }
+    },
+    "scenario": "h1-c",
+    "seed": 137,
+    "stage_b_regions": null,
+    "timings_ms": {
+      "baseline": 7.604912000000001,
+      "fit": 259.575239,
+      "render": 12.926619
+    },
+    "trace": [],
+    "unit_assignment": [
+      {
+        "majority_truth_object": 0,
+        "pixels": 9504,
+        "purity": 0.9983164983164983,
+        "truth_objects": {
+          "0": 9488,
+          "1": 16
+        },
+        "unit": 0
+      },
+      {
+        "majority_truth_object": 1,
+        "pixels": 4248,
+        "purity": 0.7841337099811676,
+        "truth_objects": {
+          "0": 917,
+          "1": 3331
+        },
+        "unit": 1
+      },
+      {
+        "majority_truth_object": 0,
+        "pixels": 5056,
+        "purity": 0.9638053797468354,
+        "truth_objects": {
+          "0": 4873,
+          "1": 183
+        },
+        "unit": 2
+      },
+      {
+        "majority_truth_object": 1,
+        "pixels": 392,
+        "purity": 1.0,
+        "truth_objects": {
+          "1": 392
+        },
+        "unit": 3
+      }
+    ]
+  },
+  {
+    "baseline": {
+      "components": 140,
+      "condition": "estimated",
+      "coverage_fraction": 0.0504844467108618,
+      "false_merge_rate": 0.0,
+      "foreground_precision": 0.20427083333333335,
+      "foreground_recall": 1.0,
+      "gt_mode_count": 3,
+      "gt_mode_count_whole_frame": 4,
+      "largest_mode_share": 1.0,
+      "mean_covering_components": 29.0,
+      "mean_fragmentation": 0.0,
+      "mean_iou": 0.20427083333333335,
+      "median_fragmentation": 0.0,
+      "method": "slic_baseline",
+      "mode_ari": 0.0,
+      "mode_count": 1,
+      "object_modes": 1,
+      "object_precision": 1.0,
+      "object_recall": 0.0504844467108618,
+      "objects": 1,
+      "pair_f1": 0.06708991760538152,
+      "pair_precision": 1.0,
+      "pair_recall": 0.034709280176274955,
+      "pixel_purity": 1.0,
+      "scenario": "h1-c",
+      "worst_fragmentation": 0
+    },
+    "candidate": {
+      "components": 4,
+      "condition": "estimated",
+      "coverage_fraction": 0.847526772055074,
+      "false_merge_rate": 0.0,
+      "foreground_precision": 0.20427083333333335,
+      "foreground_recall": 1.0,
+      "gt_mode_count": 3,
+      "gt_mode_count_whole_frame": 4,
+      "largest_mode_share": 0.847526772055074,
+      "mean_covering_components": 4.0,
+      "mean_fragmentation": 1.0,
+      "mean_iou": 0.20427083333333335,
+      "median_fragmentation": 1.0,
+      "method": "h1_candidate",
+      "mode_ari": -0.07018356335271238,
+      "mode_count": 2,
+      "object_modes": 2,
+      "object_precision": 0.776091524632267,
+      "object_recall": 0.847526772055074,
+      "objects": 1,
+      "pair_f1": 0.8485924092291861,
+      "pair_precision": 1.0,
+      "pair_recall": 0.7370043553917278,
+      "pixel_purity": 0.9339227182650495,
+      "scenario": "h1-c",
+      "worst_fragmentation": 1
+    },
+    "component_truth": [
+      {
+        "centroid": [
+          42.27724918067449,
+          52.794534305952006
+        ],
+        "component": 0,
+        "label_pixels": 9459,
+        "mode": 1,
+        "mode_flow_at_centroid": [
+          0.04088217132664554,
+          -0.004352156976662549
+        ],
+        "pixels": 9459,
+        "truth_flow_mean": [
+          0.0022201078338090706,
+          -0.0022201078338090706
+        ],
+        "truth_objects": [
+          0,
+          1
+        ]
+      },
+      {
+        "centroid": [
+          98.38979687135186,
+          59.75075881391548
+        ],
+        "component": 1,
+        "label_pixels": 4283,
+        "mode": 0,
+        "mode_flow_at_centroid": [
+          2.971051074779264,
+          -1.0760463773684492
+        ],
+        "pixels": 4283,
+        "truth_flow_mean": [
+          2.328274573896801,
+          0.031519962643007236
+        ],
+        "truth_objects": [
+          0,
+          1
+        ]
+      },
+      {
+        "centroid": [
+          133.9865824782952,
+          74.39246250986582
+        ],
+        "component": 2,
+        "label_pixels": 5068,
+        "mode": 1,
+        "mode_flow_at_centroid": [
+          0.10601466513571221,
+          -0.03515584001050605
+        ],
+        "pixels": 5068,
+        "truth_flow_mean": [
+          0.11898184688239936,
+          -0.02249408050513023
+        ],
+        "truth_objects": [
+          0,
+          1
+        ]
+      },
+      {
+        "centroid": [
+          91.41538461538461,
+          50.46923076923077
+        ],
+        "component": 3,
+        "label_pixels": 390,
+        "mode": 1,
+        "mode_flow_at_centroid": [
+          0.08252801701412069,
+          -0.029921704586242024
+        ],
+        "pixels": 390,
+        "truth_flow_mean": [
+          3.0,
+          0.0
+        ],
+        "truth_objects": [
+          1
+        ]
+      }
+    ],
+    "components": 4,
+    "flow": "estimated",
+    "layer": {
+      "bic": 7093.954692527511,
+      "boundary_statistics": [],
+      "converged": true,
+      "held_out_log_likelihood": -3504.198977703834,
+      "iterations": 18,
+      "log_likelihood": -3504.198977703834,
+      "mode_counts": {
+        "modes_declared": 2,
+        "modes_effective": 2,
+        "modes_predictively_distinct": 2,
+        "parameter_distance_diagnostic": 2
+      },
+      "modes": 2,
+      "restarts": 3,
+      "uncertain_modes": false
+    },
+    "mode_pieces": [
+      {
+        "distinct_truth_objects": [
+          1
+        ],
+        "largest_piece": 4283,
+        "largest_piece_share": 1.0,
+        "mode": 0,
+        "piece_sizes": [
+          4283
+        ],
+        "piece_truth_objects": [
+          1
+        ],
+        "pieces": 1,
+        "support_mass": 601.8574514460113,
+        "support_pixels": 4283
+      },
+      {
+        "distinct_truth_objects": [
+          0,
+          1
+        ],
+        "largest_piece": 9459,
+        "largest_piece_share": 0.6341087350003352,
+        "mode": 1,
+        "piece_sizes": [
+          9459,
+          5068,
+          390
+        ],
+        "piece_truth_objects": [
+          0,
+          0,
+          1
+        ],
+        "pieces": 3,
+        "support_mass": 2711.573775343607,
+        "support_pixels": 14917
+      }
+    ],
+    "object_assignment": [
+      {
+        "dominant_unit": 0,
+        "dominant_unit_share": 0.6186673648383296,
+        "pixels": 15278,
+        "truth_object": 0,
+        "units_covering_1pct": 3
+      },
+      {
+        "dominant_unit": 1,
+        "dominant_unit_share": 0.847526772055074,
+        "pixels": 3922,
+        "truth_object": 1,
+        "units_covering_1pct": 3
+      }
+    ],
+    "observations": 4661,
+    "output": "out/frozen/h1-c",
+    "outputs": {
+      "motion_modes": {
+        "count": 2,
+        "modes": [
+          {
+            "affine": [
+              0.0004913772894311439,
+              0.0024895322947174007,
+              2.773953119383825,
+              -0.11485602645904447,
+              -0.006024972643661404,
+              10.584611422679401
+            ],
+            "covariance": 0.4144436433095922,
+            "family": "affine",
+            "flexible_terms": 0,
+            "id": 0,
+            "support": 601.8574514460113
+          },
+          {
+            "affine": [
+              0.0008245498651079277,
+              -0.00048552919018983394,
+              0.03165575870560443,
+              -0.0004894943461784497,
+              0.0006522624287909263,
+              -0.018093573704031033
+            ],
+            "covariance": 0.34635875250316345,
+            "family": "affine",
+            "flexible_terms": 0,
+            "id": 1,
+            "support": 2711.573775343607
+          }
+        ]
+      },
+      "physical_units": {
+        "count": 4,
+        "method": "support components grouped by shared motion model and spatial adjacency; articulated and contact relations not yet implemented; no physical_unit_id is emitted per pixel",
+        "reference_object_count": 2,
+        "unit_of_component": [
+          [
+            0,
+            0
+          ],
+          [
+            1,
+            1
+          ],
+          [
+            2,
+            2
+          ],
+          [
+            3,
+            3
+          ]
+        ],
+        "units": [
+          {
+            "id": 0,
+            "motion_model_ids": [
+              1
+            ],
+            "pixels": 9459,
+            "relationship": "unresolved",
+            "support_component_ids": [
+              0
+            ]
+          },
+          {
+            "id": 1,
+            "motion_model_ids": [
+              0
+            ],
+            "pixels": 4283,
+            "relationship": "unresolved",
+            "support_component_ids": [
+              1
+            ]
+          },
+          {
+            "id": 2,
+            "motion_model_ids": [
+              1
+            ],
+            "pixels": 5068,
+            "relationship": "unresolved",
+            "support_component_ids": [
+              2
+            ]
+          },
+          {
+            "id": 3,
+            "motion_model_ids": [
+              1
+            ],
+            "pixels": 390,
+            "relationship": "unresolved",
+            "support_component_ids": [
+              3
+            ]
+          }
+        ],
+        "unresolved_pairs": 3
+      },
+      "support_components": {
+        "components": [
+          {
+            "bbox": [
+              0,
+              0,
+              119,
+              119
+            ],
+            "id": 0,
+            "mean_confidence": 0.9954873919487,
+            "motion_model_id": 1,
+            "physical_relationship": "unresolved",
+            "pixels": 9459
+          },
+          {
+            "bbox": [
+              60,
+              0,
+              138,
+              119
+            ],
+            "id": 1,
+            "mean_confidence": 0.7992156744003296,
+            "motion_model_id": 0,
+            "physical_relationship": "unresolved",
+            "pixels": 4283
+          },
+          {
+            "bbox": [
+              79,
+              0,
+              159,
+              119
+            ],
+            "id": 2,
+            "mean_confidence": 0.9727361798286438,
+            "motion_model_id": 1,
+            "physical_relationship": "unresolved",
+            "pixels": 5068
+          },
+          {
+            "bbox": [
+              81,
+              37,
+              103,
+              67
+            ],
+            "id": 3,
+            "mean_confidence": 0.40539586544036865,
+            "motion_model_id": 1,
+            "physical_relationship": "unresolved",
+            "pixels": 390
+          }
+        ],
+        "count": 4
+      }
+    },
+    "scenario": "h1-c",
+    "seed": 139,
+    "stage_b_regions": null,
+    "timings_ms": {
+      "baseline": 7.295381,
+      "fit": 284.266527,
+      "render": 12.76755
+    },
+    "trace": [],
+    "unit_assignment": [
+      {
+        "majority_truth_object": 1,
+        "pixels": 4283,
+        "purity": 0.776091524632267,
+        "truth_objects": {
+          "0": 959,
+          "1": 3324
+        },
+        "unit": 1
+      },
+      {
+        "majority_truth_object": 1,
+        "pixels": 390,
+        "purity": 1.0,
+        "truth_objects": {
+          "1": 390
+        },
+        "unit": 3
+      },
+      {
+        "majority_truth_object": 0,
+        "pixels": 9459,
+        "purity": 0.999259964055397,
+        "truth_objects": {
+          "0": 9452,
+          "1": 7
+        },
+        "unit": 0
+      },
+      {
+        "majority_truth_object": 0,
+        "pixels": 5068,
+        "purity": 0.9603393843725335,
+        "truth_objects": {
+          "0": 4867,
+          "1": 201
+        },
+        "unit": 2
+      }
+    ]
+  },
+  {
+    "baseline": {
+      "components": 140,
+      "condition": "estimated",
+      "coverage_fraction": 0.049719530851606325,
+      "false_merge_rate": 0.0,
+      "foreground_precision": 0.20427083333333335,
+      "foreground_recall": 1.0,
+      "gt_mode_count": 3,
+      "gt_mode_count_whole_frame": 4,
+      "largest_mode_share": 1.0,
+      "mean_covering_components": 29.0,
+      "mean_fragmentation": 0.0,
+      "mean_iou": 0.20427083333333335,
+      "median_fragmentation": 0.0,
+      "method": "slic_baseline",
+      "mode_ari": 0.0,
+      "mode_count": 1,
+      "object_modes": 1,
+      "object_precision": 1.0,
+      "object_recall": 0.049719530851606325,
+      "objects": 1,
+      "pair_f1": 0.0667898133292992,
+      "pair_precision": 1.0,
+      "pair_recall": 0.034548655800496285,
+      "pixel_purity": 1.0,
+      "scenario": "h1-c",
+      "worst_fragmentation": 0
+    },
+    "candidate": {
+      "components": 4,
+      "condition": "estimated",
+      "coverage_fraction": 0.8521162672106068,
+      "false_merge_rate": 0.0,
+      "foreground_precision": 0.20431339862471348,
+      "foreground_recall": 1.0,
+      "gt_mode_count": 3,
+      "gt_mode_count_whole_frame": 4,
+      "largest_mode_share": 0.8521162672106068,
+      "mean_covering_components": 4.0,
+      "mean_fragmentation": 1.0,
+      "mean_iou": 0.20431339862471348,
+      "median_fragmentation": 1.0,
+      "method": "h1_candidate",
+      "mode_ari": -0.0639515374702378,
+      "mode_count": 2,
+      "object_modes": 2,
+      "object_precision": 0.7788394313679795,
+      "object_recall": 0.8521162672106068,
+      "objects": 1,
+      "pair_f1": 0.8545133737017284,
+      "pair_precision": 1.0,
+      "pair_recall": 0.7459828461403816,
+      "pixel_purity": 0.9560341375190838,
+      "scenario": "h1-c",
+      "worst_fragmentation": 1
+    },
+    "component_truth": [
+      {
+        "centroid": [
+          42.3291266237195,
+          52.787464357376706
+        ],
+        "component": 0,
+        "label_pixels": 9469,
+        "mode": 1,
+        "mode_flow_at_centroid": [
+          0.03967230085161622,
+          -0.0025105004405722962
+        ],
+        "pixels": 9469,
+        "truth_flow_mean": [
+          0.005069173091139508,
+          -0.005069173091139508
+        ],
+        "truth_objects": [
+          0,
+          1
+        ]
+      },
+      {
+        "centroid": [
+          98.30890235376368,
+          59.90829643439758
+        ],
+        "component": 1,
+        "label_pixels": 4291,
+        "mode": 0,
+        "mode_flow_at_centroid": [
+          2.9732928932365756,
+          -1.0687571225101138
+        ],
+        "pixels": 4291,
+        "truth_flow_mean": [
+          2.3365182941039384,
+          0.04754136564903286
+        ],
+        "truth_objects": [
+          0,
+          1
+        ]
+      },
+      {
+        "centroid": [
+          133.9704724409449,
+          74.28681102362205
+        ],
+        "component": 2,
+        "label_pixels": 5080,
+        "mode": 1,
+        "mode_flow_at_centroid": [
+          0.10390698276001228,
+          -0.03482432266015452
+        ],
+        "pixels": 5080,
+        "truth_flow_mean": [
+          0.12283464566929134,
+          -0.030708661417322834
+        ],
+        "truth_objects": [
+          0,
+          1
+        ]
+      },
+      {
+        "centroid": [
+          90.76685393258427,
+          49.550561797752806
+        ],
+        "component": 5,
+        "label_pixels": 356,
+        "mode": 1,
+        "mode_flow_at_centroid": [
+          0.08069391584007993,
+          -0.029455397774955393
+        ],
+        "pixels": 356,
+        "truth_flow_mean": [
+          3.0,
+          0.0
+        ],
+        "truth_objects": [
+          1
+        ]
+      }
+    ],
+    "components": 4,
+    "flow": "estimated",
+    "layer": {
+      "bic": 6961.784108119576,
+      "boundary_statistics": [],
+      "converged": true,
+      "held_out_log_likelihood": -3438.138727259358,
+      "iterations": 17,
+      "log_likelihood": -3438.138727259358,
+      "mode_counts": {
+        "modes_declared": 2,
+        "modes_effective": 2,
+        "modes_predictively_distinct": 2,
+        "parameter_distance_diagnostic": 2
+      },
+      "modes": 2,
+      "restarts": 3,
+      "uncertain_modes": false
+    },
+    "mode_pieces": [
+      {
+        "distinct_truth_objects": [
+          0,
+          1
+        ],
+        "largest_piece": 4291,
+        "largest_piece_share": 0.9990686845168801,
+        "mode": 0,
+        "piece_sizes": [
+          4291,
+          3,
+          1
+        ],
+        "piece_truth_objects": [
+          1,
+          0,
+          0
+        ],
+        "pieces": 3,
+        "support_mass": 599.055466183233,
+        "support_pixels": 4295
+      },
+      {
+        "distinct_truth_objects": [
+          0,
+          1
+        ],
+        "largest_piece": 9469,
+        "largest_piece_share": 0.635290171083529,
+        "mode": 1,
+        "piece_sizes": [
+          9469,
+          5080,
+          356
+        ],
+        "piece_truth_objects": [
+          0,
+          0,
+          1
+        ],
+        "pieces": 3,
+        "support_mass": 2730.276938835279,
+        "support_pixels": 14905
+      }
+    ],
+    "object_assignment": [
+      {
+        "dominant_unit": 0,
+        "dominant_unit_share": 0.6188543371522095,
+        "pixels": 15275,
+        "truth_object": 0,
+        "units_covering_1pct": 3
+      },
+      {
+        "dominant_unit": 1,
+        "dominant_unit_share": 0.9371845204711161,
+        "pixels": 3566,
+        "truth_object": 1,
+        "units_covering_1pct": 2
+      }
+    ],
+    "observations": 4661,
+    "output": "out/frozen/h1-c",
+    "outputs": {
+      "motion_modes": {
+        "count": 2,
+        "modes": [
+          {
+            "affine": [
+              0.00032399220739043295,
+              0.002570945103926347,
+              2.7874206335542664,
+              -0.11497871756889227,
+              -0.007071667827458619,
+              10.658325968224073
+            ],
+            "covariance": 0.3860726290250873,
+            "family": "affine",
+            "flexible_terms": 0,
+            "id": 0,
+            "support": 599.055466183233
+          },
+          {
+            "affine": [
+              0.0008145353151689054,
+              -0.00048422078823841583,
+              0.030754519956576583,
+              -0.0005111266309728088,
+              0.00067567216582434,
+              -0.016541976928092998
+            ],
+            "covariance": 0.3396355201104964,
+            "family": "affine",
+            "flexible_terms": 0,
+            "id": 1,
+            "support": 2730.276938835279
+          }
+        ]
+      },
+      "physical_units": {
+        "count": 4,
+        "method": "support components grouped by shared motion model and spatial adjacency; articulated and contact relations not yet implemented; no physical_unit_id is emitted per pixel",
+        "reference_object_count": 2,
+        "unit_of_component": [
+          [
+            0,
+            0
+          ],
+          [
+            1,
+            1
+          ],
+          [
+            2,
+            2
+          ],
+          [
+            3,
+            3
+          ]
+        ],
+        "units": [
+          {
+            "id": 0,
+            "motion_model_ids": [
+              1
+            ],
+            "pixels": 9469,
+            "relationship": "unresolved",
+            "support_component_ids": [
+              0
+            ]
+          },
+          {
+            "id": 1,
+            "motion_model_ids": [
+              0
+            ],
+            "pixels": 4291,
+            "relationship": "unresolved",
+            "support_component_ids": [
+              1
+            ]
+          },
+          {
+            "id": 2,
+            "motion_model_ids": [
+              1
+            ],
+            "pixels": 5080,
+            "relationship": "unresolved",
+            "support_component_ids": [
+              2
+            ]
+          },
+          {
+            "id": 3,
+            "motion_model_ids": [
+              4294967295
+            ],
+            "pixels": 0,
+            "relationship": "unresolved",
+            "support_component_ids": [
+              3
+            ]
+          }
+        ],
+        "unresolved_pairs": 3
+      },
+      "support_components": {
+        "components": [
+          {
+            "bbox": [
+              0,
+              0,
+              119,
+              119
+            ],
+            "id": 0,
+            "mean_confidence": 0.9956879615783691,
+            "motion_model_id": 1,
+            "physical_relationship": "unresolved",
+            "pixels": 9469
+          },
+          {
+            "bbox": [
+              60,
+              0,
+              138,
+              119
+            ],
+            "id": 1,
+            "mean_confidence": 0.8077022433280945,
+            "motion_model_id": 0,
+            "physical_relationship": "unresolved",
+            "pixels": 4291
+          },
+          {
+            "bbox": [
+              79,
+              0,
+              159,
+              119
+            ],
+            "id": 2,
+            "mean_confidence": 0.9736941456794739,
+            "motion_model_id": 1,
+            "physical_relationship": "unresolved",
+            "pixels": 5080
+          },
+          {
+            "bbox": [
+              81,
+              37,
+              102,
+              66
+            ],
+            "id": 5,
+            "mean_confidence": 0.407833069562912,
+            "motion_model_id": 1,
+            "physical_relationship": "unresolved",
+            "pixels": 356
+          }
+        ],
+        "count": 4
+      }
+    },
+    "scenario": "h1-c",
+    "seed": 149,
+    "stage_b_regions": null,
+    "timings_ms": {
+      "baseline": 7.411121,
+      "fit": 246.91692,
+      "render": 12.820500000000001
+    },
+    "trace": [],
+    "unit_assignment": [
+      {
+        "majority_truth_object": 0,
+        "pixels": 9469,
+        "purity": 0.9983102756362868,
+        "truth_objects": {
+          "0": 9453,
+          "1": 16
+        },
+        "unit": 0
+      },
+      {
+        "majority_truth_object": 1,
+        "pixels": 4291,
+        "purity": 0.7788394313679795,
+        "truth_objects": {
+          "0": 949,
+          "1": 3342
+        },
+        "unit": 1
+      },
+      {
+        "majority_truth_object": 0,
+        "pixels": 1,
+        "purity": 1.0,
+        "truth_objects": {
+          "0": 1
+        },
+        "unit": 3
+      },
+      {
+        "majority_truth_object": 0,
+        "pixels": 5080,
+        "purity": 0.9590551181102362,
+        "truth_objects": {
+          "0": 4872,
+          "1": 208
+        },
+        "unit": 2
+      }
+    ]
+  }
+]
